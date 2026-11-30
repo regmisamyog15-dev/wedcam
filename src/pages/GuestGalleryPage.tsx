@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Camera, Images, Smile, Heart, Trash2, Sparkles } from 'lucide-react';
-import { GlassBar, LanguageToggle, StateBanner } from '../design/components';
+import { GlassBar, LanguageToggle, StateBanner, AppleBackButton } from '../design/components';
 import { useI18n } from '../lib/i18n';
 import { absorbUrlTokens, getStoredSession, saveStoredSession } from '../lib/session';
 import {
@@ -131,13 +131,25 @@ export const GuestGalleryPage: React.FC = () => {
   const activeViewerPhoto = viewerIndex !== null ? displayedPhotos[viewerIndex] || null : null;
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[#FAF9F6] dark:bg-[#0A0A0A] pb-24">
-      <GlassBar className="px-4 py-3 flex items-center justify-between sticky top-0 z-20">
-        <div className="flex items-center gap-2.5">
-          <button type="button" onClick={() => navigate(`/e/${eventId}/camera`)} className="min-h-[44px] px-3.5 rounded-full bg-[#C97A63] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer" data-testid="back-to-camera-btn"><Camera className="w-4 h-4" /> Camera</button>
-          <span className="font-bold text-base truncate max-w-[170px]" data-testid="gallery-header-title">{coupleNames || t('mainGallery')}</span>
+    <div className="min-h-dvh flex flex-col bg-[#F2F2F7] dark:bg-[#000000] text-[#1C1C1E] dark:text-white pb-24">
+      <GlassBar className="px-4 py-2.5 flex items-center justify-between sticky top-0 z-20">
+        <div className="flex items-center gap-2">
+          <AppleBackButton to="/" label="Home" />
         </div>
-        <LanguageToggle />
+        <span className="font-semibold text-[16px] tracking-[-0.01em] truncate max-w-[170px]" data-testid="gallery-header-title">
+          {coupleNames || t('mainGallery')}
+        </span>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => navigate(`/e/${eventId}/camera`)}
+            className="min-h-[36px] px-3 rounded-full bg-[#1C1C1E] dark:bg-white text-white dark:text-[#1C1C1E] text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer"
+            data-testid="back-to-camera-btn"
+          >
+            <Camera className="w-3.5 h-3.5" /> Camera
+          </button>
+          <LanguageToggle />
+        </div>
       </GlassBar>
 
       <main className="flex-1 max-w-5xl w-full mx-auto p-4 space-y-4">

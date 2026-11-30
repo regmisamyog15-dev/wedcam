@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { RefreshCw, Zap, Grid, Image as ImageIcon, UploadCloud, AlertTriangle, FolderPlus } from 'lucide-react';
+import { RefreshCw, Zap, Grid, Image as ImageIcon, UploadCloud, AlertTriangle, FolderPlus, ChevronLeft } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { absorbUrlTokens, getStoredSession } from '../lib/session';
 import { LocalPhotoRecord, getLocalPhotosForEvent, requestPersistentStorage } from '../lib/storage';
@@ -147,10 +147,21 @@ export const InstantCameraPage: React.FC = () => {
   return (
     <div className="fixed inset-0 bg-black text-white flex flex-col select-none overflow-hidden">
       <div className="relative z-20 px-4 pt-3 pb-2 flex items-center justify-between bg-gradient-to-b from-black/75 to-transparent">
-        <button type="button" onClick={() => setTorchOn(!torchOn)} className="min-w-[44px] min-h-[44px] rounded-full bg-white/15 flex items-center justify-center cursor-pointer" aria-label="Toggle Flash or Grid">
-          {torchAvailable ? <Zap className={`w-5 h-5 ${torchOn ? 'text-yellow-400' : ''}`} /> : <Grid className="w-5 h-5" />}
-        </button>
-        <button type="button" onClick={() => (failedCount > 0 ? triggerUploadDrain(eventId, { includeFailed: true }) : setShowHdSheet(true))} className="px-4 py-1.5 rounded-full bg-black/60 backdrop-blur-xl border border-white/15 text-xs font-medium flex items-center gap-2 cursor-pointer" data-testid="upload-status-pill">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => navigate(`/e/${eventId}`)}
+            className="min-h-[40px] px-3 rounded-full bg-white/15 backdrop-blur-md text-xs font-medium flex items-center gap-0.5 cursor-pointer"
+            data-testid="camera-back-btn"
+          >
+            <ChevronLeft className="w-4 h-4 -ml-1" />
+            <span>Back</span>
+          </button>
+          <button type="button" onClick={() => setTorchOn(!torchOn)} className="min-w-[40px] min-h-[40px] rounded-full bg-white/15 flex items-center justify-center cursor-pointer" aria-label="Toggle Flash or Grid">
+            {torchAvailable ? <Zap className={`w-4 h-4 ${torchOn ? 'text-yellow-400' : ''}`} /> : <Grid className="w-4 h-4" />}
+          </button>
+        </div>
+        <button type="button" onClick={() => (failedCount > 0 ? triggerUploadDrain(eventId, { includeFailed: true }) : setShowHdSheet(true))} className="px-3.5 py-1.5 rounded-full bg-black/60 backdrop-blur-xl border border-white/15 text-xs font-medium flex items-center gap-2 cursor-pointer" data-testid="upload-status-pill">
           <UploadCloud className="w-3.5 h-3.5 text-[#C97A63]" />
           <span>{failedCount > 0 ? `Failed (${failedCount}) — Tap to retry` : statusText}</span>
           {hdPending.length > 0 && <span className="px-1.5 py-0.5 rounded-full bg-[#C97A63]/30 text-[#E0947D] text-[10px]">HD {hdPending.length}</span>}

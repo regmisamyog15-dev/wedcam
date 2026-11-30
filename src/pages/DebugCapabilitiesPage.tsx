@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { GlassBar, GlassCard, PrimaryButton } from '../design/components';
+import { GlassBar, GlassCard, PrimaryButton, AppleBackButton } from '../design/components';
 import { isOpfsSupported, requestPersistentStorage } from '../lib/storage';
 import { isStandaloneMode } from '../lib/session';
 
@@ -93,9 +93,11 @@ export const DebugCapabilitiesPage: React.FC = () => {
   }, []);
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[#FAF9F6] dark:bg-[#0A0A0A]">
-      <GlassBar className="px-5 py-3.5 flex items-center justify-between">
-        <h1 className="font-semibold text-lg">Device Capability Probe (/debug/capabilities)</h1>
+    <div className="min-h-dvh flex flex-col bg-[#F2F2F7] dark:bg-[#000000] text-[#1C1C1E] dark:text-white">
+      <GlassBar className="px-4 py-2.5 flex items-center justify-between">
+        <AppleBackButton to="/" label="Home" />
+        <h1 className="font-semibold text-[16px] tracking-[-0.01em]">Device Capabilities</h1>
+        <div className="w-12" />
       </GlassBar>
 
       <main className="flex-1 max-w-xl w-full mx-auto p-5 space-y-4">

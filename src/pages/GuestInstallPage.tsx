@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Camera, Download, Sparkles, Image as ImageIcon } from 'lucide-react';
-import { GlassBar, GlassCard, PrimaryButton, LanguageToggle, StateBanner } from '../design/components';
+import { Camera, Download, ChevronRight } from 'lucide-react';
+import { GlassBar, GlassCard, PrimaryButton, LanguageToggle, StateBanner, AppleBackButton } from '../design/components';
 import { useI18n } from '../lib/i18n';
 import { IosInstallGuideCard } from '../components/IosInstallGuideCard';
 import {
@@ -135,46 +135,58 @@ export const GuestInstallPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[#FAF9F6] dark:bg-[#0A0A0A]">
-      <GlassBar className="px-5 py-3.5 flex items-center justify-between sticky top-0 z-20">
-        <div className="flex items-center gap-2.5">
-          <img src="/icons/icon-192.png" alt="App Icon" className="w-9 h-9 rounded-xl shadow-xs" />
-          <span className="font-semibold tracking-tight truncate max-w-[200px]">
-            {eventInfo ? eventInfo.couple_names : t('appName')}
-          </span>
-        </div>
+    <div className="min-h-dvh flex flex-col bg-[#F2F2F7] dark:bg-[#000000] text-[#1C1C1E] dark:text-white">
+      <GlassBar className="px-4 py-2.5 flex items-center justify-between sticky top-0 z-20">
+        <AppleBackButton to="/" label="Home" />
+        <span className="font-semibold text-[16px] tracking-[-0.01em] truncate max-w-[180px]">
+          {eventInfo ? eventInfo.couple_names : t('appName')}
+        </span>
         <LanguageToggle />
       </GlassBar>
 
-      <main className="flex-1 max-w-md w-full mx-auto p-5 flex flex-col justify-center space-y-5">
-        {loading ? <StateBanner type="loading" title="Loading Wedding Camera..." /> : error ? <StateBanner type="error" title="Could not open event" subtitle={error} /> : (
+      <main className="flex-1 max-w-md w-full mx-auto px-5 py-6 flex flex-col justify-center space-y-5">
+        {loading ? <StateBanner type="loading" title="Loading..." /> : error ? <StateBanner type="error" title="Could not open event" subtitle={error} /> : (
           <>
-            <GlassCard className="space-y-5">
-              <div className="text-center space-y-2">
-                <div className="w-20 h-20 mx-auto rounded-[22px] overflow-hidden shadow-md border border-black/10">
+            <GlassCard className="space-y-6">
+              <div className="text-center space-y-2 pt-1">
+                <div className="w-16 h-16 mx-auto rounded-[18px] overflow-hidden shadow-xs border border-black/[0.08]">
                   <img src="/icons/icon-512.png" alt="Wedding Camera Icon" className="w-full h-full object-cover" />
                 </div>
-                <span className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-[#C97A63]">
-                  <Sparkles className="w-3.5 h-3.5" /> {eventInfo?.name}
-                </span>
-                <h1 className="text-2xl font-bold tracking-tight" data-testid="install-title">{t('installTitle')}</h1>
-                <p className="text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed">{t('installSubtitle')}</p>
+                <p className="text-[13px] font-medium text-neutral-500 pt-1">{eventInfo?.name}</p>
+                <h1 className="text-[24px] font-bold tracking-[-0.02em]" data-testid="install-title">{t('installTitle')}</h1>
+                <p className="text-[15px] text-neutral-500 dark:text-neutral-400 leading-relaxed">{t('installSubtitle')}</p>
               </div>
-              <div className="space-y-3">
-                <label className="block text-sm font-medium" htmlFor="guest-name-input">{t('yourNameLabel')}</label>
-                <input id="guest-name-input" data-testid="guest-name-input" type="text" value={guestName} onChange={(e) => setGuestName(e.target.value)} placeholder={t('yourNamePlaceholder')} className="w-full min-h-[48px] px-4 rounded-2xl border border-black/15 dark:border-white/15 bg-white dark:bg-neutral-800 text-base focus:outline-none focus:ring-2 focus:ring-[#C97A63]" />
+
+              <div className="space-y-2">
+                <label className="block text-[13px] font-medium text-neutral-500 px-1" htmlFor="guest-name-input">{t('yourNameLabel')}</label>
+                <input
+                  id="guest-name-input"
+                  data-testid="guest-name-input"
+                  type="text"
+                  value={guestName}
+                  onChange={(e) => setGuestName(e.target.value)}
+                  placeholder={t('yourNamePlaceholder')}
+                  className="w-full min-h-[48px] px-4 rounded-[14px] bg-[#F2F2F7] dark:bg-[#2C2C2E] text-[16px] focus:outline-none focus:ring-2 focus:ring-black/20 dark:focus:ring-white/30"
+                />
               </div>
-              <div className="space-y-3 pt-1">
+
+              <div className="space-y-2.5">
                 {!isStandaloneMode() && (
                   <PrimaryButton type="button" disabled={!guestName.trim() || saving} onClick={() => handleSaveNameAndPrepareInstall(false)} className="w-full" data-testid="install-app-btn">
-                    <Download className="w-5 h-5" /> {t('installButtonAndroid')}
+                    <Download className="w-4 h-4" /> {t('installButtonAndroid')}
                   </PrimaryButton>
                 )}
                 <PrimaryButton type="button" variant={isStandaloneMode() ? 'primary' : 'secondary'} disabled={!guestName.trim() || saving} onClick={() => handleSaveNameAndPrepareInstall(true)} className="w-full" data-testid="continue-camera-btn">
-                  <Camera className="w-5 h-5" /> {t('continueToCamera')}
+                  <Camera className="w-4 h-4" /> {t('continueToCamera')}
                 </PrimaryButton>
-                <button type="button" onClick={() => navigate(`/e/${eventId}/gallery`)} className="w-full min-h-[44px] text-sm font-medium text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white flex items-center justify-center gap-1.5 cursor-pointer" data-testid="view-gallery-link">
-                  <ImageIcon className="w-4 h-4" /> {t('mainGallery')}
+                <button
+                  type="button"
+                  onClick={() => navigate(`/e/${eventId}/gallery`)}
+                  className="w-full min-h-[44px] text-[15px] font-medium text-neutral-500 hover:text-neutral-900 dark:hover:text-white flex items-center justify-center gap-1 cursor-pointer"
+                  data-testid="view-gallery-link"
+                >
+                  <span>{t('mainGallery')}</span>
+                  <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
             </GlassCard>

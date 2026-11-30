@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import QRCode from 'qrcode';
-import { Check, EyeOff, Trash2, Download, Sparkles, HardDrive, ExternalLink, ScanFace } from 'lucide-react';
-import { GlassBar, GlassCard, PrimaryButton, StateBanner } from '../design/components';
+import { Check, EyeOff, Trash2, Download, HardDrive, ExternalLink, ScanFace } from 'lucide-react';
+import { GlassBar, GlassCard, PrimaryButton, StateBanner, AppleBackButton } from '../design/components';
 import { downloadEventZipInBrowser } from '../lib/zipExport';
 import { rescanMissingFacesForOwner } from '../lib/faceEngine';
 import { OwnerPhoto, OwnerPhotoGrid, OwnerUploadersTab, OwnerQrPrintTab } from '../components/OwnerSections';
@@ -101,18 +101,22 @@ export const OwnerDashboardPage: React.FC = () => {
   const storagePct = Math.min(100, Math.round((storage.estimated_bytes / storage.warning_bytes) * 100));
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[#FAF9F6] dark:bg-[#0A0A0A]">
-      <GlassBar className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-20 print:hidden">
-        <div>
-          <h1 className="font-bold text-lg tracking-tight" data-testid="owner-dashboard-title">{event.couple_names} — Owner Curation</h1>
-          <p className="text-xs text-neutral-500">Status: <span className="font-semibold uppercase text-[#C97A63]" data-testid="gallery-state-badge">{event.gallery_state}</span> • {photos.length} total photos</p>
+    <div className="min-h-dvh flex flex-col bg-[#F2F2F7] dark:bg-[#000000] text-[#1C1C1E] dark:text-white">
+      <GlassBar className="px-5 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-20 print:hidden">
+        <div className="flex items-center gap-3">
+          <AppleBackButton to="/" label="Home" />
+          <div className="h-4 w-px bg-black/10 dark:bg-white/15" />
+          <div>
+            <h1 className="font-semibold text-[16px] tracking-[-0.01em]" data-testid="owner-dashboard-title">{event.couple_names}</h1>
+            <p className="text-[12px] text-neutral-500">Status: <span className="font-medium uppercase text-[#1C1C1E] dark:text-white" data-testid="gallery-state-badge">{event.gallery_state}</span> • {photos.length} photos</p>
+          </div>
         </div>
         <div className="flex items-center gap-2.5">
           <PrimaryButton type="button" variant="secondary" onClick={() => navigate(`/e/${eventId}/gallery?t=${encodeURIComponent(data.guest_token)}`)} data-testid="owner-preview-gallery-btn">
             <ExternalLink className="w-4 h-4" /> Guest Gallery
           </PrimaryButton>
           <PrimaryButton type="button" data-testid="publish-gallery-btn" onClick={() => mutateOwner({ action: 'settings', gallery_state: 'published', approve_all_pending: true })}>
-            <Sparkles className="w-4 h-4" /> {event.gallery_state === 'published' ? 'Published (Approve Pending)' : 'PUBLISH GALLERY'}
+            {event.gallery_state === 'published' ? 'Published (Approve Pending)' : 'Publish Gallery'}
           </PrimaryButton>
         </div>
       </GlassBar>

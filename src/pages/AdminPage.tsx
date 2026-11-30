@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Shield, Trash2, CheckCircle, FlaskConical, RefreshCw } from 'lucide-react';
-import { GlassBar, GlassCard, PrimaryButton, StateBanner } from '../design/components';
+import { Trash2, CheckCircle, FlaskConical, RefreshCw } from 'lucide-react';
+import { GlassBar, GlassCard, PrimaryButton, StateBanner, AppleBackButton } from '../design/components';
 
 interface AdminEventItem {
   id: string;
@@ -69,21 +69,19 @@ export const AdminPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[#FAF9F6] dark:bg-[#0A0A0A]">
-      <GlassBar className="px-5 py-3.5 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Shield className="w-5 h-5 text-[#C97A63]" />
-          <h1 className="font-bold text-lg">Super-Admin Control Plane</h1>
-        </div>
-        {unlocked && (
+    <div className="min-h-dvh flex flex-col bg-[#F2F2F7] dark:bg-[#000000] text-[#1C1C1E] dark:text-white">
+      <GlassBar className="px-4 py-2.5 flex items-center justify-between">
+        <AppleBackButton to="/" label="Home" />
+        <h1 className="font-semibold text-[16px] tracking-[-0.01em]">Admin</h1>
+        {unlocked ? (
           <button
             type="button"
             onClick={() => fetchEvents()}
-            className="min-h-[40px] px-3 rounded-xl bg-black/5 dark:bg-white/10 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+            className="min-h-[36px] px-3 rounded-full bg-black/[0.06] dark:bg-white/[0.1] text-xs font-medium flex items-center gap-1.5 cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" /> Refresh
           </button>
-        )}
+        ) : <div className="w-12" />}
       </GlassBar>
 
       <main className="flex-1 max-w-5xl w-full mx-auto p-5 space-y-5">

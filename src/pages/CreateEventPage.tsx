@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import QRCode from 'qrcode';
-import { Camera, Sparkles, Copy, Check, ExternalLink } from 'lucide-react';
+import { Camera, Copy, Check, ChevronRight, RotateCcw } from 'lucide-react';
 import { GlassBar, GlassCard, PrimaryButton, LanguageToggle } from '../design/components';
 
 interface CreatedEventResponse {
@@ -67,74 +67,74 @@ export const CreateEventPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[#FAF9F6] dark:bg-[#0A0A0A]">
-      <GlassBar className="px-5 py-3.5 flex items-center justify-between sticky top-0 z-20">
+    <div className="min-h-dvh flex flex-col bg-[#F2F2F7] dark:bg-[#000000] text-[#1C1C1E] dark:text-white">
+      <GlassBar className="px-5 py-3 flex items-center justify-between sticky top-0 z-20">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-[#C97A63] flex items-center justify-center text-white">
-            <Camera className="w-5 h-5" />
-          </div>
-          <span className="font-semibold text-lg tracking-tight">Wedding Camera</span>
+          <img src="/icons/icon-192.png" alt="Camera" className="w-7 h-7 rounded-lg" />
+          <span className="font-semibold text-[17px] tracking-[-0.02em]">Wedding Camera</span>
         </div>
-        <LanguageToggle />
+        <div className="flex items-center gap-3">
+          <Link to="/admin" className="text-[14px] text-neutral-500 hover:text-neutral-900 dark:hover:text-white no-underline">
+            Admin
+          </Link>
+          <LanguageToggle />
+        </div>
       </GlassBar>
 
-      <main className="flex-1 max-w-xl w-full mx-auto p-5 flex flex-col justify-center">
+      <main className="flex-1 max-w-lg w-full mx-auto px-5 py-8 flex flex-col justify-center">
         {!created ? (
-          <GlassCard className="space-y-5">
-            <div>
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#C97A63] bg-[#C97A63]/10 px-3 py-1 rounded-full">
-                <Sparkles className="w-3.5 h-3.5" /> Nepal Wedding Edition
-              </span>
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mt-2">
+          <div className="space-y-6">
+            <div className="px-1">
+              <h1 className="text-[32px] leading-[1.12] font-bold tracking-[-0.03em]">
                 Every Guest Is a Photographer
               </h1>
-              <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-1">
-                Create an installable offline-first wedding camera &amp; shared face-search gallery in seconds.
+              <p className="text-[16px] text-neutral-500 dark:text-neutral-400 mt-2 leading-relaxed">
+                Disposable-style home-screen camera and shared photo album for your wedding.
               </p>
             </div>
 
             {error && (
-              <div className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 text-sm">
+              <div className="p-3.5 rounded-2xl bg-[#FF3B30]/10 text-[#D70015] text-sm">
                 {error}
               </div>
             )}
 
-            <form onSubmit={handleCreate} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium mb-1">Couple Names</label>
-                <input
-                  type="text"
-                  required
-                  value={coupleNames}
-                  onChange={(e) => setCoupleNames(e.target.value)}
-                  className="w-full min-h-[48px] px-4 rounded-xl border border-black/15 dark:border-white/15 bg-white dark:bg-neutral-800 text-base"
-                  placeholder="e.g. Aarav & Sita"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Event Title</label>
-                <input
-                  type="text"
-                  required
-                  value={eventName}
-                  onChange={(e) => setEventName(e.target.value)}
-                  className="w-full min-h-[48px] px-4 rounded-xl border border-black/15 dark:border-white/15 bg-white dark:bg-neutral-800 text-base"
-                  placeholder="e.g. Aarav & Sita Wedding Reception"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm font-medium mb-1">Wedding Date</label>
+            <form onSubmit={handleCreate} className="space-y-5">
+              <div className="rounded-[18px] bg-white dark:bg-[#1C1C1E] border border-black/[0.05] dark:border-white/[0.08] divide-y divide-black/[0.06] dark:divide-white/[0.08] overflow-hidden">
+                <div className="px-4 py-3 flex items-center justify-between gap-4">
+                  <label className="text-[15px] text-neutral-500 shrink-0">Couple</label>
+                  <input
+                    type="text"
+                    required
+                    value={coupleNames}
+                    onChange={(e) => setCoupleNames(e.target.value)}
+                    className="w-full text-right text-[16px] font-medium bg-transparent focus:outline-none"
+                    placeholder="e.g. Aarav & Sita"
+                  />
+                </div>
+                <div className="px-4 py-3 flex items-center justify-between gap-4">
+                  <label className="text-[15px] text-neutral-500 shrink-0">Event</label>
+                  <input
+                    type="text"
+                    required
+                    value={eventName}
+                    onChange={(e) => setEventName(e.target.value)}
+                    className="w-full text-right text-[16px] font-medium bg-transparent focus:outline-none"
+                    placeholder="e.g. Aarav & Sita Wedding Reception"
+                  />
+                </div>
+                <div className="px-4 py-3 flex items-center justify-between gap-4">
+                  <label className="text-[15px] text-neutral-500 shrink-0">Date</label>
                   <input
                     type="date"
                     required
                     value={eventDate}
                     onChange={(e) => setEventDate(e.target.value)}
-                    className="w-full min-h-[48px] px-3.5 rounded-xl border border-black/15 dark:border-white/15 bg-white dark:bg-neutral-800 text-base"
+                    className="text-right text-[16px] font-medium bg-transparent focus:outline-none"
                   />
                 </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">Expected Guests</label>
+                <div className="px-4 py-3 flex items-center justify-between gap-4">
+                  <label className="text-[15px] text-neutral-500 shrink-0">Guests</label>
                   <input
                     type="number"
                     min={10}
@@ -142,34 +142,44 @@ export const CreateEventPage: React.FC = () => {
                     required
                     value={guestCount}
                     onChange={(e) => setGuestCount(Number(e.target.value))}
-                    className="w-full min-h-[48px] px-3.5 rounded-xl border border-black/15 dark:border-white/15 bg-white dark:bg-neutral-800 text-base"
+                    className="w-28 text-right text-[16px] font-medium bg-transparent focus:outline-none"
                   />
                 </div>
               </div>
+
               <PrimaryButton type="submit" disabled={loading} className="w-full">
-                {loading ? 'Creating Wedding Camera...' : 'Create Wedding Camera & QR'}
+                {loading ? 'Creating...' : 'Create Event & Table QR'}
               </PrimaryButton>
             </form>
-          </GlassCard>
+          </div>
         ) : (
-          <GlassCard className="space-y-5" data-testid="event-created-card">
-            <div className="text-center">
-              <h2 className="text-2xl font-bold">{created.event.couple_names} Wedding Camera Ready!</h2>
-              <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-1">
-                Save your private Owner Dashboard link below—it is shown only once.
-              </p>
+          <GlassCard className="space-y-6" data-testid="event-created-card">
+            <div className="flex items-start justify-between">
+              <div>
+                <h2 className="text-[22px] font-bold tracking-[-0.02em]">{created.event.couple_names}</h2>
+                <p className="text-[14px] text-neutral-500">Camera &amp; Table QR Ready</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCreated(null)}
+                className="min-h-[36px] px-3 rounded-full bg-black/[0.05] dark:bg-white/[0.1] text-[13px] font-medium flex items-center gap-1 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" /> New
+              </button>
             </div>
+
             {qrDataUrl && (
-              <div className="flex flex-col items-center">
-                <img src={qrDataUrl} alt="Guest Table QR Code" className="w-48 h-48 rounded-2xl border border-black/10 bg-white p-2 shadow-sm" />
-                <span className="text-xs text-neutral-500 mt-1.5">Guest Table QR Code</span>
+              <div className="flex flex-col items-center py-2">
+                <img src={qrDataUrl} alt="Guest Table QR Code" className="w-44 h-44 rounded-2xl border border-black/[0.08] bg-white p-2.5" />
+                <span className="text-[12px] text-neutral-400 mt-2">Scan with iPhone or Android Camera</span>
               </div>
             )}
-            <div className="p-4 rounded-2xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-800 space-y-2">
-              <div className="text-xs font-semibold uppercase tracking-wider text-amber-900 dark:text-amber-300">
-                Private Owner Key Link (Save This Now)
+
+            <div className="p-4 rounded-2xl bg-[#F2F2F7] dark:bg-[#2C2C2E] space-y-2.5">
+              <div className="text-[12px] font-medium text-neutral-500">
+                Private Owner Key Link (Save once to curate &amp; publish)
               </div>
-              <div className="text-xs font-mono break-all bg-white/80 dark:bg-black/40 p-2.5 rounded-xl select-all" data-testid="owner-url">
+              <div className="text-[12px] font-mono break-all bg-white dark:bg-black/40 p-2.5 rounded-xl select-all" data-testid="owner-url">
                 {window.location.origin}{created.owner_url}
               </div>
               <button
@@ -178,18 +188,20 @@ export const CreateEventPage: React.FC = () => {
                   navigator.clipboard?.writeText(`${window.location.origin}${created.owner_url}`);
                   setCopiedOwner(true);
                 }}
-                className="min-h-[44px] w-full rounded-xl bg-amber-900 text-white text-sm font-medium flex items-center justify-center gap-2 cursor-pointer"
+                className="min-h-[42px] w-full rounded-xl bg-white dark:bg-[#3A3A3C] text-[14px] font-medium flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer"
               >
-                {copiedOwner ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                {copiedOwner ? 'Copied Private Owner Link' : 'Copy Private Owner Link'}
+                {copiedOwner ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+                {copiedOwner ? 'Copied Link' : 'Copy Owner Link'}
               </button>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <PrimaryButton type="button" onClick={() => navigate(created.guest_url)} data-testid="open-guest-flow-btn">
-                <Camera className="w-4 h-4" /> Guest QR Landing
+
+            <div className="space-y-2.5">
+              <PrimaryButton type="button" onClick={() => navigate(created.guest_url)} className="w-full" data-testid="open-guest-flow-btn">
+                <Camera className="w-4 h-4" /> Open Guest QR Page
               </PrimaryButton>
-              <PrimaryButton type="button" variant="secondary" onClick={() => navigate(created.owner_url)} data-testid="open-owner-dashboard-btn">
-                <ExternalLink className="w-4 h-4" /> Owner Dashboard
+              <PrimaryButton type="button" variant="secondary" onClick={() => navigate(created.owner_url)} className="w-full" data-testid="open-owner-dashboard-btn">
+                <span>Open Owner Curation</span>
+                <ChevronRight className="w-4 h-4" />
               </PrimaryButton>
             </div>
           </GlassCard>
