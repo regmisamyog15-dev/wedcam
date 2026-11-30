@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { Camera, Copy, Check, ChevronRight, RotateCcw, Shield, Smartphone } from 'lucide-react';
 import { GlassBar, GlassCard, PrimaryButton, LanguageToggle } from '../design/components';
+import { GuestFaqCard } from '../components/GuestFaqCard';
 
 interface CreatedEventResponse {
   event: {
@@ -173,6 +174,8 @@ export const CreateEventPage: React.FC = () => {
                 </div>
               </div>
             )}
+
+            <GuestFaqCard />
           </div>
         ) : (
           <GlassCard className="space-y-6 p-6" data-testid="event-created-card">

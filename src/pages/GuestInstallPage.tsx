@@ -4,6 +4,7 @@ import { Camera, Download, ChevronRight } from 'lucide-react';
 import { GlassBar, GlassCard, PrimaryButton, LanguageToggle, StateBanner, AppleBackButton } from '../design/components';
 import { useI18n } from '../lib/i18n';
 import { IosInstallGuideCard } from '../components/IosInstallGuideCard';
+import { GuestFaqCard } from '../components/GuestFaqCard';
 import {
   absorbUrlTokens,
   getStoredSession,
@@ -191,6 +192,7 @@ export const GuestInstallPage: React.FC = () => {
               </div>
             </GlassCard>
             {!isStandaloneMode() && (showIosGuide || isIOSDevice()) && <IosInstallGuideCard sessionReady={sessionReady} />}
+            <GuestFaqCard />
           </>
         )}
       </main>

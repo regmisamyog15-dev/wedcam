@@ -24,6 +24,7 @@ import {
   FullscreenPhotoViewer
 } from '../components/GallerySections';
 import { GuestbookBlessingsSection } from '../components/GuestbookSection';
+import { GuestFaqCard } from '../components/GuestFaqCard';
 
 export const GuestGalleryPage: React.FC = () => {
   const { eventId = '' } = useParams<{ eventId: string }>();
@@ -225,7 +226,10 @@ export const GuestGalleryPage: React.FC = () => {
                 </div>
               )
             )}
-            <div className="pt-6 flex justify-center">
+            <div className="pt-4">
+              <GuestFaqCard />
+            </div>
+            <div className="pt-4 flex justify-center">
               <button type="button" data-testid="delete-my-uploads-btn" onClick={async () => { await fetch(`/api/events/${eventId}/photos`, { method: 'DELETE', headers: { 'Content-Type': 'application/json', 'X-Guest-Token': token }, body: JSON.stringify({ delete_all_mine: true, uploader_name: guestName }) }); await clearLocalFaceCache(eventId); setMySelfieEmbeddings([]); setFamilyProfiles([]); await loadGallery(); }} className="min-h-[44px] px-4 rounded-xl text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 flex items-center gap-1.5 cursor-pointer"><Trash2 className="w-4 h-4" /> {t('deleteMyData')}</button>
             </div>
           </>
