@@ -247,15 +247,21 @@ export const InstantCameraPage: React.FC = () => {
         </div>
       </div>
       <div className="relative z-20 px-6 pt-4 pb-8 bg-black/90 backdrop-blur-xl flex items-center justify-between">
-        <button type="button" onClick={() => navigate(`/e/${eventId}/gallery`)} className="w-14 h-14 rounded-2xl bg-white/10 border border-white/20 overflow-hidden flex items-center justify-center cursor-pointer relative" data-testid="camera-thumbnail-btn" aria-label="Open Gallery">
-          {lastThumb ? <img src={lastThumb} alt="Last shot" className="w-full h-full object-cover" /> : <ImageIcon className="w-6 h-6 text-white/70" />}
-          {photos.length > 0 && <span className="absolute -top-1 -right-1 bg-[#C97A63] text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full" data-testid="captured-count-badge">{photos.length}</span>}
+        <button type="button" onClick={() => navigate(`/e/${eventId}/gallery`)} className="h-14 px-3 rounded-2xl bg-white/15 border border-white/20 flex items-center gap-2 cursor-pointer relative" data-testid="camera-thumbnail-btn" aria-label="Open Gallery">
+          <div className="w-9 h-9 rounded-xl overflow-hidden bg-black/40 flex items-center justify-center shrink-0">
+            {lastThumb ? <img src={lastThumb} alt="Last shot" className="w-full h-full object-cover" /> : <ImageIcon className="w-5 h-5 text-white/80" />}
+          </div>
+          <span className="text-[12px] font-semibold text-white/90 pr-1">Album</span>
+          {photos.length > 0 && <span className="absolute -top-1.5 -right-1.5 bg-[#0071E3] text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full" data-testid="captured-count-badge">{photos.length}</span>}
         </button>
-        <button type="button" data-testid="shutter-btn" aria-label="Take Photo" onClick={handleShutterTap} onPointerDown={() => { burstTimerRef.current = window.setInterval(handleShutterTap, 250); }} onPointerUp={() => { if (burstTimerRef.current) clearInterval(burstTimerRef.current); }} className="w-20 h-20 rounded-full p-1.5 border-4 border-white flex items-center justify-center active:scale-90 transition-transform cursor-pointer"><span className="w-full h-full rounded-full bg-white block" /></button>
+        <button type="button" data-testid="shutter-btn" aria-label="Take Photo" onClick={handleShutterTap} onPointerDown={() => { burstTimerRef.current = window.setInterval(handleShutterTap, 250); }} onPointerUp={() => { if (burstTimerRef.current) clearInterval(burstTimerRef.current); }} className="w-20 h-20 rounded-full p-1.5 border-4 border-white flex items-center justify-center active:scale-90 transition-transform cursor-pointer shrink-0"><span className="w-full h-full rounded-full bg-white block" /></button>
         <div className="flex items-center gap-2">
           <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" data-testid="gallery-file-input" onChange={(e) => e.target.files && importGalleryFilesToQueue(eventId, guestName || 'Guest', e.target.files, refreshQueueList)} />
-          <button type="button" onClick={() => fileInputRef.current?.click()} className="w-12 h-12 rounded-full bg-white/15 flex items-center justify-center cursor-pointer" aria-label="Add from Photos" data-testid="add-from-photos-btn"><FolderPlus className="w-5 h-5" /></button>
-          <button type="button" onClick={() => setFacingMode((f) => (f === 'environment' ? 'user' : 'environment'))} className="w-12 h-12 rounded-full bg-white/15 flex items-center justify-center cursor-pointer" aria-label="Flip Camera" data-testid="flip-camera-btn"><RefreshCw className="w-5 h-5" /></button>
+          <button type="button" onClick={() => fileInputRef.current?.click()} className="h-12 px-3 rounded-2xl bg-[#34C759]/25 border border-[#34C759]/40 text-[#30D158] flex items-center gap-1.5 text-[12px] font-semibold cursor-pointer" aria-label="Add from Photos" data-testid="add-from-photos-btn">
+            <FolderPlus className="w-4 h-4" />
+            <span>Upload</span>
+          </button>
+          <button type="button" onClick={() => setFacingMode((f) => (f === 'environment' ? 'user' : 'environment'))} className="w-11 h-11 rounded-full bg-white/15 flex items-center justify-center cursor-pointer shrink-0" aria-label="Flip Camera" data-testid="flip-camera-btn"><RefreshCw className="w-4 h-4" /></button>
         </div>
       </div>
       {showHdSheet && <SendHdModalSheet eventId={eventId} hdCount={hdPending.length} hdTotalMB={hdTotalMB} onClose={() => setShowHdSheet(false)} onRefresh={refreshQueueList} />}

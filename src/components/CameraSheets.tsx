@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useI18n } from '../lib/i18n';
 import { getStoredSession, saveStoredSession } from '../lib/session';
 import { uploadHdOriginalsForEvent } from '../lib/uploadEngine';
+import { ELDER_KINSHIP_CHIPS } from '../lib/elderHelper';
 
 export const SendHdModalSheet: React.FC<{
   eventId: string;
@@ -74,11 +75,53 @@ export const FallbackNameSheet: React.FC<{
   setGuestName: (n: string) => void;
   onSaved: () => void;
 }> = ({ eventId, guestName, setGuestName, onSaved }) => {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
+  const saveAndClose = (nameVal: string) => {
+    const clean = nameVal.trim() || (lang === 'ne' ? 'पाहुना' : 'Wedding Guest');
+    setGuestName(clean);
+    const existing = getStoredSession(eventId);
+    saveStoredSession({
+      eventId,
+      token: existing?.token || '',
+      displayName: clean,
+      sessionId: existing?.sessionId || 'local',
+      consentFace: existing?.consentFace || false
+    });
+    onSaved();
+  };
+
   return (
     <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-end sm:items-center justify-center p-4">
       <div className="w-full max-w-sm rounded-3xl bg-neutral-900 border border-white/15 p-6 space-y-4">
-        <h2 className="text-lg font-bold">{t('yourNameLabel')}</h2>
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-bold">{t('yourNameLabel')}</h2>
+          <button
+            type="button"
+            onClick={() => saveAndClose(guestName)}
+            className="text-xs text-white/60 hover:text-white cursor-pointer"
+          >
+            {lang === 'ne' ? 'छोड्नुहोस् (Skip)' : 'Skip'}
+          </button>
+        </div>
+
+        {/* 1-Tap Kinship Chips so Aunties never get stuck on a keyboard */}
+        <div className="flex flex-wrap gap-1.5">
+          {ELDER_KINSHIP_CHIPS.map((c) => {
+            const val = lang === 'ne' ? c.valueNe : c.valueEn;
+            return (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => saveAndClose(val)}
+                className="px-3 py-1.5 rounded-full bg-white/15 hover:bg-[#0071E3] text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
+              >
+                <span>{c.emoji}</span>
+                <span>{lang === 'ne' ? c.ne : c.en}</span>
+              </button>
+            );
+          })}
+        </div>
+
         <input
           type="text"
           value={guestName}
@@ -89,20 +132,9 @@ export const FallbackNameSheet: React.FC<{
         />
         <button
           type="button"
-          disabled={!guestName.trim()}
-          onClick={() => {
-            const existing = getStoredSession(eventId);
-            saveStoredSession({
-              eventId,
-              token: existing?.token || '',
-              displayName: guestName.trim(),
-              sessionId: existing?.sessionId || 'local',
-              consentFace: existing?.consentFace || false
-            });
-            onSaved();
-          }}
+          onClick={() => saveAndClose(guestName)}
           data-testid="fallback-name-save-btn"
-          className="w-full min-h-[48px] rounded-xl bg-[#C97A63] text-white font-semibold cursor-pointer disabled:opacity-50"
+          className="w-full min-h-[48px] rounded-xl bg-[#0071E3] text-white font-semibold cursor-pointer"
         >
           {t('continueToCamera')}
         </button>

@@ -1,10 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Camera, Download, ChevronRight } from 'lucide-react';
+import { Camera, Download, ChevronRight, Volume2, FolderPlus } from 'lucide-react';
 import { GlassBar, GlassCard, PrimaryButton, LanguageToggle, StateBanner, AppleBackButton } from '../design/components';
 import { useI18n } from '../lib/i18n';
 import { IosInstallGuideCard } from '../components/IosInstallGuideCard';
 import { GuestFaqCard } from '../components/GuestFaqCard';
+import { ELDER_KINSHIP_CHIPS, speakVoiceGuide } from '../lib/elderHelper';
+import { importGalleryFilesToQueue } from '../lib/cameraCapture';
 import {
   absorbUrlTokens,
   getStoredSession,
@@ -22,7 +24,8 @@ interface BeforeInstallPromptEvent extends Event {
 export const GuestInstallPage: React.FC = () => {
   const { eventId = '' } = useParams<{ eventId: string }>();
   const navigate = useNavigate();
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
+  const quickGalleryInputRef = useRef<HTMLInputElement | null>(null);
 
   const [eventInfo, setEventInfo] = useState<{
     id: string;
@@ -34,6 +37,7 @@ export const GuestInstallPage: React.FC = () => {
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploadingQuick, setUploadingQuick] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showIosGuide, setShowIosGuide] = useState(false);
@@ -84,8 +88,9 @@ export const GuestInstallPage: React.FC = () => {
       .finally(() => setLoading(false));
   }, [eventId, navigate]);
 
-  const handleSaveNameAndPrepareInstall = async (goDirectToCamera: boolean) => {
-    if (!guestName.trim()) return;
+  const handleSaveNameAndPrepareInstall = async (goDirectToCamera: boolean, nameOverride?: string) => {
+    const effectiveName = (nameOverride ?? guestName).trim() || (lang === 'ne' ? 'पाहुना' : 'Wedding Guest');
+    if (!guestName.trim()) setGuestName(effectiveName);
     setSaving(true);
     try {
       const existing = getStoredSession(eventId);
@@ -95,7 +100,7 @@ export const GuestInstallPage: React.FC = () => {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            display_name: guestName.trim(),
+            display_name: effectiveName,
             token: activeToken,
             consent_face: existing?.consentFace || false
           })
@@ -121,7 +126,7 @@ export const GuestInstallPage: React.FC = () => {
         saveStoredSession({
           eventId,
           token: '',
-          displayName: guestName.trim(),
+          displayName: effectiveName,
           sessionId: existing?.sessionId || 'local',
           consentFace: false
         });
@@ -135,31 +140,90 @@ export const GuestInstallPage: React.FC = () => {
     }
   };
 
+  const handleDirectGalleryUpload = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setUploadingQuick(true);
+    const effectiveName = guestName.trim() || (lang === 'ne' ? 'आन्टी र परिवार' : 'Family Guest');
+    await handleSaveNameAndPrepareInstall(false, effectiveName);
+    await importGalleryFilesToQueue(eventId, effectiveName, files, async () => {});
+    setUploadingQuick(false);
+    navigate(`/e/${eventId}/gallery`);
+  };
+
   return (
-    <div className="min-h-dvh flex flex-col bg-[#F2F2F7] dark:bg-[#000000] text-[#1C1C1E] dark:text-white">
+    <div className="min-h-dvh flex flex-col bg-[#F5F5F7] dark:bg-[#000000] text-[#1D1D1F] dark:text-[#F5F5F7]">
       <GlassBar className="px-4 py-2.5 flex items-center justify-between sticky top-0 z-20">
         <AppleBackButton to="/" label="Home" />
-        <span className="font-semibold text-[16px] tracking-[-0.01em] truncate max-w-[180px]">
+        <span className="font-semibold text-[16px] tracking-[-0.01em] truncate max-w-[170px]">
           {eventInfo ? eventInfo.couple_names : t('appName')}
         </span>
-        <LanguageToggle />
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => speakVoiceGuide(lang)}
+            data-testid="voice-guide-btn"
+            className="min-h-[32px] px-2.5 rounded-full bg-[#0071E3]/12 text-[#0071E3] dark:text-[#2997FF] text-[12px] font-semibold flex items-center gap-1 cursor-pointer"
+            title="Listen to audio instructions"
+          >
+            <Volume2 className="w-3.5 h-3.5" />
+            <span>{lang === 'ne' ? 'सुन्नुहोस्' : 'Listen'}</span>
+          </button>
+          <LanguageToggle />
+        </div>
       </GlassBar>
 
       <main className="flex-1 max-w-md w-full mx-auto px-5 py-6 flex flex-col justify-center space-y-5">
         {loading ? <StateBanner type="loading" title="Loading..." /> : error ? <StateBanner type="error" title="Could not open event" subtitle={error} /> : (
           <>
-            <GlassCard className="space-y-6">
-              <div className="text-center space-y-2 pt-1">
+            <GlassCard className="space-y-5">
+              <div className="text-center space-y-1.5 pt-1">
                 <div className="w-16 h-16 mx-auto rounded-[18px] overflow-hidden shadow-xs border border-black/[0.08]">
                   <img src="/icons/icon-512.png" alt="Wedding Camera Icon" className="w-full h-full object-cover" />
                 </div>
-                <p className="text-[13px] font-medium text-neutral-500 pt-1">{eventInfo?.name}</p>
-                <h1 className="text-[24px] font-bold tracking-[-0.02em]" data-testid="install-title">{t('installTitle')}</h1>
-                <p className="text-[15px] text-neutral-500 dark:text-neutral-400 leading-relaxed">{t('installSubtitle')}</p>
+                <p className="text-[12px] font-semibold uppercase tracking-wider text-[#0071E3] dark:text-[#2997FF] pt-1">
+                  {eventInfo?.name}
+                </p>
+                <h1 className="text-[24px] font-bold tracking-[-0.02em]" data-testid="install-title">
+                  {t('installTitle')}
+                </h1>
+                <p className="text-[14px] text-[#86868B] leading-relaxed">{t('installSubtitle')}</p>
               </div>
 
-              <div className="space-y-2">
-                <label className="block text-[13px] font-medium text-neutral-500 px-1" htmlFor="guest-name-input">{t('yourNameLabel')}</label>
+              {/* Zero-Typing 1-Tap Auntie / Family Chips + Optional Name Input */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between px-1">
+                  <label className="text-[13px] font-semibold text-[#86868B]" htmlFor="guest-name-input">
+                    {t('yourNameLabel')}
+                  </label>
+                  <span className="text-[11px] text-[#0071E3] dark:text-[#2997FF] font-medium">
+                    {lang === 'ne' ? '१-ट्यापमा छान्नुहोस् वा लेख्नुहोस्' : 'Tap a badge or type below'}
+                  </span>
+                </div>
+
+                {/* 1-Tap Family / Kinship Badges for Aunties & Elders */}
+                <div className="flex flex-wrap gap-1.5" data-testid="elder-kinship-chips">
+                  {ELDER_KINSHIP_CHIPS.map((chip) => {
+                    const chipVal = lang === 'ne' ? chip.valueNe : chip.valueEn;
+                    const active = guestName === chipVal;
+                    return (
+                      <button
+                        key={chip.id}
+                        type="button"
+                        data-testid={`kinship-chip-${chip.id}`}
+                        onClick={() => setGuestName(chipVal)}
+                        className={`min-h-[36px] px-3 py-1 rounded-full text-[13px] font-semibold flex items-center gap-1.5 transition cursor-pointer ${
+                          active
+                            ? 'bg-[#0071E3] text-white shadow-xs scale-[1.02]'
+                            : 'bg-[#F5F5F7] dark:bg-[#2C2C2E] text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-black/[0.08]'
+                        }`}
+                      >
+                        <span>{chip.emoji}</span>
+                        <span>{lang === 'ne' ? chip.ne : chip.en}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
                 <input
                   id="guest-name-input"
                   data-testid="guest-name-input"
@@ -167,23 +231,69 @@ export const GuestInstallPage: React.FC = () => {
                   value={guestName}
                   onChange={(e) => setGuestName(e.target.value)}
                   placeholder={t('yourNamePlaceholder')}
-                  className="w-full min-h-[48px] px-4 rounded-[14px] bg-[#F2F2F7] dark:bg-[#2C2C2E] text-[16px] focus:outline-none focus:ring-2 focus:ring-black/20 dark:focus:ring-white/30"
+                  className="w-full min-h-[46px] px-4 rounded-[14px] bg-[#F5F5F7] dark:bg-[#2C2C2E] text-[15px] focus:outline-none focus:ring-2 focus:ring-[#0071E3]"
                 />
               </div>
 
+              {/* Primary Action Buttons (Never disabled — falls back to 'Wedding Guest' if user doesn't type!) */}
               <div className="space-y-2.5">
+                <PrimaryButton
+                  type="button"
+                  variant="accent"
+                  disabled={saving}
+                  onClick={() => handleSaveNameAndPrepareInstall(true)}
+                  className="w-full"
+                  data-testid="continue-camera-btn"
+                >
+                  <Camera className="w-5 h-5" />
+                  <span>{t('continueToCamera')}</span>
+                </PrimaryButton>
+
+                {/* Direct 1-Tap Gallery Upload for Aunties who already took photos with their normal camera */}
+                <input
+                  ref={quickGalleryInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="hidden"
+                  onChange={(e) => handleDirectGalleryUpload(e.target.files)}
+                />
+                <button
+                  type="button"
+                  disabled={uploadingQuick}
+                  onClick={() => quickGalleryInputRef.current?.click()}
+                  data-testid="quick-auntie-upload-btn"
+                  className="w-full min-h-[48px] px-4 rounded-[14px] bg-[#34C759]/15 hover:bg-[#34C759]/25 text-[#248A3D] dark:text-[#30D158] font-semibold text-[15px] flex items-center justify-center gap-2 transition cursor-pointer"
+                >
+                  <FolderPlus className="w-5 h-5" />
+                  <span>
+                    {uploadingQuick
+                      ? lang === 'ne'
+                        ? 'फोटो पठाउँदै...'
+                        : 'Sending Photos...'
+                      : lang === 'ne'
+                        ? 'फोनको ग्यालरीबाट फोटो पठाउनुहोस्'
+                        : 'Send Photos from My Phone Gallery'}
+                  </span>
+                </button>
+
                 {!isStandaloneMode() && (
-                  <PrimaryButton type="button" disabled={!guestName.trim() || saving} onClick={() => handleSaveNameAndPrepareInstall(false)} className="w-full" data-testid="install-app-btn">
+                  <PrimaryButton
+                    type="button"
+                    variant="secondary"
+                    disabled={saving}
+                    onClick={() => handleSaveNameAndPrepareInstall(false)}
+                    className="w-full"
+                    data-testid="install-app-btn"
+                  >
                     <Download className="w-4 h-4" /> {t('installButtonAndroid')}
                   </PrimaryButton>
                 )}
-                <PrimaryButton type="button" variant={isStandaloneMode() ? 'primary' : 'secondary'} disabled={!guestName.trim() || saving} onClick={() => handleSaveNameAndPrepareInstall(true)} className="w-full" data-testid="continue-camera-btn">
-                  <Camera className="w-4 h-4" /> {t('continueToCamera')}
-                </PrimaryButton>
+
                 <button
                   type="button"
                   onClick={() => navigate(`/e/${eventId}/gallery`)}
-                  className="w-full min-h-[44px] text-[15px] font-medium text-neutral-500 hover:text-neutral-900 dark:hover:text-white flex items-center justify-center gap-1 cursor-pointer"
+                  className="w-full min-h-[40px] text-[14px] font-semibold text-[#0071E3] dark:text-[#2997FF] hover:underline flex items-center justify-center gap-1 cursor-pointer"
                   data-testid="view-gallery-link"
                 >
                   <span>{t('mainGallery')}</span>
@@ -191,7 +301,10 @@ export const GuestInstallPage: React.FC = () => {
                 </button>
               </div>
             </GlassCard>
-            {!isStandaloneMode() && (showIosGuide || isIOSDevice()) && <IosInstallGuideCard sessionReady={sessionReady} />}
+
+            {!isStandaloneMode() && (showIosGuide || isIOSDevice()) && (
+              <IosInstallGuideCard sessionReady={sessionReady} coupleNames={eventInfo?.couple_names} />
+            )}
             <GuestFaqCard />
           </>
         )}

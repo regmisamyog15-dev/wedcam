@@ -4,6 +4,7 @@ import QRCode from 'qrcode';
 import { Camera, Copy, Check, ChevronRight, RotateCcw, Shield, Smartphone } from 'lucide-react';
 import { GlassBar, GlassCard, PrimaryButton, LanguageToggle } from '../design/components';
 import { GuestFaqCard } from '../components/GuestFaqCard';
+import { HostPitchDeckCard } from '../components/HostPitchDeckCard';
 
 interface CreatedEventResponse {
   event: {
@@ -175,6 +176,7 @@ export const CreateEventPage: React.FC = () => {
               </div>
             )}
 
+            <HostPitchDeckCard />
             <GuestFaqCard />
           </div>
         ) : (
