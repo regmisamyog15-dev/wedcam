@@ -19,10 +19,9 @@ import {
   requestPersistentStorage
 } from '../lib/storage';
 import { processCapturedPhotoInBackground } from '../lib/imageProcessor';
+import { triggerUploadDrain, subscribeUploadQueue, uploadHdOriginalsForEvent } from '../lib/uploadEngine';
 
-export const InstantCameraPage: React.FC<{
-  onPhotoQueued?: (eventId: string) => void;
-}> = ({ onPhotoQueued }) => {
+export const InstantCameraPage: React.FC = () => {
   const { eventId = '' } = useParams<{ eventId: string }>();
   const navigate = useNavigate();
   const { t } = useI18n();
@@ -47,6 +46,9 @@ export const InstantCameraPage: React.FC<{
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [guestName, setGuestName] = useState('');
   const [needsNamePrompt, setNeedsNamePrompt] = useState(false);
+  const [showHdSheet, setShowHdSheet] = useState(false);
+  const [wifiOnly, setWifiOnly] = useState(true);
+  const [hdProgress, setHdProgress] = useState<{ done: number; total: number } | null>(null);
 
   const refreshQueueList = useCallback(async () => {
     if (!eventId) return;
@@ -56,6 +58,15 @@ export const InstantCameraPage: React.FC<{
       setLastThumb(list[0].thumbDataUrl);
     }
   }, [eventId]);
+
+  useEffect(() => {
+    if (!eventId) return;
+    const unsub = subscribeUploadQueue(() => {
+      refreshQueueList();
+    });
+    triggerUploadDrain(eventId);
+    return unsub;
+  }, [eventId, refreshQueueList]);
 
   useEffect(() => {
     if (!eventId) return;
@@ -73,15 +84,25 @@ export const InstantCameraPage: React.FC<{
   }, [eventId, refreshQueueList]);
 
   useEffect(() => {
-    const onOnline = () => setIsOnline(true);
+    const onOnline = () => {
+      setIsOnline(true);
+      if (eventId) triggerUploadDrain(eventId, { includeFailed: true });
+    };
     const onOffline = () => setIsOnline(false);
+    const onVis = () => {
+      if (document.visibilityState === 'visible' && eventId) {
+        triggerUploadDrain(eventId);
+      }
+    };
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
+    document.addEventListener('visibilitychange', onVis);
     return () => {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
+      document.removeEventListener('visibilitychange', onVis);
     };
-  }, []);
+  }, [eventId]);
 
   // Screen Wake Lock while camera is open
   useEffect(() => {
@@ -287,12 +308,12 @@ export const InstantCameraPage: React.FC<{
           thumbDataUrl: processed.thumbDataUrl
         });
         await refreshQueueList();
-        onPhotoQueued?.(eventId);
+        triggerUploadDrain(eventId);
       } catch {
         // Keep saved record intact even if background worker fails
       }
     })();
-  }, [eventId, guestName, onPhotoQueued, refreshQueueList]);
+  }, [eventId, guestName, refreshQueueList]);
 
   const handleGalleryFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -322,10 +343,16 @@ export const InstantCameraPage: React.FC<{
       });
     }
     await refreshQueueList();
-    onPhotoQueued?.(eventId);
+    triggerUploadDrain(eventId);
   };
 
   const pendingCount = photos.filter((p) => p.state !== 'uploaded').length;
+  const failedCount = photos.filter((p) => p.state === 'failed').length;
+  const hdPendingPhotos = photos.filter((p) => p.hdState === 'pending' || p.hdState === 'failed');
+  const hdTotalMB =
+    Math.round(
+      (hdPendingPhotos.reduce((acc, p) => acc + (p.originalSize || 0), 0) / (1024 * 1024)) * 10
+    ) / 10;
   const uploadingCount = photos.filter((p) => p.state === 'uploading').length;
   const statusText =
     photos.length === 0
@@ -355,18 +382,31 @@ export const InstantCameraPage: React.FC<{
           )}
         </button>
 
-        <div
-          className="px-4 py-1.5 rounded-full bg-black/60 backdrop-blur-xl border border-white/15 text-xs font-medium flex items-center gap-2"
+        <button
+          type="button"
+          onClick={() => {
+            if (failedCount > 0) {
+              triggerUploadDrain(eventId, { includeFailed: true });
+            } else {
+              setShowHdSheet(true);
+            }
+          }}
+          className="px-4 py-1.5 rounded-full bg-black/60 backdrop-blur-xl border border-white/15 text-xs font-medium flex items-center gap-2 cursor-pointer"
           data-testid="upload-status-pill"
         >
           <UploadCloud className="w-3.5 h-3.5 text-[#C97A63]" />
-          <span>{statusText}</span>
+          <span>{failedCount > 0 ? `Failed (${failedCount}) — Tap to retry` : statusText}</span>
+          {hdPendingPhotos.length > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full bg-[#C97A63]/30 text-[#E0947D] text-[10px]">
+              HD {hdPendingPhotos.length}
+            </span>
+          )}
           {lastCaptureLatencyMs !== null && (
             <span className="text-[11px] text-emerald-400 font-mono" data-testid="shutter-latency-ms">
               {lastCaptureLatencyMs}ms
             </span>
           )}
-        </div>
+        </button>
 
         <button
           type="button"
@@ -377,6 +417,65 @@ export const InstantCameraPage: React.FC<{
           <Grid className={`w-5 h-5 ${showGrid ? 'text-[#C97A63]' : ''}`} />
         </button>
       </div>
+
+      {pendingCount > 0 && isOnline && (
+        <div className="relative z-20 mx-auto px-3 py-1 rounded-full bg-white/10 text-white/80 text-[11px]">
+          {t('keepOpenNudge')}
+        </div>
+      )}
+
+      {showHdSheet && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-end sm:items-center justify-center p-4"
+          data-testid="send-hd-sheet"
+        >
+          <div className="w-full max-w-sm rounded-3xl bg-neutral-900 border border-white/15 p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold">{t('sendHdTitle')}</h2>
+              <button
+                type="button"
+                onClick={() => setShowHdSheet(false)}
+                className="text-sm text-neutral-400 hover:text-white cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+            <p className="text-xs text-neutral-400">{t('sendHdSubtitle')}</p>
+            <div className="p-3.5 rounded-2xl bg-black/40 border border-white/10 flex items-center justify-between text-sm">
+              <span>Pending HD Originals</span>
+              <span className="font-mono font-semibold" data-testid="hd-pending-summary">
+                {hdPendingPhotos.length} photos ({hdTotalMB} MB)
+              </span>
+            </div>
+            <label className="flex items-center justify-between text-sm cursor-pointer">
+              <span>{t('wifiOnly')}</span>
+              <input
+                type="checkbox"
+                checked={wifiOnly}
+                onChange={(e) => setWifiOnly(e.target.checked)}
+                className="w-5 h-5 accent-[#C97A63]"
+              />
+            </label>
+            {hdProgress && (
+              <div className="text-xs text-emerald-400 font-mono">
+                Uploaded {hdProgress.done} / {hdProgress.total} HD originals
+              </div>
+            )}
+            <button
+              type="button"
+              data-testid="trigger-send-hd-btn"
+              disabled={hdPendingPhotos.length === 0}
+              onClick={async () => {
+                await uploadHdOriginalsForEvent(eventId, (done, total) => setHdProgress({ done, total }));
+                await refreshQueueList();
+              }}
+              className="w-full min-h-[48px] rounded-2xl bg-[#C97A63] text-white font-semibold cursor-pointer disabled:opacity-40"
+            >
+              Send {hdPendingPhotos.length} HD Originals Now
+            </button>
+          </div>
+        </div>
+      )}
 
       {lowStorage && (
         <div className="relative z-20 mx-4 px-3 py-2 rounded-xl bg-amber-500/90 text-black text-xs font-medium flex items-center gap-2">

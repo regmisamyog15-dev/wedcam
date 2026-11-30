@@ -1,0 +1,69 @@
+import { verifyGuestToken, sha256Hex, timingSafeEqualHex } from '../../../lib/crypto';
+import { errorResponse, parseCookies, SECURITY_HEADERS } from '../../../lib/security';
+import { Env, EventRow, PhotoRow } from '../../../lib/types';
+
+export const onRequestGet: PagesFunction<Env> = async (context) => {
+  const { env, params, request } = context;
+  const photoId = String(params.photoId || '');
+  const photo = await env.DB.prepare('SELECT * FROM photos WHERE id = ?')
+    .bind(photoId)
+    .first<PhotoRow>();
+
+  if (!photo || photo.status === 'deleted') {
+    return errorResponse('Photo not found', 404);
+  }
+
+  const event = await env.DB.prepare('SELECT * FROM events WHERE id = ?')
+    .bind(photo.event_id)
+    .first<EventRow>();
+
+  if (!event) return errorResponse('Event not found', 404);
+
+  const url = new URL(request.url);
+  const token = url.searchParams.get('t') || request.headers.get('X-Guest-Token') || '';
+  const cookies = parseCookies(request.headers.get('Cookie'));
+  const ownerCookie = cookies[`wc_owner_${event.id}`];
+
+  let isOwner = false;
+  if (ownerCookie) {
+    const cookieHash = await sha256Hex(ownerCookie);
+    isOwner = await timingSafeEqualHex(cookieHash, event.owner_key_hash);
+  }
+
+  let verifiedGuest = null;
+  if (token) {
+    verifiedGuest = await verifyGuestToken(token, event.token_secret, event.id);
+  }
+
+  if (!isOwner && !verifiedGuest) {
+    return errorResponse('Unauthorized photo access', 401);
+  }
+
+  // Enforce photo visibility: guests can only view published photos (or their own session uploads)
+  if (!isOwner) {
+    const isOwnUpload =
+      (verifiedGuest?.sid && photo.session_id === verifiedGuest.sid) ||
+      (verifiedGuest?.name && photo.uploader_name === verifiedGuest.name);
+    const isPublished = event.gallery_state === 'published' && photo.status === 'published';
+    if (!isPublished && !isOwnUpload) {
+      return errorResponse('Photo not published yet', 403);
+    }
+  }
+
+  const tier = url.searchParams.get('tier');
+  const targetKey = tier === 'hd' && photo.hd_key ? photo.hd_key : photo.r2_key;
+  const obj = await env.BUCKET.get(targetKey);
+  if (!obj) {
+    return errorResponse('File object missing in R2', 404);
+  }
+
+  const contentType = obj.httpMetadata?.contentType || 'image/jpeg';
+  return new Response(obj.body, {
+    status: 200,
+    headers: {
+      'Content-Type': contentType,
+      'Cache-Control': 'private, max-age=86400',
+      ...SECURITY_HEADERS
+    }
+  });
+};
