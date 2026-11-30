@@ -1,20 +1,27 @@
 import { AdminToggleEventSchema } from '../../lib/schemas';
-import { timingSafeEqualHex, sha256Hex } from '../../lib/crypto';
-import { jsonResponse, errorResponse } from '../../lib/security';
+import { timingSafeEqualHex, sha256Hex, signGuestToken } from '../../lib/crypto';
+import { jsonResponse, errorResponse, parseCookies } from '../../lib/security';
 import { Env, EventRow } from '../../lib/types';
 
-async function verifyAdminKey(request: Request, env: Env): Promise<boolean> {
-  const provided = request.headers.get('X-Admin-Key') || request.headers.get('ADMIN_KEY') || '';
+async function verifyAdminKey(request: Request, env: Env): Promise<{ valid: boolean; keyUsed: string }> {
+  const cookies = parseCookies(request.headers.get('Cookie'));
+  const provided =
+    request.headers.get('X-Admin-Key') ||
+    request.headers.get('ADMIN_KEY') ||
+    cookies['wc_admin_session'] ||
+    '';
   const expected = env.ADMIN_KEY || 'super-secret-admin-key-nepal-2026';
-  if (!provided) return false;
+  if (!provided) return { valid: false, keyUsed: '' };
   const h1 = await sha256Hex(provided);
   const h2 = await sha256Hex(expected);
-  return timingSafeEqualHex(h1, h2);
+  const valid = await timingSafeEqualHex(h1, h2);
+  return { valid, keyUsed: provided };
 }
 
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
-  if (!(await verifyAdminKey(request, env))) {
+  const auth = await verifyAdminKey(request, env);
+  if (!auth.valid) {
     return errorResponse('Forbidden: invalid ADMIN_KEY', 403, 'FORBIDDEN');
   }
 
@@ -37,6 +44,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const totalPhotos = countRow?.total || 0;
     const hdPhotos = countRow?.hd_total || 0;
     const estimatedMB = Math.round((totalPhotos * 1.5 + hdPhotos * 5.5) * 10) / 10;
+    const expMs = Date.parse(ev.expires_at) || Date.now() + 30 * 86400 * 1000;
+    const guestToken = await signGuestToken({ eventId: ev.id, exp: expMs }, ev.token_secret);
 
     enriched.push({
       id: ev.id,
@@ -53,16 +62,35 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       hd_count: hdPhotos,
       estimated_mb: estimatedMB,
       created_at: ev.created_at,
-      expires_at: ev.expires_at
+      expires_at: ev.expires_at,
+      guest_url: `/e/${ev.id}?t=${encodeURIComponent(guestToken)}`,
+      gallery_url: `/e/${ev.id}/gallery?t=${encodeURIComponent(guestToken)}`,
+      live_url: `/e/${ev.id}/live?t=${encodeURIComponent(guestToken)}`,
+      owner_url: `/e/${ev.id}/owner`
     });
   }
 
-  return jsonResponse({ events: enriched });
+  const url = new URL(request.url);
+  const cookieAttrs = [
+    `wc_admin_session=${encodeURIComponent(auth.keyUsed)}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    `Max-Age=${7 * 86400}`
+  ];
+  if (url.protocol === 'https:') cookieAttrs.push('Secure');
+
+  return jsonResponse(
+    { events: enriched },
+    200,
+    { 'Set-Cookie': cookieAttrs.join('; ') }
+  );
 };
 
 export const onRequestPatch: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
-  if (!(await verifyAdminKey(request, env))) {
+  const auth = await verifyAdminKey(request, env);
+  if (!auth.valid) {
     return errorResponse('Forbidden: invalid ADMIN_KEY', 403, 'FORBIDDEN');
   }
 
@@ -95,15 +123,23 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
 
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
-  if (!(await verifyAdminKey(request, env))) {
+  const auth = await verifyAdminKey(request, env);
+  if (!auth.valid) {
     return errorResponse('Forbidden: invalid ADMIN_KEY', 403, 'FORBIDDEN');
   }
 
   const url = new URL(request.url);
+  if (url.searchParams.get('logout') === '1') {
+    return jsonResponse(
+      { logged_out: true },
+      200,
+      { 'Set-Cookie': 'wc_admin_session=; Path=/; HttpOnly; Max-Age=0' }
+    );
+  }
+
   const eventId = url.searchParams.get('event_id') || '';
   if (!eventId) return errorResponse('Missing event_id', 400);
 
-  // Batched R2 deletion under events/{eventId}/
   const prefix = `events/${eventId}/`;
   let cursor: string | undefined;
   let deletedR2 = 0;
@@ -121,6 +157,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     env.DB.prepare('DELETE FROM faces WHERE event_id = ?').bind(eventId),
     env.DB.prepare('DELETE FROM photos WHERE event_id = ?').bind(eventId),
     env.DB.prepare('DELETE FROM sessions WHERE event_id = ?').bind(eventId),
+    env.DB.prepare('DELETE FROM guestbook WHERE event_id = ?').bind(eventId),
     env.DB.prepare('DELETE FROM events WHERE id = ?').bind(eventId)
   ]);
 

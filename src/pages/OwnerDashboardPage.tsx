@@ -112,6 +112,9 @@ export const OwnerDashboardPage: React.FC = () => {
           </div>
         </div>
         <div className="flex items-center gap-2.5">
+          <PrimaryButton type="button" variant="secondary" onClick={() => navigate(`/e/${eventId}/live?t=${encodeURIComponent(data.guest_token)}`)} data-testid="owner-live-wall-btn">
+            Live Wall
+          </PrimaryButton>
           <PrimaryButton type="button" variant="secondary" onClick={() => navigate(`/e/${eventId}/gallery?t=${encodeURIComponent(data.guest_token)}`)} data-testid="owner-preview-gallery-btn">
             <ExternalLink className="w-4 h-4" /> Guest Gallery
           </PrimaryButton>
@@ -158,8 +161,8 @@ export const OwnerDashboardPage: React.FC = () => {
           </GlassCard>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/10 dark:border-white/10 pb-3 print:hidden">
-          <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-1 print:hidden">
+          <div className="inline-flex flex-wrap p-1 rounded-2xl bg-black/[0.06] dark:bg-white/[0.08] gap-1">
             {([
               ['pending', `Pending (${photos.filter((p) => p.status === 'pending').length})`],
               ['published', `Published (${photos.filter((p) => p.status === 'published').length})`],
@@ -168,10 +171,22 @@ export const OwnerDashboardPage: React.FC = () => {
               ['uploaders', `Uploaders (${uploaders.length})`],
               ['qr', 'Printable A4 QR Cards']
             ] as const).map(([k, l]) => (
-              <button key={k} type="button" data-testid={`tab-${k}`} onClick={() => setActiveTab(k)} className={`min-h-[44px] px-4 rounded-full text-sm font-medium cursor-pointer ${activeTab === k ? 'bg-[#C97A63] text-white' : 'bg-black/5 dark:bg-white/10'}`}>{l}</button>
+              <button
+                key={k}
+                type="button"
+                data-testid={`tab-${k}`}
+                onClick={() => setActiveTab(k)}
+                className={`min-h-[36px] px-3.5 rounded-xl text-[13px] font-semibold transition cursor-pointer ${
+                  activeTab === k
+                    ? 'bg-white dark:bg-[#2C2C2E] text-[#1C1C1E] dark:text-white shadow-xs'
+                    : 'text-neutral-500 hover:text-neutral-900 dark:hover:text-white'
+                }`}
+              >
+                {l}
+              </button>
             ))}
           </div>
-          <select value={selectedUploader} onChange={(e) => setSelectedUploader(e.target.value)} aria-label="Filter by uploader" className="min-h-[44px] px-3.5 rounded-xl bg-white dark:bg-neutral-800 border border-black/15 text-sm">
+          <select value={selectedUploader} onChange={(e) => setSelectedUploader(e.target.value)} aria-label="Filter by uploader" className="min-h-[38px] px-3.5 rounded-xl bg-white dark:bg-[#1C1C1E] border border-black/10 text-[13px] font-medium">
             <option value="ALL">All Uploaders</option>
             {uploaders.map((u) => <option key={u.name} value={u.name}>{u.name} ({u.count})</option>)}
           </select>
