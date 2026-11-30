@@ -3,9 +3,11 @@ import { ChevronDown, Smartphone, CheckCircle2, AlertCircle } from 'lucide-react
 import { GlassCard } from '../design/components';
 import { useI18n } from '../lib/i18n';
 import { isStandaloneMode } from '../lib/session';
+import { AnimatedBrowserCoach } from './AnimatedBrowserCoach';
 
 export type DetectedEnv =
   | 'ios-safari'
+  | 'ios-chrome'
   | 'ios-inapp'
   | 'ios-standalone'
   | 'android-chrome'
@@ -31,18 +33,14 @@ export function detectDeviceEnvironment(): {
   const isFxiOS = /FxiOS/i.test(ua);
 
   if (isIOS) {
-    const browserLabel = isInAppWebview
-      ? 'In-App Browser'
-      : isCriOS
-        ? 'Chrome on iOS'
-        : isFxiOS
-          ? 'Firefox on iOS'
-          : 'Safari on iPhone';
     if (standalone) {
       return { env: 'ios-standalone', osLabel: 'iPhone / iOS', browserLabel: 'Home Screen App', standalone: true, isInAppWebview: false };
     }
-    if (isInAppWebview || isCriOS || isFxiOS) {
-      return { env: 'ios-inapp', osLabel: 'iPhone / iOS', browserLabel, standalone: false, isInAppWebview: true };
+    if (isInAppWebview || isFxiOS) {
+      return { env: 'ios-inapp', osLabel: 'iPhone / iOS', browserLabel: isFxiOS ? 'Firefox on iOS' : 'In-App Browser', standalone: false, isInAppWebview: true };
+    }
+    if (isCriOS) {
+      return { env: 'ios-chrome', osLabel: 'iPhone / iOS', browserLabel: 'Chrome on iOS', standalone: false, isInAppWebview: false };
     }
     return { env: 'ios-safari', osLabel: 'iPhone / iOS', browserLabel: 'Safari', standalone: false, isInAppWebview: false };
   }
@@ -93,6 +91,15 @@ export const GuestFaqCard: React.FC = () => {
         a: isNe
           ? '१. पहिले माथि आफ्नो नाम लेख्नुहोस्। २. तलको सफारी बारमा रहेको Share (माथि तीर भएको) बटन थिच्नुहोस्। ३. तल सारेर "Add to Home Screen" र माथि "Add" थिच्नुहोस्।'
           : '1. Type your name above first (so your name links to the icon). 2. Tap the Share button in Safari’s bottom bar. 3. Scroll down, tap "Add to Home Screen", then tap "Add".'
+      },
+      'ios-chrome': {
+        highlight: true,
+        q: isNe
+          ? 'तपाईं आइफोनको Chrome मा हुनुहुन्छ — होम स्क्रिनमा कसरी राख्ने?'
+          : 'You’re on Chrome for iPhone — where is the Add to Home Screen button?',
+        a: isNe
+          ? '१. आइफोनको Chrome मा माथि दायाँपट्टि एड्रेस बारको छेउमा रहेको Share आइकन थिच्नुहोस्। २. तल सारेर "Add to Home Screen" र "Add" थिच्नुहोस्।'
+          : '1. In Chrome on iPhone, tap the Share icon at the TOP-RIGHT corner next to the address bar (not the bottom bar). 2. Scroll down and tap "Add to Home Screen", then tap "Add".'
       },
       'ios-inapp': {
         highlight: true,
@@ -216,15 +223,16 @@ export const GuestFaqCard: React.FC = () => {
         </div>
 
         {/* Optional pill switcher in case a guest wants to check instructions for their phone while viewing on desktop */}
-        <div className="inline-flex p-0.5 rounded-xl bg-black/[0.05] dark:bg-white/[0.08] text-[11px] font-semibold">
+        <div className="inline-flex flex-wrap p-0.5 rounded-xl bg-black/[0.05] dark:bg-white/[0.08] text-[11px] font-semibold">
           {(
             [
-              ['ios-safari', 'iPhone'],
+              ['ios-safari', 'iPhone Safari'],
+              ['ios-chrome', 'iPhone Chrome'],
               ['android-chrome', 'Android'],
-              ['desktop', 'Mac/PC']
+              ['ios-inapp', 'In-App']
             ] as const
           ).map(([envKey, label]) => {
-            const selected = activeEnv.startsWith(envKey.split('-')[0]);
+            const selected = activeEnv === envKey;
             return (
               <button
                 key={envKey}
@@ -246,6 +254,9 @@ export const GuestFaqCard: React.FC = () => {
           })}
         </div>
       </div>
+
+      {/* Animated Visual Browser Coach */}
+      <AnimatedBrowserCoach env={activeEnv} />
 
       <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
         {items.map((item, idx) => {
