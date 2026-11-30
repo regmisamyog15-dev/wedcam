@@ -1,18 +1,35 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { RefreshCw, Zap, Grid, Image as ImageIcon, UploadCloud, AlertTriangle, FolderPlus, ChevronLeft } from 'lucide-react';
+import {
+  RefreshCw,
+  Zap,
+  Grid,
+  Image as ImageIcon,
+  UploadCloud,
+  AlertTriangle,
+  FolderPlus,
+  ChevronLeft,
+  Frame,
+  ChevronRight
+} from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { absorbUrlTokens, getStoredSession } from '../lib/session';
 import { LocalPhotoRecord, getLocalPhotosForEvent, requestPersistentStorage } from '../lib/storage';
 import { triggerUploadDrain, subscribeUploadQueue } from '../lib/uploadEngine';
 import { persistCameraShotInBackground, importGalleryFilesToQueue } from '../lib/cameraCapture';
 import { capturePhotoBoothStrip } from '../lib/photoBooth';
+import {
+  FilmFilterId,
+  FILM_FILTERS,
+  ISPY_MISSIONS,
+  playMechanicalShutterSound
+} from '../lib/cameraEffects';
 import { SendHdModalSheet, FallbackNameSheet } from '../components/CameraSheets';
 
 export const InstantCameraPage: React.FC = () => {
   const { eventId = '' } = useParams<{ eventId: string }>();
   const navigate = useNavigate();
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const burstTimerRef = useRef<number | null>(null);
@@ -20,8 +37,9 @@ export const InstantCameraPage: React.FC = () => {
 
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [showGrid, setShowGrid] = useState(false);
-  const [torchOn, setTorchOn] = useState(false);
+  const [flashOn, setFlashOn] = useState(false);
   const [torchAvailable, setTorchAvailable] = useState(false);
+  const [screenFlashActive, setScreenFlashActive] = useState(false);
   const [zoomLevels, setZoomLevels] = useState<number[]>([1]);
   const [currentZoom, setCurrentZoom] = useState(1);
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -34,8 +52,13 @@ export const InstantCameraPage: React.FC = () => {
   const [guestName, setGuestName] = useState('');
   const [needsNamePrompt, setNeedsNamePrompt] = useState(false);
   const [showHdSheet, setShowHdSheet] = useState(false);
+
+  // New Camera Aesthetics: Moment, Mode, Film LUT Filter, Polaroid Border, & "I Spy" Mission
   const [activeMoment, setActiveMoment] = useState<'Mehendi' | 'Swayamvar' | 'Reception'>('Reception');
   const [cameraMode, setCameraMode] = useState<'photo' | 'booth'>('photo');
+  const [activeFilter, setActiveFilter] = useState<FilmFilterId>('natural');
+  const [polaroidFrame, setPolaroidFrame] = useState(false);
+  const [ispyIndex, setIspyIndex] = useState(0);
   const [boothStep, setBoothStep] = useState<number | null>(null);
 
   const refreshQueueList = useCallback(async () => {
@@ -114,7 +137,24 @@ export const InstantCameraPage: React.FC = () => {
     return () => { streamRef.current?.getTracks().forEach((tr) => tr.stop()); };
   }, [startCamera]);
 
+  const handleToggleFlash = async () => {
+    const next = !flashOn;
+    setFlashOn(next);
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (track && torchAvailable && facingMode === 'environment') {
+      try {
+        await track.applyConstraints({ advanced: [{ torch: next } as any] });
+      } catch { /* fallback to screen flash */ }
+    }
+  };
+
   const handleShutterTap = useCallback(async () => {
+    playMechanicalShutterSound();
+    if (flashOn && (facingMode === 'user' || !torchAvailable)) {
+      setScreenFlashActive(true);
+      setTimeout(() => setScreenFlashActive(false), 160);
+    }
+
     if (cameraMode === 'booth') {
       if (boothStep !== null) return;
       const { blob, thumbDataUrl } = await capturePhotoBoothStrip(
@@ -164,10 +204,14 @@ export const InstantCameraPage: React.FC = () => {
       video,
       stream: streamRef.current,
       moment: activeMoment,
+      filterId: activeFilter,
+      polaroidFrame,
       onUpdated: refreshQueueList
     });
-  }, [eventId, guestName, refreshQueueList, cameraMode, boothStep, activeMoment]);
+  }, [eventId, guestName, refreshQueueList, cameraMode, boothStep, activeMoment, activeFilter, polaroidFrame, flashOn, facingMode, torchAvailable]);
 
+  const currentFilterObj = FILM_FILTERS.find((f) => f.id === activeFilter) || FILM_FILTERS[0];
+  const currentMission = ISPY_MISSIONS[ispyIndex % ISPY_MISSIONS.length];
   const pendingCount = photos.filter((p) => p.state !== 'uploaded').length;
   const failedCount = photos.filter((p) => p.state === 'failed').length;
   const uploadingCount = photos.filter((p) => p.state === 'uploading').length;
@@ -177,76 +221,155 @@ export const InstantCameraPage: React.FC = () => {
 
   return (
     <div className="fixed inset-0 bg-black text-white flex flex-col select-none overflow-hidden">
-      <div className="relative z-20 px-4 pt-3 pb-2 flex items-center justify-between bg-gradient-to-b from-black/75 to-transparent">
+      {/* Retina Front-Screen Selfie Flash Overlay */}
+      {screenFlashActive && (
+        <div className="fixed inset-0 z-50 bg-[#FFF8E7] pointer-events-none transition-opacity" />
+      )}
+
+      {/* Top Camera Bar */}
+      <div className="relative z-20 px-4 pt-3 pb-2 flex items-center justify-between bg-gradient-to-b from-black/80 to-transparent">
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => navigate(`/e/${eventId}`)}
-            className="min-h-[40px] px-3 rounded-full bg-white/15 backdrop-blur-md text-xs font-medium flex items-center gap-0.5 cursor-pointer"
-            data-testid="camera-back-btn"
-          >
-            <ChevronLeft className="w-4 h-4 -ml-1" />
-            <span>Back</span>
+          <button type="button" onClick={() => navigate(`/e/${eventId}`)} className="min-h-[38px] px-3 rounded-full bg-white/15 backdrop-blur-md text-xs font-medium flex items-center gap-0.5 cursor-pointer" data-testid="camera-back-btn">
+            <ChevronLeft className="w-4 h-4 -ml-1" /> <span>Back</span>
           </button>
-          <button type="button" onClick={() => setTorchOn(!torchOn)} className="min-w-[40px] min-h-[40px] rounded-full bg-white/15 flex items-center justify-center cursor-pointer" aria-label="Toggle Flash or Grid">
-            {torchAvailable ? <Zap className={`w-4 h-4 ${torchOn ? 'text-yellow-400' : ''}`} /> : <Grid className="w-4 h-4" />}
+          <button type="button" onClick={handleToggleFlash} className={`min-w-[38px] min-h-[38px] rounded-full flex items-center justify-center cursor-pointer ${flashOn ? 'bg-[#FFD60A] text-black' : 'bg-white/15 text-white'}`} aria-label="Toggle Flash">
+            <Zap className="w-4 h-4" />
           </button>
         </div>
+
         <button type="button" onClick={() => (failedCount > 0 ? triggerUploadDrain(eventId, { includeFailed: true }) : setShowHdSheet(true))} className="px-3.5 py-1.5 rounded-full bg-black/60 backdrop-blur-xl border border-white/15 text-xs font-medium flex items-center gap-2 cursor-pointer" data-testid="upload-status-pill">
-          <UploadCloud className="w-3.5 h-3.5 text-[#C97A63]" />
+          <UploadCloud className="w-3.5 h-3.5 text-[#0071E3]" />
           <span>{failedCount > 0 ? `Failed (${failedCount}) — Tap to retry` : statusText}</span>
-          {hdPending.length > 0 && <span className="px-1.5 py-0.5 rounded-full bg-[#C97A63]/30 text-[#E0947D] text-[10px]">HD {hdPending.length}</span>}
+          {hdPending.length > 0 && <span className="px-1.5 py-0.5 rounded-full bg-[#0071E3]/30 text-[#2997FF] text-[10px]">HD {hdPending.length}</span>}
           {lastCaptureLatencyMs !== null && <span className="text-[11px] text-emerald-400 font-mono" data-testid="shutter-latency-ms">{lastCaptureLatencyMs}ms</span>}
         </button>
-        <button type="button" onClick={() => setShowGrid(!showGrid)} className="min-w-[44px] min-h-[44px] rounded-full bg-white/15 flex items-center justify-center cursor-pointer" aria-label="Toggle Rule of Thirds Grid">
-          <Grid className={`w-5 h-5 ${showGrid ? 'text-[#C97A63]' : ''}`} />
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setPolaroidFrame(!polaroidFrame)}
+            data-testid="toggle-polaroid-btn"
+            className={`min-h-[38px] px-2.5 rounded-full text-[11px] font-semibold flex items-center gap-1 cursor-pointer ${
+              polaroidFrame ? 'bg-white text-black' : 'bg-white/15 text-white'
+            }`}
+            title="Toggle Instant Polaroid Frame"
+          >
+            <Frame className="w-3.5 h-3.5" />
+            <span>Polaroid</span>
+          </button>
+          <button type="button" onClick={() => setShowGrid(!showGrid)} className={`min-w-[38px] min-h-[38px] rounded-full flex items-center justify-center cursor-pointer ${showGrid ? 'bg-white text-black' : 'bg-white/15 text-white'}`} aria-label="Toggle Rule of Thirds Grid">
+            <Grid className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Interactive "I Spy" Wedding Scavenger Hunt Prompt Banner */}
+      <div className="relative z-20 px-4 pb-1 flex justify-center">
+        <button
+          type="button"
+          onClick={() => setIspyIndex((i) => i + 1)}
+          data-testid="ispy-mission-pill"
+          className="px-3.5 py-1 rounded-full bg-white/12 hover:bg-white/20 backdrop-blur-md border border-white/15 text-[11px] font-medium text-white/95 flex items-center gap-1.5 cursor-pointer transition"
+        >
+          <span>{lang === 'ne' ? currentMission.ne : currentMission.en}</span>
+          <ChevronRight className="w-3.5 h-3.5 text-white/60" />
         </button>
       </div>
+
       {lowStorage && <div className="relative z-20 mx-4 px-3 py-2 rounded-xl bg-amber-500/90 text-black text-xs font-medium flex items-center gap-2"><AlertTriangle className="w-4 h-4 shrink-0" /> <span>{t('lowStorageWarning')}</span></div>}
-      <div className="relative flex-1 flex items-center justify-center overflow-hidden bg-neutral-950">
-        <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" data-testid="camera-viewfinder" />
+
+      {/* Live Viewfinder with Live Analog Film LUT Preview & Optional Polaroid Frame */}
+      <div className="relative flex-1 flex items-center justify-center overflow-hidden bg-neutral-950 p-2">
+        <div
+          className={`relative w-full h-full overflow-hidden flex items-center justify-center transition-all ${
+            polaroidFrame
+              ? 'bg-[#FAF8F5] p-3 pb-12 rounded-2xl shadow-2xl max-w-md max-h-[76dvh]'
+              : 'rounded-2xl'
+          }`}
+        >
+          <video
+            ref={videoRef}
+            autoPlay
+            playsInline
+            muted
+            style={{ filter: currentFilterObj.cssFilter }}
+            className="w-full h-full object-cover rounded-xl"
+            data-testid="camera-viewfinder"
+          />
+
+          {/* Live Huji/Kodak Warm Light Leak & Retro '98 Orange Date Stamp Preview */}
+          {currentFilterObj.lightLeak && (
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-orange-500/25 via-transparent to-amber-400/10" />
+          )}
+          {currentFilterObj.dateStamp && (
+            <div
+              className="pointer-events-none absolute bottom-14 right-5 font-mono font-bold text-sm text-[#FF8A2B] drop-shadow-[0_0_6px_rgba(255,95,0,0.9)]"
+              data-testid="retro-date-stamp"
+            >
+              ’26 12 01
+            </div>
+          )}
+          {polaroidFrame && (
+            <div className="pointer-events-none absolute bottom-3 inset-x-0 text-center text-black font-semibold text-xs tracking-wide">
+              {activeMoment} • {guestName || 'Wedding Guest'}
+            </div>
+          )}
+        </div>
+
         {flyThumb && <img src={flyThumb} alt="Flying shot" className="pointer-events-none absolute w-48 h-64 object-cover rounded-2xl border-2 border-white shadow-2xl animate-fly-corner z-30" />}
         {cameraError && (
           <div className="absolute inset-0 bg-black/85 flex flex-col items-center justify-center p-6 text-center space-y-4 z-20">
             <p className="text-base font-medium text-neutral-200">{cameraError}</p>
-            <button type="button" onClick={() => fileInputRef.current?.click()} className="min-h-[48px] px-6 rounded-2xl bg-[#C97A63] text-white font-semibold flex items-center gap-2 cursor-pointer"><FolderPlus className="w-5 h-5" /> {t('chooseFromGallery')}</button>
+            <button type="button" onClick={() => fileInputRef.current?.click()} className="min-h-[48px] px-6 rounded-2xl bg-[#0071E3] text-white font-semibold flex items-center gap-2 cursor-pointer"><FolderPlus className="w-5 h-5" /> {t('chooseFromGallery')}</button>
           </div>
         )}
-        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 z-20">
+
+        {/* Bottom Viewfinder Overlays: Film LUT Chips + Ceremony Moments + Zoom & 4-Strip Mode */}
+        <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5 z-20 w-full px-3">
           {boothStep !== null && (
             <div className="px-4 py-1.5 rounded-full bg-white text-black text-xs font-bold shadow-lg animate-pulse" data-testid="booth-progress-pill">
               Booth Strip Shot {boothStep} of 4...
             </div>
           )}
-          <div className="flex items-center gap-1.5 bg-black/55 backdrop-blur-md px-2 py-1 rounded-full border border-white/15">
-            {(['Mehendi', 'Swayamvar', 'Reception'] as const).map((m) => (
+
+          {/* Live Film LUT Filter Selector (Natural | Kodak '98 | Fuji Vivid | Editorial B&W) */}
+          <div className="flex items-center gap-1 bg-black/65 backdrop-blur-md px-2 py-1 rounded-full border border-white/15" data-testid="film-filter-bar">
+            {FILM_FILTERS.map((f) => (
               <button
-                key={m}
+                key={f.id}
                 type="button"
-                onClick={() => setActiveMoment(m)}
-                data-testid={`moment-chip-${m}`}
+                onClick={() => setActiveFilter(f.id)}
+                data-testid={`filter-chip-${f.id}`}
                 className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition cursor-pointer ${
-                  activeMoment === m ? 'bg-white text-black' : 'text-white/70'
+                  activeFilter === f.id ? 'bg-[#FFD60A] text-black' : 'text-white/75'
                 }`}
               >
-                {m}
+                {lang === 'ne' ? f.labelNe : f.labelEn}
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1 bg-black/55 backdrop-blur-md px-2 py-1 rounded-full border border-white/15">
-              {(zoomLevels.length > 1 ? zoomLevels : [0.5, 1, 2]).map((z) => (
-                <button key={z} type="button" onClick={() => setCurrentZoom(z)} className={`w-7 h-7 rounded-full text-[11px] font-semibold cursor-pointer ${currentZoom === z ? 'bg-white text-black' : 'text-white/75'}`}>{z}x</button>
+
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <div className="flex items-center gap-1 bg-black/60 backdrop-blur-md px-2 py-0.5 rounded-full border border-white/15">
+              {(['Mehendi', 'Swayamvar', 'Reception'] as const).map((m) => (
+                <button key={m} type="button" onClick={() => setActiveMoment(m)} data-testid={`moment-chip-${m}`} className={`px-2 py-0.5 rounded-full text-[10px] font-semibold transition cursor-pointer ${activeMoment === m ? 'bg-white text-black' : 'text-white/70'}`}>{m}</button>
               ))}
             </div>
-            <div className="flex items-center gap-1 bg-black/55 backdrop-blur-md px-2 py-1 rounded-full border border-white/15">
-              <button type="button" onClick={() => setCameraMode('photo')} data-testid="mode-photo-btn" className={`px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer ${cameraMode === 'photo' ? 'bg-white text-black' : 'text-white/70'}`}>PHOTO</button>
-              <button type="button" onClick={() => setCameraMode('booth')} data-testid="mode-booth-btn" className={`px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer ${cameraMode === 'booth' ? 'bg-[#FFD60A] text-black' : 'text-white/70'}`}>4-STRIP</button>
+            <div className="flex items-center gap-1 bg-black/60 backdrop-blur-md px-2 py-0.5 rounded-full border border-white/15">
+              {(zoomLevels.length > 1 ? zoomLevels : [0.5, 1, 2]).map((z) => (
+                <button key={z} type="button" onClick={() => setCurrentZoom(z)} className={`w-6 h-6 rounded-full text-[10px] font-semibold cursor-pointer ${currentZoom === z ? 'bg-white text-black' : 'text-white/75'}`}>{z}x</button>
+              ))}
+            </div>
+            <div className="flex items-center gap-1 bg-black/60 backdrop-blur-md px-2 py-0.5 rounded-full border border-white/15">
+              <button type="button" onClick={() => setCameraMode('photo')} data-testid="mode-photo-btn" className={`px-2 py-0.5 rounded-full text-[10px] font-semibold cursor-pointer ${cameraMode === 'photo' ? 'bg-white text-black' : 'text-white/70'}`}>PHOTO</button>
+              <button type="button" onClick={() => setCameraMode('booth')} data-testid="mode-booth-btn" className={`px-2 py-0.5 rounded-full text-[10px] font-semibold cursor-pointer ${cameraMode === 'booth' ? 'bg-[#FFD60A] text-black' : 'text-white/70'}`}>4-STRIP</button>
             </div>
           </div>
         </div>
       </div>
-      <div className="relative z-20 px-6 pt-4 pb-8 bg-black/90 backdrop-blur-xl flex items-center justify-between">
+
+      {/* Bottom Shutter Deck */}
+      <div className="relative z-20 px-5 pt-3 pb-7 bg-black/95 backdrop-blur-xl flex items-center justify-between">
         <button type="button" onClick={() => navigate(`/e/${eventId}/gallery`)} className="h-14 px-3 rounded-2xl bg-white/15 border border-white/20 flex items-center gap-2 cursor-pointer relative" data-testid="camera-thumbnail-btn" aria-label="Open Gallery">
           <div className="w-9 h-9 rounded-xl overflow-hidden bg-black/40 flex items-center justify-center shrink-0">
             {lastThumb ? <img src={lastThumb} alt="Last shot" className="w-full h-full object-cover" /> : <ImageIcon className="w-5 h-5 text-white/80" />}
@@ -254,16 +377,18 @@ export const InstantCameraPage: React.FC = () => {
           <span className="text-[12px] font-semibold text-white/90 pr-1">Album</span>
           {photos.length > 0 && <span className="absolute -top-1.5 -right-1.5 bg-[#0071E3] text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full" data-testid="captured-count-badge">{photos.length}</span>}
         </button>
+
         <button type="button" data-testid="shutter-btn" aria-label="Take Photo" onClick={handleShutterTap} onPointerDown={() => { burstTimerRef.current = window.setInterval(handleShutterTap, 250); }} onPointerUp={() => { if (burstTimerRef.current) clearInterval(burstTimerRef.current); }} className="w-20 h-20 rounded-full p-1.5 border-4 border-white flex items-center justify-center active:scale-90 transition-transform cursor-pointer shrink-0"><span className="w-full h-full rounded-full bg-white block" /></button>
+
         <div className="flex items-center gap-2">
           <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" data-testid="gallery-file-input" onChange={(e) => e.target.files && importGalleryFilesToQueue(eventId, guestName || 'Guest', e.target.files, refreshQueueList)} />
           <button type="button" onClick={() => fileInputRef.current?.click()} className="h-12 px-3 rounded-2xl bg-[#34C759]/25 border border-[#34C759]/40 text-[#30D158] flex items-center gap-1.5 text-[12px] font-semibold cursor-pointer" aria-label="Add from Photos" data-testid="add-from-photos-btn">
-            <FolderPlus className="w-4 h-4" />
-            <span>Upload</span>
+            <FolderPlus className="w-4 h-4" /> <span>Upload</span>
           </button>
           <button type="button" onClick={() => setFacingMode((f) => (f === 'environment' ? 'user' : 'environment'))} className="w-11 h-11 rounded-full bg-white/15 flex items-center justify-center cursor-pointer shrink-0" aria-label="Flip Camera" data-testid="flip-camera-btn"><RefreshCw className="w-4 h-4" /></button>
         </div>
       </div>
+
       {showHdSheet && <SendHdModalSheet eventId={eventId} hdCount={hdPending.length} hdTotalMB={hdTotalMB} onClose={() => setShowHdSheet(false)} onRefresh={refreshQueueList} />}
       {needsNamePrompt && <FallbackNameSheet eventId={eventId} guestName={guestName} setGuestName={setGuestName} onSaved={() => setNeedsNamePrompt(false)} />}
     </div>

@@ -1,6 +1,7 @@
 import { LocalPhotoRecord, writeBinaryFile, saveLocalPhotoRecord } from './storage';
 import { processCapturedPhotoInBackground } from './imageProcessor';
 import { triggerUploadDrain } from './uploadEngine';
+import { FilmFilterId, applyCanvasEffects } from './cameraEffects';
 
 export async function persistCameraShotInBackground(params: {
   eventId: string;
@@ -11,6 +12,9 @@ export async function persistCameraShotInBackground(params: {
   video: HTMLVideoElement | null;
   stream: MediaStream | null;
   moment?: string;
+  filterId?: FilmFilterId;
+  polaroidFrame?: boolean;
+  caption?: string;
   customBlob?: Blob;
   onUpdated: () => Promise<void>;
 }): Promise<void> {
@@ -23,6 +27,9 @@ export async function persistCameraShotInBackground(params: {
     video,
     stream,
     moment = 'Reception',
+    filterId = 'natural',
+    polaroidFrame = false,
+    caption = '',
     customBlob,
     onUpdated
   } = params;
@@ -30,8 +37,9 @@ export async function persistCameraShotInBackground(params: {
   let fullBlob: Blob | null = customBlob || null;
   const track = stream?.getVideoTracks()[0];
   const WinImageCapture = (window as any).ImageCapture;
+  const needsEffects = filterId !== 'natural' || polaroidFrame;
 
-  if (!fullBlob && WinImageCapture && track && track.readyState === 'live') {
+  if (!fullBlob && !needsEffects && WinImageCapture && track && track.readyState === 'live') {
     try {
       const ic = new WinImageCapture(track);
       fullBlob = await ic.takePhoto();
@@ -56,8 +64,15 @@ export async function persistCameraShotInBackground(params: {
       fCtx.arc(vw / 2, vh / 2, Math.min(vw, vh) / 4, 0, Math.PI * 2);
       fCtx.fill();
     }
+    const finalCanvas = needsEffects
+      ? applyCanvasEffects(fullCanvas, {
+          filterId,
+          polaroidFrame,
+          captionText: `${moment} • ${uploaderName}`
+        })
+      : fullCanvas;
     fullBlob = await new Promise<Blob>((r) =>
-      fullCanvas.toBlob((b) => r(b || new Blob([], { type: 'image/jpeg' })), 'image/jpeg', 0.92)
+      finalCanvas.toBlob((b) => r(b || new Blob([], { type: 'image/jpeg' })), 'image/jpeg', 0.92)
     );
   }
 
@@ -77,7 +92,8 @@ export async function persistCameraShotInBackground(params: {
     tier1Size: 0,
     retryCount: 0,
     thumbDataUrl: instantThumbUrl,
-    moment
+    moment,
+    caption
   };
   await saveLocalPhotoRecord(initialRec);
   await onUpdated();
