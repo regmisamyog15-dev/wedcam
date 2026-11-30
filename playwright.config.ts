@@ -9,8 +9,7 @@ export default defineConfig({
   reporter: 'list',
   use: {
     baseURL: 'http://localhost:8788',
-    trace: 'on-first-retry',
-    permissions: ['camera']
+    trace: 'on-first-retry'
   },
   projects: [
     {
@@ -18,6 +17,7 @@ export default defineConfig({
       use: {
         ...devices['iPhone 14'],
         browserName: 'chromium',
+        permissions: ['camera'],
         launchOptions: {
           args: [
             '--use-fake-ui-for-media-stream',
