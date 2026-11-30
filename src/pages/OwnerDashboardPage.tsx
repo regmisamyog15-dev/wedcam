@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import QRCode from 'qrcode';
-import { Check, EyeOff, Trash2, Download, HardDrive, ExternalLink, ScanFace } from 'lucide-react';
-import { GlassBar, GlassCard, PrimaryButton, StateBanner, AppleBackButton } from '../design/components';
+import { Check, EyeOff, Trash2, Download, HardDrive, ExternalLink, ScanFace, Tv } from 'lucide-react';
+import { GlassBar, GlassCard, PrimaryButton, StateBanner, AppleBackButton, AppleSwitch } from '../design/components';
 import { downloadEventZipInBrowser } from '../lib/zipExport';
 import { rescanMissingFacesForOwner } from '../lib/faceEngine';
 import { OwnerPhoto, OwnerPhotoGrid, OwnerUploadersTab, OwnerQrPrintTab } from '../components/OwnerSections';
@@ -93,7 +93,7 @@ export const OwnerDashboardPage: React.FC = () => {
     });
   }, [data, activeTab, selectedUploader]);
 
-  if (loading) return <div className="min-h-dvh p-6 max-w-4xl mx-auto"><StateBanner type="loading" title="Loading Owner Dashboard..." /></div>;
+  if (loading) return <div className="min-h-dvh p-6 max-w-4xl mx-auto"><StateBanner type="loading" title="Loading Owner Curation..." /></div>;
   if (error || !data) return <div className="min-h-dvh p-6 max-w-md mx-auto flex flex-col justify-center"><StateBanner type="error" title="Owner Access Denied" subtitle={error || 'Use private owner link'} /></div>;
 
   const { event, photos, uploaders, storage } = data;
@@ -101,68 +101,79 @@ export const OwnerDashboardPage: React.FC = () => {
   const storagePct = Math.min(100, Math.round((storage.estimated_bytes / storage.warning_bytes) * 100));
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[#F2F2F7] dark:bg-[#000000] text-[#1C1C1E] dark:text-white">
+    <div className="min-h-dvh flex flex-col bg-[#F5F5F7] dark:bg-[#000000] text-[#1D1D1F] dark:text-[#F5F5F7]">
       <GlassBar className="px-5 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-20 print:hidden">
         <div className="flex items-center gap-3">
           <AppleBackButton to="/" label="Home" />
           <div className="h-4 w-px bg-black/10 dark:bg-white/15" />
-          <div>
-            <h1 className="font-semibold text-[16px] tracking-[-0.01em]" data-testid="owner-dashboard-title">{event.couple_names}</h1>
-            <p className="text-[12px] text-neutral-500">Status: <span className="font-medium uppercase text-[#1C1C1E] dark:text-white" data-testid="gallery-state-badge">{event.gallery_state}</span> • {photos.length} photos</p>
+          <div className="flex items-center gap-2.5">
+            <h1 className="font-semibold text-[16px] tracking-[-0.015em]" data-testid="owner-dashboard-title">{event.couple_names}</h1>
+            <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase ${event.gallery_state === 'published' ? 'bg-[#34C759]/15 text-[#248A3D] dark:text-[#30D158]' : 'bg-black/[0.06] dark:bg-white/[0.12] text-[#86868B]'}`} data-testid="gallery-state-badge">
+              {event.gallery_state}
+            </span>
           </div>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <PrimaryButton type="button" variant="secondary" onClick={() => navigate(`/e/${eventId}/live?t=${encodeURIComponent(data.guest_token)}`)} data-testid="owner-live-wall-btn">
-            Live Wall
+            <Tv className="w-4 h-4" /> Live Wall
           </PrimaryButton>
           <PrimaryButton type="button" variant="secondary" onClick={() => navigate(`/e/${eventId}/gallery?t=${encodeURIComponent(data.guest_token)}`)} data-testid="owner-preview-gallery-btn">
-            <ExternalLink className="w-4 h-4" /> Guest Gallery
+            <ExternalLink className="w-4 h-4" /> Guest Album
           </PrimaryButton>
-          <PrimaryButton type="button" data-testid="publish-gallery-btn" onClick={() => mutateOwner({ action: 'settings', gallery_state: 'published', approve_all_pending: true })}>
-            {event.gallery_state === 'published' ? 'Published (Approve Pending)' : 'Publish Gallery'}
+          <PrimaryButton type="button" variant="accent" data-testid="publish-gallery-btn" onClick={() => mutateOwner({ action: 'settings', gallery_state: 'published', approve_all_pending: true })}>
+            {event.gallery_state === 'published' ? 'Approve Pending' : 'Publish Album'}
           </PrimaryButton>
         </div>
       </GlassBar>
 
       <main className="flex-1 max-w-6xl w-full mx-auto p-5 space-y-5 print:p-0">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 print:hidden">
-          <GlassCard className="space-y-2">
-            <div className="flex items-center justify-between text-sm font-semibold">
-              <span className="flex items-center gap-1.5"><HardDrive className="w-4 h-4 text-[#C97A63]" /> R2 Storage Meter</span>
-              <span className="font-mono">{storageMB} MB / 8192 MB</span>
+          <GlassCard className="space-y-3 flex flex-col justify-between">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-[13px] font-semibold">
+                <span className="flex items-center gap-1.5 text-[#86868B]"><HardDrive className="w-4 h-4 text-[#0071E3]" /> iCloud / R2 Storage</span>
+                <span className="font-mono">{storageMB} MB of 8 GB</span>
+              </div>
+              <div className="w-full h-2 rounded-full bg-black/[0.07] dark:bg-white/[0.1] overflow-hidden">
+                <div className={`h-full rounded-full ${storage.near_limit ? 'bg-[#FF3B30]' : 'bg-[#0071E3]'}`} style={{ width: `${Math.max(2, storagePct)}%` }} />
+              </div>
             </div>
-            <div className="w-full h-2.5 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
-              <div className={`h-full rounded-full ${storage.near_limit ? 'bg-red-600' : 'bg-[#C97A63]'}`} style={{ width: `${Math.max(2, storagePct)}%` }} />
+            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-black/[0.06] dark:border-white/[0.08] text-center">
+              <div>
+                <p className="text-[20px] font-bold">{photos.length}</p>
+                <p className="text-[11px] text-[#86868B]">Total Photos</p>
+              </div>
+              <div>
+                <p className="text-[20px] font-bold">{uploaders.length}</p>
+                <p className="text-[11px] text-[#86868B]">Guest Photographers</p>
+              </div>
             </div>
           </GlassCard>
 
-          <GlassCard className="space-y-2 text-sm">
-            {[
-              ['Auto-Publish New Uploads', 'auto_publish', event.auto_publish],
-              ['Blur Filter (Laplacian Auto-Reject)', 'filter_enabled', event.filter_enabled],
-              ['Face Search & Family Profiles', 'face_search_enabled', event.face_search_enabled],
-              ['Allow HD Originals (Warning: 5x R2 size)', 'hd_enabled', event.hd_enabled]
-            ].map(([label, field, checked]) => (
-              <label key={String(field)} className="flex items-center justify-between cursor-pointer">
-                <span>{label}</span>
-                <input type="checkbox" checked={Boolean(checked)} onChange={(e) => mutateOwner({ action: 'settings', [String(field)]: e.target.checked })} className="w-4 h-4 accent-[#C97A63]" />
-              </label>
-            ))}
+          <GlassCard className="divide-y divide-black/[0.06] dark:divide-white/[0.08] py-2 px-5">
+            <AppleSwitch label="Auto-Publish Uploads" checked={event.auto_publish} onChange={(v) => mutateOwner({ action: 'settings', auto_publish: v })} />
+            <AppleSwitch label="Blur Filter (Laplacian)" checked={event.filter_enabled} onChange={(v) => mutateOwner({ action: 'settings', filter_enabled: v })} />
+            <AppleSwitch label="Face Search & Profiles" checked={event.face_search_enabled} onChange={(v) => mutateOwner({ action: 'settings', face_search_enabled: v })} />
+            <AppleSwitch label="Keep HD Originals" checked={event.hd_enabled} onChange={(v) => mutateOwner({ action: 'settings', hd_enabled: v })} />
           </GlassCard>
 
-          <GlassCard className="space-y-2.5 flex flex-col justify-between">
-            <div className="flex flex-wrap gap-2">
-              <button type="button" data-testid="download-zip-tier1-btn" onClick={async () => { setStatusNote('Zipping Event Copies...'); await downloadEventZipInBrowser(event.couple_names, photos, 'tier1', data.guest_token); setStatusNote(null); }} className="flex-1 min-h-[44px] px-3 rounded-xl bg-neutral-900 dark:bg-white text-white dark:text-black text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"><Download className="w-3.5 h-3.5" /> ZIP (Event Copies)</button>
-              <button type="button" data-testid="download-zip-hd-btn" onClick={async () => { setStatusNote('Zipping HD...'); await downloadEventZipInBrowser(event.couple_names, photos, 'hd', data.guest_token); setStatusNote(null); }} className="flex-1 min-h-[44px] px-3 rounded-xl bg-[#C97A63] text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"><Download className="w-3.5 h-3.5" /> ZIP (HD Originals)</button>
+          <GlassCard className="space-y-3 flex flex-col justify-between">
+            <div>
+              <p className="text-[13px] font-semibold text-[#86868B]">Archive &amp; Face Index</p>
+              <p className="text-[12px] text-[#86868B] mt-0.5">Download full-wedding ZIP archives directly in your browser.</p>
             </div>
-            <button type="button" data-testid="rescan-faces-btn" onClick={async () => { setStatusNote('Scanning faces...'); const c = await rescanMissingFacesForOwner(eventId, photos.map((p) => p.id), data.guest_token); setStatusNote(`Indexed ${c} faces`); }} className="min-h-[40px] w-full rounded-xl bg-black/5 dark:bg-white/10 text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer">
-              <ScanFace className="w-4 h-4 text-[#C97A63]" /> {statusNote || 'Re-Scan Photos Without Face Data'}
+            <div className="flex gap-2">
+              <button type="button" data-testid="download-zip-tier1-btn" onClick={async () => { setStatusNote('Zipping Event Copies...'); await downloadEventZipInBrowser(event.couple_names, photos, 'tier1', data.guest_token); setStatusNote(null); }} className="flex-1 min-h-[42px] px-3 rounded-xl bg-black/[0.06] dark:bg-white/[0.1] text-[12px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"><Download className="w-3.5 h-3.5" /> Event ZIP</button>
+              <button type="button" data-testid="download-zip-hd-btn" onClick={async () => { setStatusNote('Zipping HD...'); await downloadEventZipInBrowser(event.couple_names, photos, 'hd', data.guest_token); setStatusNote(null); }} className="flex-1 min-h-[42px] px-3 rounded-xl bg-[#0071E3] text-white text-[12px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"><Download className="w-3.5 h-3.5" /> HD ZIP</button>
+            </div>
+            <button type="button" data-testid="rescan-faces-btn" onClick={async () => { setStatusNote('Scanning faces...'); const c = await rescanMissingFacesForOwner(eventId, photos.map((p) => p.id), data.guest_token); setStatusNote(`Indexed ${c} faces`); }} className="min-h-[38px] w-full rounded-xl bg-black/[0.04] dark:bg-white/[0.06] text-[12px] font-medium flex items-center justify-center gap-1.5 cursor-pointer">
+              <ScanFace className="w-4 h-4 text-[#0071E3]" /> {statusNote || 'Re-Index Faces Across Album'}
             </button>
           </GlassCard>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 pb-1 print:hidden">
-          <div className="inline-flex flex-wrap p-1 rounded-2xl bg-black/[0.06] dark:bg-white/[0.08] gap-1">
+          <div className="inline-flex flex-wrap p-1 rounded-2xl bg-black/[0.06] dark:bg-white/[0.09] gap-1">
             {([
               ['pending', `Pending (${photos.filter((p) => p.status === 'pending').length})`],
               ['published', `Published (${photos.filter((p) => p.status === 'published').length})`],
@@ -171,23 +182,11 @@ export const OwnerDashboardPage: React.FC = () => {
               ['uploaders', `Uploaders (${uploaders.length})`],
               ['qr', 'Printable A4 QR Cards']
             ] as const).map(([k, l]) => (
-              <button
-                key={k}
-                type="button"
-                data-testid={`tab-${k}`}
-                onClick={() => setActiveTab(k)}
-                className={`min-h-[36px] px-3.5 rounded-xl text-[13px] font-semibold transition cursor-pointer ${
-                  activeTab === k
-                    ? 'bg-white dark:bg-[#2C2C2E] text-[#1C1C1E] dark:text-white shadow-xs'
-                    : 'text-neutral-500 hover:text-neutral-900 dark:hover:text-white'
-                }`}
-              >
-                {l}
-              </button>
+              <button key={k} type="button" data-testid={`tab-${k}`} onClick={() => setActiveTab(k)} className={`min-h-[34px] px-3.5 rounded-xl text-[13px] font-semibold transition cursor-pointer ${activeTab === k ? 'bg-white dark:bg-[#2C2C2E] text-[#1D1D1F] dark:text-white shadow-xs' : 'text-[#86868B] hover:text-[#1D1D1F] dark:hover:text-white'}`}>{l}</button>
             ))}
           </div>
-          <select value={selectedUploader} onChange={(e) => setSelectedUploader(e.target.value)} aria-label="Filter by uploader" className="min-h-[38px] px-3.5 rounded-xl bg-white dark:bg-[#1C1C1E] border border-black/10 text-[13px] font-medium">
-            <option value="ALL">All Uploaders</option>
+          <select value={selectedUploader} onChange={(e) => setSelectedUploader(e.target.value)} aria-label="Filter by uploader" className="min-h-[38px] px-3.5 rounded-xl bg-white dark:bg-[#1C1C1E] border border-black/[0.08] dark:border-white/[0.1] text-[13px] font-medium">
+            <option value="ALL">All Guests</option>
             {uploaders.map((u) => <option key={u.name} value={u.name}>{u.name} ({u.count})</option>)}
           </select>
         </div>
@@ -195,12 +194,12 @@ export const OwnerDashboardPage: React.FC = () => {
         {['pending', 'published', 'rejected_blur', 'hidden'].includes(activeTab) && (
           <div className="space-y-4">
             {filteredPhotos.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-black/5 dark:bg-white/5">
-                <button type="button" onClick={() => setSelectedIds(selectedIds.size === filteredPhotos.length ? new Set() : new Set(filteredPhotos.map((p) => p.id)))} className="min-h-[40px] px-3 rounded-xl bg-white dark:bg-neutral-800 text-xs font-semibold cursor-pointer" data-testid="select-all-photos-btn">{selectedIds.size === filteredPhotos.length ? 'Deselect All' : 'Select All'} ({selectedIds.size})</button>
+              <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-white dark:bg-[#1C1C1E] border border-black/[0.06] dark:border-white/[0.08]">
+                <button type="button" onClick={() => setSelectedIds(selectedIds.size === filteredPhotos.length ? new Set() : new Set(filteredPhotos.map((p) => p.id)))} className="min-h-[36px] px-3.5 rounded-xl bg-black/[0.05] dark:bg-white/[0.1] text-xs font-semibold cursor-pointer" data-testid="select-all-photos-btn">{selectedIds.size === filteredPhotos.length ? 'Deselect All' : 'Select All'} ({selectedIds.size})</button>
                 <div className="flex items-center gap-2">
-                  <button type="button" disabled={selectedIds.size === 0} onClick={() => mutateOwner({ action: 'curate', photo_ids: Array.from(selectedIds), status: 'published' })} data-testid="bulk-approve-btn" className="min-h-[40px] px-3.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold flex items-center gap-1 disabled:opacity-40 cursor-pointer"><Check className="w-4 h-4" /> Approve</button>
-                  <button type="button" disabled={selectedIds.size === 0} onClick={() => mutateOwner({ action: 'curate', photo_ids: Array.from(selectedIds), status: 'hidden' })} data-testid="bulk-hide-btn" className="min-h-[40px] px-3.5 rounded-xl bg-amber-600 text-white text-xs font-semibold flex items-center gap-1 disabled:opacity-40 cursor-pointer"><EyeOff className="w-4 h-4" /> Hide</button>
-                  <button type="button" disabled={selectedIds.size === 0} onClick={() => mutateOwner({ action: 'curate', photo_ids: Array.from(selectedIds), status: 'deleted' })} data-testid="bulk-delete-btn" className="min-h-[40px] px-3.5 rounded-xl bg-red-600 text-white text-xs font-semibold flex items-center gap-1 disabled:opacity-40 cursor-pointer"><Trash2 className="w-4 h-4" /> Delete</button>
+                  <button type="button" disabled={selectedIds.size === 0} onClick={() => mutateOwner({ action: 'curate', photo_ids: Array.from(selectedIds), status: 'published' })} data-testid="bulk-approve-btn" className="min-h-[36px] px-3.5 rounded-xl bg-[#34C759] text-white text-xs font-semibold flex items-center gap-1 disabled:opacity-40 cursor-pointer"><Check className="w-3.5 h-3.5" /> Approve</button>
+                  <button type="button" disabled={selectedIds.size === 0} onClick={() => mutateOwner({ action: 'curate', photo_ids: Array.from(selectedIds), status: 'hidden' })} data-testid="bulk-hide-btn" className="min-h-[36px] px-3.5 rounded-xl bg-[#FF9500] text-white text-xs font-semibold flex items-center gap-1 disabled:opacity-40 cursor-pointer"><EyeOff className="w-3.5 h-3.5" /> Hide</button>
+                  <button type="button" disabled={selectedIds.size === 0} onClick={() => mutateOwner({ action: 'curate', photo_ids: Array.from(selectedIds), status: 'deleted' })} data-testid="bulk-delete-btn" className="min-h-[36px] px-3.5 rounded-xl bg-[#FF3B30] text-white text-xs font-semibold flex items-center gap-1 disabled:opacity-40 cursor-pointer"><Trash2 className="w-3.5 h-3.5" /> Delete</button>
                 </div>
               </div>
             )}
