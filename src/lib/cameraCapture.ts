@@ -1,0 +1,124 @@
+import { LocalPhotoRecord, writeBinaryFile, saveLocalPhotoRecord } from './storage';
+import { processCapturedPhotoInBackground } from './imageProcessor';
+import { triggerUploadDrain } from './uploadEngine';
+
+export async function persistCameraShotInBackground(params: {
+  eventId: string;
+  clientId: string;
+  capturedAt: string;
+  uploaderName: string;
+  instantThumbUrl: string;
+  video: HTMLVideoElement | null;
+  stream: MediaStream | null;
+  onUpdated: () => Promise<void>;
+}): Promise<void> {
+  const { eventId, clientId, capturedAt, uploaderName, instantThumbUrl, video, stream, onUpdated } =
+    params;
+
+  let fullBlob: Blob | null = null;
+  const track = stream?.getVideoTracks()[0];
+  const WinImageCapture = (window as any).ImageCapture;
+
+  if (WinImageCapture && track && track.readyState === 'live') {
+    try {
+      const ic = new WinImageCapture(track);
+      fullBlob = await ic.takePhoto();
+    } catch {
+      fullBlob = null;
+    }
+  }
+
+  if (!fullBlob) {
+    const vw = video?.videoWidth || 1280;
+    const vh = video?.videoHeight || 720;
+    const fullCanvas = document.createElement('canvas');
+    fullCanvas.width = vw;
+    fullCanvas.height = vh;
+    const fCtx = fullCanvas.getContext('2d');
+    if (fCtx && video && video.readyState >= 2) {
+      fCtx.drawImage(video, 0, 0, vw, vh);
+    } else if (fCtx) {
+      fCtx.fillStyle = '#262220';
+      fCtx.fillRect(0, 0, vw, vh);
+      fCtx.fillStyle = '#C97A63';
+      fCtx.arc(vw / 2, vh / 2, Math.min(vw, vh) / 4, 0, Math.PI * 2);
+      fCtx.fill();
+    }
+    fullBlob = await new Promise<Blob>((r) =>
+      fullCanvas.toBlob((b) => r(b || new Blob([], { type: 'image/jpeg' })), 'image/jpeg', 0.92)
+    );
+  }
+
+  await writeBinaryFile(`orig_${clientId}`, fullBlob);
+  const initialRec: LocalPhotoRecord = {
+    clientId,
+    eventId,
+    capturedAt,
+    uploaderName,
+    source: 'camera',
+    state: 'saved',
+    hdState: 'pending',
+    width: video?.videoWidth || 1280,
+    height: video?.videoHeight || 720,
+    blurScore: 150,
+    originalSize: fullBlob.size,
+    tier1Size: 0,
+    retryCount: 0,
+    thumbDataUrl: instantThumbUrl
+  };
+  await saveLocalPhotoRecord(initialRec);
+  await onUpdated();
+
+  try {
+    const processed = await processCapturedPhotoInBackground(fullBlob);
+    await writeBinaryFile(`tier1_${clientId}`, processed.tier1Blob);
+    await writeBinaryFile(`thumb_${clientId}`, processed.thumbBlob);
+    await saveLocalPhotoRecord({
+      ...initialRec,
+      state: 'queued',
+      width: processed.width,
+      height: processed.height,
+      blurScore: processed.blurScore,
+      tier1Size: processed.tier1Blob.size,
+      thumbDataUrl: processed.thumbDataUrl
+    });
+    await onUpdated();
+    triggerUploadDrain(eventId);
+  } catch {
+    // Keep saved record intact
+  }
+}
+
+export async function importGalleryFilesToQueue(
+  eventId: string,
+  uploaderName: string,
+  files: FileList,
+  onUpdated: () => Promise<void>
+): Promise<void> {
+  for (const file of Array.from(files)) {
+    const clientId = crypto.randomUUID();
+    const capturedAt = new Date().toISOString();
+    await writeBinaryFile(`orig_${clientId}`, file);
+    const processed = await processCapturedPhotoInBackground(file);
+    await writeBinaryFile(`tier1_${clientId}`, processed.tier1Blob);
+    await writeBinaryFile(`thumb_${clientId}`, processed.thumbBlob);
+    await saveLocalPhotoRecord({
+      clientId,
+      eventId,
+      capturedAt,
+      uploaderName,
+      source: 'gallery',
+      state: 'queued',
+      hdState: 'pending',
+      width: processed.width,
+      height: processed.height,
+      blurScore: processed.blurScore,
+      originalSize: file.size,
+      tier1Size: processed.tier1Blob.size,
+      retryCount: 0,
+      thumbDataUrl: processed.thumbDataUrl
+    });
+  }
+  await onUpdated();
+  triggerUploadDrain(eventId);
+}

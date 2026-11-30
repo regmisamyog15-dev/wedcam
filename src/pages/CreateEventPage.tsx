@@ -159,18 +159,12 @@ export const CreateEventPage: React.FC = () => {
                 Save your private Owner Dashboard link below—it is shown only once.
               </p>
             </div>
-
             {qrDataUrl && (
               <div className="flex flex-col items-center">
-                <img
-                  src={qrDataUrl}
-                  alt="Guest Table QR Code"
-                  className="w-48 h-48 rounded-2xl border border-black/10 bg-white p-2 shadow-sm"
-                />
+                <img src={qrDataUrl} alt="Guest Table QR Code" className="w-48 h-48 rounded-2xl border border-black/10 bg-white p-2 shadow-sm" />
                 <span className="text-xs text-neutral-500 mt-1.5">Guest Table QR Code</span>
               </div>
             )}
-
             <div className="p-4 rounded-2xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-800 space-y-2">
               <div className="text-xs font-semibold uppercase tracking-wider text-amber-900 dark:text-amber-300">
                 Private Owner Key Link (Save This Now)
@@ -190,21 +184,11 @@ export const CreateEventPage: React.FC = () => {
                 {copiedOwner ? 'Copied Private Owner Link' : 'Copy Private Owner Link'}
               </button>
             </div>
-
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <PrimaryButton
-                type="button"
-                onClick={() => navigate(created.guest_url)}
-                data-testid="open-guest-flow-btn"
-              >
+              <PrimaryButton type="button" onClick={() => navigate(created.guest_url)} data-testid="open-guest-flow-btn">
                 <Camera className="w-4 h-4" /> Guest QR Landing
               </PrimaryButton>
-              <PrimaryButton
-                type="button"
-                variant="secondary"
-                onClick={() => navigate(created.owner_url)}
-                data-testid="open-owner-dashboard-btn"
-              >
+              <PrimaryButton type="button" variant="secondary" onClick={() => navigate(created.owner_url)} data-testid="open-owner-dashboard-btn">
                 <ExternalLink className="w-4 h-4" /> Owner Dashboard
               </PrimaryButton>
             </div>
