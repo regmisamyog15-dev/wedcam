@@ -35,7 +35,7 @@ export default defineConfig({
     }
   ],
   webServer: {
-    command: 'npx wrangler pages dev dist --d1 DB=wedding-camera-db --r2 BUCKET=wedding-camera-r2 --port 8788',
+    command: 'npx wrangler pages dev dist --port 8788',
     url: 'http://localhost:8788/api/health',
     reuseExistingServer: !process.env.CI,
     timeout: 60000

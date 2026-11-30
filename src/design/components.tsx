@@ -1,23 +1,23 @@
 import React from 'react';
 import { useI18n } from '../lib/i18n';
 
-export const GlassBar: React.FC<{ children: React.ReactNode; className?: string }> = ({
-  children,
-  className = ''
-}) => (
+export const GlassBar: React.FC<
+  React.HTMLAttributes<HTMLDivElement> & { children: React.ReactNode; className?: string }
+> = ({ children, className = '', ...props }) => (
   <div
     className={`backdrop-blur-xl bg-white/75 dark:bg-neutral-900/75 border-b border-black/8 dark:border-white/10 ${className}`}
+    {...props}
   >
     {children}
   </div>
 );
 
-export const GlassCard: React.FC<{ children: React.ReactNode; className?: string }> = ({
-  children,
-  className = ''
-}) => (
+export const GlassCard: React.FC<
+  React.HTMLAttributes<HTMLDivElement> & { children: React.ReactNode; className?: string }
+> = ({ children, className = '', ...props }) => (
   <div
     className={`rounded-[20px] backdrop-blur-xl bg-white/85 dark:bg-neutral-900/85 border border-black/8 dark:border-white/10 shadow-sm p-5 ${className}`}
+    {...props}
   >
     {children}
   </div>

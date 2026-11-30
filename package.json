@@ -5,14 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:full": "npm run build && wrangler pages dev dist --d1 DB=wedding-camera-db --r2 BUCKET=wedding-camera-r2 --port 8788",
+    "dev:full": "npm run db:migrate && npm run build && wrangler pages dev dist --port 8788",
     "build": "tsc -b && vite build",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src functions workers tests",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
-    "db:migrate": "CI=true wrangler d1 migrations apply wedding-camera-db --local",
-    "verify": "npm run typecheck && npm run lint && npm run test:unit && npm run build && npm run test:e2e"
+    "db:migrate": "CI=true wrangler d1 migrations apply DB --local",
+    "verify": "npm run db:migrate && npm run typecheck && npm run lint && npm run test:unit && npm run build && npm run test:e2e"
   },
   "dependencies": {
     "@vladmandic/face-api": "^1.7.14",

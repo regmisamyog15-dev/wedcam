@@ -1,0 +1,68 @@
+import { GuestSessionSchema } from '../../../lib/schemas';
+import { generateId128, sha256Hex, signGuestToken, verifyGuestToken } from '../../../lib/crypto';
+import { jsonResponse, errorResponse, escapeText } from '../../../lib/security';
+import { Env, EventRow } from '../../../lib/types';
+
+export const onRequestPost: PagesFunction<Env> = async (context) => {
+  const { env, params, request } = context;
+  const eventId = String(params.id || '');
+  const event = await env.DB.prepare('SELECT * FROM events WHERE id = ?')
+    .bind(eventId)
+    .first<EventRow>();
+
+  if (!event) return errorResponse('Event not found', 404, 'NOT_FOUND');
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return errorResponse('Invalid JSON', 400);
+  }
+
+  const parsed = GuestSessionSchema.safeParse(body);
+  if (!parsed.success) {
+    return errorResponse(parsed.error.issues[0]?.message || 'Invalid session input', 400);
+  }
+
+  const { display_name, token, consent_face } = parsed.data;
+  const verified = await verifyGuestToken(token, event.token_secret, eventId);
+  if (!verified) {
+    return errorResponse('Invalid or expired event token', 401, 'INVALID_TOKEN');
+  }
+
+  const cleanName = escapeText(display_name.trim());
+  const sessionId = verified.sid || generateId128();
+  const exp = Date.parse(event.expires_at) || Date.now() + 30 * 86400 * 1000;
+
+  const installToken = await signGuestToken(
+    {
+      eventId,
+      exp,
+      name: cleanName,
+      sid: sessionId
+    },
+    event.token_secret
+  );
+
+  const tokenHash = await sha256Hex(installToken);
+  const nowIso = new Date().toISOString();
+
+  await env.DB.prepare(
+    `INSERT INTO sessions (id, event_id, token_hash, display_name, consent_face, upload_count, created_at)
+     VALUES (?, ?, ?, ?, ?, 0, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       token_hash = excluded.token_hash,
+       display_name = excluded.display_name,
+       consent_face = excluded.consent_face`
+  )
+    .bind(sessionId, eventId, tokenHash, cleanName, consent_face ? 1 : 0, nowIso)
+    .run();
+
+  return jsonResponse({
+    session_id: sessionId,
+    display_name: cleanName,
+    consent_face: !!consent_face,
+    install_token: installToken,
+    manifest_url: `/api/events/${eventId}/manifest.webmanifest?it=${encodeURIComponent(installToken)}`
+  });
+};
