@@ -6,11 +6,13 @@ import { InstantCameraPage } from './pages/InstantCameraPage';
 import { DebugCapabilitiesPage } from './pages/DebugCapabilitiesPage';
 import { OwnerDashboardPage } from './pages/OwnerDashboardPage';
 import { GuestGalleryPage } from './pages/GuestGalleryPage';
+import { AdminPage } from './pages/AdminPage';
 
 export const App: React.FC = () => {
   return (
     <Routes>
       <Route path="/" element={<CreateEventPage />} />
+      <Route path="/admin" element={<AdminPage />} />
       <Route path="/debug/capabilities" element={<DebugCapabilitiesPage />} />
       <Route path="/e/:eventId" element={<GuestInstallPage />} />
       <Route path="/e/:eventId/camera" element={<InstantCameraPage />} />
