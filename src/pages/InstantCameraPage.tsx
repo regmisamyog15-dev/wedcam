@@ -6,6 +6,7 @@ import { absorbUrlTokens, getStoredSession } from '../lib/session';
 import { LocalPhotoRecord, getLocalPhotosForEvent, requestPersistentStorage } from '../lib/storage';
 import { triggerUploadDrain, subscribeUploadQueue } from '../lib/uploadEngine';
 import { persistCameraShotInBackground, importGalleryFilesToQueue } from '../lib/cameraCapture';
+import { capturePhotoBoothStrip } from '../lib/photoBooth';
 import { SendHdModalSheet, FallbackNameSheet } from '../components/CameraSheets';
 
 export const InstantCameraPage: React.FC = () => {
@@ -33,6 +34,9 @@ export const InstantCameraPage: React.FC = () => {
   const [guestName, setGuestName] = useState('');
   const [needsNamePrompt, setNeedsNamePrompt] = useState(false);
   const [showHdSheet, setShowHdSheet] = useState(false);
+  const [activeMoment, setActiveMoment] = useState<'Mehendi' | 'Swayamvar' | 'Reception'>('Reception');
+  const [cameraMode, setCameraMode] = useState<'photo' | 'booth'>('photo');
+  const [boothStep, setBoothStep] = useState<number | null>(null);
 
   const refreshQueueList = useCallback(async () => {
     if (!eventId) return;
@@ -110,7 +114,33 @@ export const InstantCameraPage: React.FC = () => {
     return () => { streamRef.current?.getTracks().forEach((tr) => tr.stop()); };
   }, [startCamera]);
 
-  const handleShutterTap = useCallback(() => {
+  const handleShutterTap = useCallback(async () => {
+    if (cameraMode === 'booth') {
+      if (boothStep !== null) return;
+      const { blob, thumbDataUrl } = await capturePhotoBoothStrip(
+        videoRef.current,
+        `${activeMoment} • ${guestName.trim() || 'Guest'}`,
+        (shot) => setBoothStep(shot)
+      );
+      setBoothStep(null);
+      setFlyThumb(thumbDataUrl);
+      setLastThumb(thumbDataUrl);
+      setTimeout(() => setFlyThumb(null), 280);
+      await persistCameraShotInBackground({
+        eventId,
+        clientId: crypto.randomUUID(),
+        capturedAt: new Date().toISOString(),
+        uploaderName: guestName.trim() || 'Guest',
+        instantThumbUrl: thumbDataUrl,
+        video: videoRef.current,
+        stream: streamRef.current,
+        moment: activeMoment,
+        customBlob: blob,
+        onUpdated: refreshQueueList
+      });
+      return;
+    }
+
     const t0 = performance.now();
     const video = videoRef.current;
     const quickCanvas = document.createElement('canvas');
@@ -133,9 +163,10 @@ export const InstantCameraPage: React.FC = () => {
       instantThumbUrl,
       video,
       stream: streamRef.current,
+      moment: activeMoment,
       onUpdated: refreshQueueList
     });
-  }, [eventId, guestName, refreshQueueList]);
+  }, [eventId, guestName, refreshQueueList, cameraMode, boothStep, activeMoment]);
 
   const pendingCount = photos.filter((p) => p.state !== 'uploaded').length;
   const failedCount = photos.filter((p) => p.state === 'failed').length;
@@ -181,10 +212,38 @@ export const InstantCameraPage: React.FC = () => {
             <button type="button" onClick={() => fileInputRef.current?.click()} className="min-h-[48px] px-6 rounded-2xl bg-[#C97A63] text-white font-semibold flex items-center gap-2 cursor-pointer"><FolderPlus className="w-5 h-5" /> {t('chooseFromGallery')}</button>
           </div>
         )}
-        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-black/50 backdrop-blur-md px-2.5 py-1 rounded-full border border-white/15">
-          {(zoomLevels.length > 1 ? zoomLevels : [0.5, 1, 2]).map((z) => (
-            <button key={z} type="button" onClick={() => setCurrentZoom(z)} className={`w-8 h-8 rounded-full text-xs font-semibold cursor-pointer ${currentZoom === z ? 'bg-[#C97A63] text-white' : 'text-white/75'}`}>{z}x</button>
-          ))}
+        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 z-20">
+          {boothStep !== null && (
+            <div className="px-4 py-1.5 rounded-full bg-white text-black text-xs font-bold shadow-lg animate-pulse" data-testid="booth-progress-pill">
+              Booth Strip Shot {boothStep} of 4...
+            </div>
+          )}
+          <div className="flex items-center gap-1.5 bg-black/55 backdrop-blur-md px-2 py-1 rounded-full border border-white/15">
+            {(['Mehendi', 'Swayamvar', 'Reception'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setActiveMoment(m)}
+                data-testid={`moment-chip-${m}`}
+                className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition cursor-pointer ${
+                  activeMoment === m ? 'bg-white text-black' : 'text-white/70'
+                }`}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1 bg-black/55 backdrop-blur-md px-2 py-1 rounded-full border border-white/15">
+              {(zoomLevels.length > 1 ? zoomLevels : [0.5, 1, 2]).map((z) => (
+                <button key={z} type="button" onClick={() => setCurrentZoom(z)} className={`w-7 h-7 rounded-full text-[11px] font-semibold cursor-pointer ${currentZoom === z ? 'bg-white text-black' : 'text-white/75'}`}>{z}x</button>
+              ))}
+            </div>
+            <div className="flex items-center gap-1 bg-black/55 backdrop-blur-md px-2 py-1 rounded-full border border-white/15">
+              <button type="button" onClick={() => setCameraMode('photo')} data-testid="mode-photo-btn" className={`px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer ${cameraMode === 'photo' ? 'bg-white text-black' : 'text-white/70'}`}>PHOTO</button>
+              <button type="button" onClick={() => setCameraMode('booth')} data-testid="mode-booth-btn" className={`px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer ${cameraMode === 'booth' ? 'bg-[#FFD60A] text-black' : 'text-white/70'}`}>4-STRIP</button>
+            </div>
+          </div>
         </div>
       </div>
       <div className="relative z-20 px-6 pt-4 pb-8 bg-black/90 backdrop-blur-xl flex items-center justify-between">

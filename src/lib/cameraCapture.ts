@@ -10,16 +10,28 @@ export async function persistCameraShotInBackground(params: {
   instantThumbUrl: string;
   video: HTMLVideoElement | null;
   stream: MediaStream | null;
+  moment?: string;
+  customBlob?: Blob;
   onUpdated: () => Promise<void>;
 }): Promise<void> {
-  const { eventId, clientId, capturedAt, uploaderName, instantThumbUrl, video, stream, onUpdated } =
-    params;
+  const {
+    eventId,
+    clientId,
+    capturedAt,
+    uploaderName,
+    instantThumbUrl,
+    video,
+    stream,
+    moment = 'Reception',
+    customBlob,
+    onUpdated
+  } = params;
 
-  let fullBlob: Blob | null = null;
+  let fullBlob: Blob | null = customBlob || null;
   const track = stream?.getVideoTracks()[0];
   const WinImageCapture = (window as any).ImageCapture;
 
-  if (WinImageCapture && track && track.readyState === 'live') {
+  if (!fullBlob && WinImageCapture && track && track.readyState === 'live') {
     try {
       const ic = new WinImageCapture(track);
       fullBlob = await ic.takePhoto();
@@ -64,7 +76,8 @@ export async function persistCameraShotInBackground(params: {
     originalSize: fullBlob.size,
     tier1Size: 0,
     retryCount: 0,
-    thumbDataUrl: instantThumbUrl
+    thumbDataUrl: instantThumbUrl,
+    moment
   };
   await saveLocalPhotoRecord(initialRec);
   await onUpdated();

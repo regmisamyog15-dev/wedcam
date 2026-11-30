@@ -102,4 +102,19 @@ test('Phase 5 & 6 Guest Gallery + Face Search: isolates guest photos before publ
   // Should switch to Family & Friends tab with "Mom" profile chip and match Photo A!
   await expect(page.getByTestId('family-chip-Mom')).toBeVisible();
   await expect(page.getByTestId(`guest-photo-card-${photoA.id}`)).toBeVisible();
+
+  // 4. Test Heart reaction on Photo A and Digital Guestbook Blessings tab
+  await page.getByTestId('gallery-tab-main').click();
+  await page.getByTestId(`heart-btn-${photoA.id}`).click();
+  await expect(page.getByTestId(`heart-btn-${photoA.id}`)).toContainText('1');
+
+  await page.getByTestId('gallery-tab-blessings').click();
+  await expect(page.getByTestId('guestbook-section')).toBeVisible();
+  await page.getByTestId('guestbook-message-input').fill('Wishing you both a lifetime of love and joy!');
+  await page.getByTestId('guestbook-submit-btn').click();
+  await expect(page.getByTestId('guestbook-notes-list')).toContainText('Wishing you both a lifetime of love and joy!');
+
+  // 5. Test Live Venue Projector Wall (/e/:id/live)
+  await page.getByTestId('open-live-wall-btn').click();
+  await expect(page.getByTestId('live-projector-wall')).toBeVisible();
 });

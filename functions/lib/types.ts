@@ -45,4 +45,15 @@ export interface PhotoRow {
   uploader_name: string;
   session_id: string | null;
   created_at: string;
+  moment?: string;
+  caption?: string;
+  hearts?: number;
+}
+
+export interface GuestbookRow {
+  id: string;
+  event_id: string;
+  author_name: string;
+  message: string;
+  created_at: string;
 }

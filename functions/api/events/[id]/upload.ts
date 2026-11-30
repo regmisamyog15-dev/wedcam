@@ -16,7 +16,9 @@ const UploadHeadersSchema = z.object({
   height: z.number().int().min(0).max(20000).default(0),
   blurScore: z.number().min(0).max(100000).default(150),
   capturedAt: z.string().min(10).max(40),
-  hasHdPending: z.boolean().default(false)
+  hasHdPending: z.boolean().default(false),
+  moment: z.enum(['Mehendi', 'Swayamvar', 'Reception', 'Candid']).default('Reception'),
+  caption: z.string().max(140).default('')
 });
 
 const MAX_TIER1_BYTES = 12 * 1024 * 1024; // 12 MB ceiling for Tier 1
@@ -77,7 +79,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     height: Number(request.headers.get('X-Photo-Height') || '0'),
     blurScore: Number(request.headers.get('X-Blur-Score') || '150'),
     capturedAt: request.headers.get('X-Captured-At') || new Date().toISOString(),
-    hasHdPending: request.headers.get('X-Hd-Pending') === '1'
+    hasHdPending: request.headers.get('X-Hd-Pending') === '1',
+    moment: request.headers.get('X-Photo-Moment') || 'Reception',
+    caption: decodeURIComponent(request.headers.get('X-Photo-Caption') || '')
   });
 
   if (!parsedMeta.success) {
@@ -137,8 +141,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     `INSERT INTO photos (
       id, event_id, client_id, r2_key, thumb_key, hd_key, hd_status,
       width, height, content_hash, captured_at, source, status,
-      blur_score, uploader_name, session_id, created_at
-    ) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?)
+      blur_score, uploader_name, session_id, created_at, moment, caption, hearts
+    ) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
     ON CONFLICT(event_id, client_id) DO NOTHING`
   )
     .bind(
@@ -156,7 +160,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       meta.blurScore,
       meta.uploaderName,
       sessionId,
-      nowIso
+      nowIso,
+      meta.moment,
+      meta.caption.trim()
     )
     .run();
 

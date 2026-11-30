@@ -53,3 +53,12 @@ export const AdminToggleEventSchema = z.object({
   payment_confirmed: z.boolean().optional(),
   test_mode: z.boolean().optional()
 });
+
+export const GuestbookPostSchema = z.object({
+  author_name: z.string().min(1).max(60),
+  message: z.string().min(1).max(280)
+});
+
+export const PhotoHeartSchema = z.object({
+  photo_id: z.string().min(8)
+});

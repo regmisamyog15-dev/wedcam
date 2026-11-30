@@ -19,6 +19,8 @@ export interface LocalPhotoRecord {
   retryCount: number;
   serverPhotoId?: string;
   thumbDataUrl?: string;
+  moment?: string;
+  caption?: string;
 }
 
 const DB_NAME = 'wedding_camera_local_v1';

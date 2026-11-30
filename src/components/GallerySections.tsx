@@ -14,6 +14,9 @@ export interface GalleryPhoto {
   captured_at: string;
   uploader_name: string;
   status: string;
+  moment?: string;
+  caption?: string;
+  hearts?: number;
 }
 
 export const FaceConsentGateCard: React.FC<{

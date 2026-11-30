@@ -64,7 +64,9 @@ async function uploadSingleTier1(eventId: string, rec: LocalPhotoRecord): Promis
         'X-Photo-Height': String(rec.height || 720),
         'X-Blur-Score': String(rec.blurScore || 150),
         'X-Captured-At': rec.capturedAt,
-        'X-Hd-Pending': rec.hdState === 'pending' ? '1' : '0'
+        'X-Hd-Pending': rec.hdState === 'pending' ? '1' : '0',
+        'X-Photo-Moment': rec.moment || 'Reception',
+        'X-Photo-Caption': encodeURIComponent(rec.caption || '')
       },
       body: blob
     });
