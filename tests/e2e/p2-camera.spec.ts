@@ -71,8 +71,12 @@ test('Mac / laptop browsers are blocked from taking photos and see the Phone/Tab
   await expect(desktopPage.getByTestId('handheld-gate-qr')).toBeVisible();
   await expect(desktopPage.getByTestId('shutter-btn')).toHaveCount(0);
 
-  // Laptop user can still browse the Digital Photo Hall (Gallery)
-  await desktopPage.getByTestId('handheld-gate-open-gallery-btn').click();
+  // User on Mac can still opt in to use Mac/Laptop camera
+  await desktopPage.getByTestId('handheld-gate-continue-desktop-btn').click();
+  await expect(desktopPage.getByTestId('shutter-btn')).toBeVisible();
+
+  // Navigate back to gallery and verify Digital Photo Hall works on desktop too
+  await desktopPage.goto(`/e/${eventId}/gallery?t=${encodeURIComponent(guestToken)}`);
   await expect(desktopPage.getByTestId('gallery-header-title')).toBeVisible();
   await desktopCtx.close();
 });

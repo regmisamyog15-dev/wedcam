@@ -41,6 +41,14 @@ export const InstantCameraPage: React.FC = () => {
   const navigate = useNavigate();
   const { lang, t } = useI18n();
   const handheld = useMemo(() => isHandheldDevice(), []);
+  const [desktopAllowed, setDesktopAllowed] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem('wc_allow_desktop_camera') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const canUseCamera = handheld || desktopAllowed;
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const burstTimerRef = useRef<number | null>(null);
@@ -114,16 +122,16 @@ export const InstantCameraPage: React.FC = () => {
   }, [eventId]);
 
   useEffect(() => {
-    if (!handheld) return;
+    if (!canUseCamera) return;
     let wakeLock: WakeLockSentinel | null = null;
     if ('wakeLock' in navigator && document.visibilityState === 'visible') {
       navigator.wakeLock.request('screen').then((w) => { wakeLock = w; }).catch(() => {});
     }
     return () => { wakeLock?.release().catch(() => {}); };
-  }, [handheld]);
+  }, [canUseCamera]);
 
   const startCamera = useCallback(async () => {
-    if (!handheld) return;
+    if (!canUseCamera) return;
     setCameraError(null);
     streamRef.current?.getTracks().forEach((tr) => tr.stop());
     streamRef.current = null;
@@ -145,7 +153,7 @@ export const InstantCameraPage: React.FC = () => {
       } catch { /* next */ }
     }
     setCameraError('Camera permission denied or no camera available');
-  }, [facingMode]);
+  }, [facingMode, canUseCamera]);
 
   useEffect(() => {
     startCamera();
@@ -271,8 +279,20 @@ export const InstantCameraPage: React.FC = () => {
   const hdTotalMB = Math.round((hdPending.reduce((a, p) => a + (p.originalSize || 0), 0) / 1048576) * 10) / 10;
   const statusText = photos.length === 0 ? t('appName') : pendingCount === 0 ? `${t('allUploaded')} (${photos.length})` : !isOnline ? `${t('savedOffline')} ${pendingCount}` : uploadingCount > 0 ? `${t('uploading')} ${uploadingCount} of ${pendingCount}` : `${t('savedOffline')} ${pendingCount}`;
 
-  if (!handheld) {
-    return <HandheldCameraGate eventId={eventId} />;
+  if (!canUseCamera) {
+    return (
+      <HandheldCameraGate
+        eventId={eventId}
+        onContinueDesktop={() => {
+          try {
+            sessionStorage.setItem('wc_allow_desktop_camera', '1');
+          } catch {
+            /* ignore */
+          }
+          setDesktopAllowed(true);
+        }}
+      />
+    );
   }
 
   return (

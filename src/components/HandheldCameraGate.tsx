@@ -1,12 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import QRCode from 'qrcode';
-import { Smartphone, Tablet, Copy, Check, Images, Sparkles } from 'lucide-react';
+import { Smartphone, Tablet, Copy, Check, Images, Sparkles, Camera } from 'lucide-react';
 import { GlassBar, GlassCard, AppleBackButton, LanguageToggle } from '../design/components';
 import { useI18n } from '../lib/i18n';
 import { absorbUrlTokens, getStoredSession } from '../lib/session';
 
-export const HandheldCameraGate: React.FC<{ eventId: string }> = ({ eventId }) => {
+export const HandheldCameraGate: React.FC<{
+  eventId: string;
+  onContinueDesktop?: () => void;
+}> = ({ eventId, onContinueDesktop }) => {
   const navigate = useNavigate();
   const { lang } = useI18n();
   const isNe = lang === 'ne';
@@ -83,8 +86,8 @@ export const HandheldCameraGate: React.FC<{ eventId: string }> = ({ eventId }) =
             </h1>
             <p className="text-[14px] text-[#6E6E73] dark:text-[#A1A1A6] leading-relaxed">
               {isNe
-                ? `यो विवाह क्यामेरा फोन र ट्याब्लेटको लागि मात्र बनाइएको हो — ल्यापटप वा म्याकबाट फोटो खिच्न मिल्दैन। तलको QR कोड स्क्यान गर्नुहोस् वा यो लिङ्क आफ्नो फोनमा खोलेर ${coupleNames ? `${coupleNames}को` : 'यो विवाहको'} डिजिटल फोटो हलमा प्रवेश गर्नुहोस्।`
-                : `Taking photos is built exclusively for handheld phones and tablets — laptops and Macs can’t click pictures here. Open this site on your phone or tablet, or scan the QR code below to enter ${coupleNames ? `${coupleNames}’s` : 'this wedding’s'} digital photo hall.`}
+                ? `यो विवाह क्यामेरा फोन र ट्याब्लेटको लागि उत्कृष्ट बनाइएको छ। तलको QR कोड स्क्यान गर्नुहोस् वा यो लिङ्क आफ्नो फोनमा खोलेर ${coupleNames ? `${coupleNames}को` : 'यो विवाहको'} डिजिटल फोटो हलमा प्रवेश गर्नुहोस्।`
+                : `For the best wedding camera experience, continue on your phone or tablet. Scan the QR code below or open this link on your phone to enter ${coupleNames ? `${coupleNames}’s` : 'this wedding’s'} digital photo hall.`}
             </p>
           </div>
 
@@ -136,6 +139,20 @@ export const HandheldCameraGate: React.FC<{ eventId: string }> = ({ eventId }) =
                 {isNe ? 'डिजिटल फोटो हल (ग्यालरी) हेर्नुहोस्' : 'View Digital Photo Hall Instead'}
               </span>
             </button>
+
+            {onContinueDesktop && (
+              <button
+                type="button"
+                onClick={onContinueDesktop}
+                data-testid="handheld-gate-continue-desktop-btn"
+                className="w-full min-h-[38px] text-[12px] font-medium text-[#6E6E73] dark:text-[#A1A1A6] hover:text-[#1D1D1F] dark:hover:text-white flex items-center justify-center gap-1.5 cursor-pointer pt-1"
+              >
+                <Camera className="w-3.5 h-3.5" />
+                <span>
+                  {isNe ? 'यही कम्प्युटर/म्याक क्यामेराबाट फोटो खिच्नुहोस्' : 'Continue with Mac / Laptop Camera'}
+                </span>
+              </button>
+            )}
           </div>
         </GlassCard>
       </main>
