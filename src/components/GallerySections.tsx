@@ -8,6 +8,7 @@ export { FullscreenPhotoViewer } from './FullscreenPhotoViewer';
 export interface GalleryPhoto {
   id: string;
   event_id: string;
+  client_id?: string;
   hd_status: 'none' | 'pending' | 'done';
   width: number;
   height: number;
@@ -17,6 +18,7 @@ export interface GalleryPhoto {
   moment?: string;
   caption?: string;
   hearts?: number;
+  is_mine?: boolean;
 }
 
 export const FaceConsentGateCard: React.FC<{

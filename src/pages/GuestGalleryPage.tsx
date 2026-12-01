@@ -4,6 +4,7 @@ import { Camera, Images, Smile, Heart, Trash2, Tv, Share2, MessageSquareHeart } 
 import { GlassBar, LanguageToggle, StateBanner, AppleBackButton } from '../design/components';
 import { useI18n } from '../lib/i18n';
 import { absorbUrlTokens, getStoredSession, saveStoredSession } from '../lib/session';
+import { deleteLocalPhotoRecord } from '../lib/storage';
 import {
   FaceRecord,
   FamilyProfile,
@@ -23,13 +24,14 @@ import {
   FamilyProfilesBar,
   FullscreenPhotoViewer
 } from '../components/GallerySections';
+import { GuestPhotoGrid } from '../components/GuestPhotoGrid';
 import { GuestbookBlessingsSection } from '../components/GuestbookSection';
 import { GuestFaqCard } from '../components/GuestFaqCard';
 
 export const GuestGalleryPage: React.FC = () => {
   const { eventId = '' } = useParams<{ eventId: string }>();
   const navigate = useNavigate();
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
 
   const [tab, setTab] = useState<'main' | 'my' | 'family' | 'blessings'>('main');
   const [coupleNames, setCoupleNames] = useState('');
@@ -38,13 +40,15 @@ export const GuestGalleryPage: React.FC = () => {
   const [photos, setPhotos] = useState<GalleryPhoto[]>([]);
   const [uploaders, setUploaders] = useState<string[]>([]);
   const [selectedUploader, setSelectedUploader] = useState('ALL');
-  const [selectedMoment, setSelectedMoment] = useState<'ALL' | 'Mehendi' | 'Swayamvar' | 'Reception'>('ALL');
+  const [selectedMoment, setSelectedMoment] = useState<'ALL' | 'MINE' | 'Mehendi' | 'Swayamvar' | 'Reception'>('ALL');
   const [token, setToken] = useState('');
   const [guestName, setGuestName] = useState('');
   const [consentFace, setConsentFace] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedDeleteIds, setSelectedDeleteIds] = useState<Set<string>>(new Set());
   const [eventFaces, setEventFaces] = useState<FaceRecord[]>([]);
   const [mySelfieEmbeddings, setMySelfieEmbeddings] = useState<Int8Array[]>([]);
   const [excludedMyPhotoIds, setExcludedMyPhotoIds] = useState<Set<string>>(new Set());
@@ -95,14 +99,42 @@ export const GuestGalleryPage: React.FC = () => {
     }).catch(() => {});
   };
 
+  const handleDeleteSingle = async (photo: GalleryPhoto) => {
+    const res = await fetch(`/api/events/${eventId}/photos`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json', 'X-Guest-Token': token },
+      body: JSON.stringify({ photo_id: photo.id, uploader_name: guestName })
+    });
+    if (res.ok) {
+      if (photo.client_id) await deleteLocalPhotoRecord(photo.client_id).catch(() => {});
+      setPhotos((prev) => prev.filter((x) => x.id !== photo.id));
+      setViewerIndex(null);
+    }
+  };
+
+  const handleBulkDeleteSelected = async () => {
+    const ids = Array.from(selectedDeleteIds);
+    if (ids.length === 0) return;
+    const res = await fetch(`/api/events/${eventId}/photos`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json', 'X-Guest-Token': token },
+      body: JSON.stringify({ photo_ids: ids, uploader_name: guestName })
+    });
+    if (res.ok) {
+      for (const p of photos.filter((x) => selectedDeleteIds.has(x.id))) {
+        if (p.client_id) await deleteLocalPhotoRecord(p.client_id).catch(() => {});
+      }
+      setPhotos((prev) => prev.filter((x) => !selectedDeleteIds.has(x.id)));
+      setSelectedDeleteIds(new Set());
+      setSelectMode(false);
+    }
+  };
+
   const handleShareWhatsApp = () => {
     const shareUrl = `${window.location.origin}/e/${eventId}${token ? `?t=${encodeURIComponent(token)}` : ''}`;
     const text = `Snap & view photos from ${coupleNames || 'our'} Wedding Album: ${shareUrl}`;
-    if (navigator.share) {
-      navigator.share({ title: `${coupleNames} Wedding Album`, text, url: shareUrl }).catch(() => {});
-    } else {
-      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
-    }
+    if (navigator.share) navigator.share({ title: `${coupleNames} Wedding Album`, text, url: shareUrl }).catch(() => {});
+    else window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
   };
 
   const handleSelfieUpload = async (file: File | null, target: 'me' | 'family') => {
@@ -138,9 +170,12 @@ export const GuestGalleryPage: React.FC = () => {
     }
   };
 
+  const myUploadsCount = useMemo(() => photos.filter((p) => p.is_mine).length, [photos]);
+
   const displayedPhotos = useMemo(() => {
     let base = photos;
-    if (selectedMoment !== 'ALL') base = base.filter((p) => (p.moment || 'Reception') === selectedMoment);
+    if (selectedMoment === 'MINE') base = base.filter((p) => p.is_mine);
+    else if (selectedMoment !== 'ALL') base = base.filter((p) => (p.moment || 'Reception') === selectedMoment);
     if (tab === 'main') return selectedUploader === 'ALL' ? base : base.filter((p) => p.uploader_name === selectedUploader);
     if (tab === 'my') {
       if (mySelfieEmbeddings.length === 0) return [];
@@ -161,8 +196,8 @@ export const GuestGalleryPage: React.FC = () => {
         <AppleBackButton to="/" label="Home" />
         <span className="font-semibold text-[16px] tracking-[-0.01em] truncate max-w-[150px]" data-testid="gallery-header-title">{coupleNames || t('mainGallery')}</span>
         <div className="flex items-center gap-1.5">
-          <button type="button" onClick={handleShareWhatsApp} className="min-h-[36px] px-2.5 rounded-full bg-black/[0.06] dark:bg-white/[0.12] text-xs font-medium flex items-center gap-1 cursor-pointer" data-testid="whatsapp-share-btn" title="Share Album on WhatsApp"><Share2 className="w-3.5 h-3.5" /></button>
-          <button type="button" onClick={() => navigate(`/e/${eventId}/live`)} className="min-h-[36px] px-2.5 rounded-full bg-black/[0.06] dark:bg-white/[0.12] text-xs font-medium flex items-center gap-1 cursor-pointer" data-testid="open-live-wall-btn" title="Live Projector Wall"><Tv className="w-3.5 h-3.5" /></button>
+          <button type="button" onClick={handleShareWhatsApp} className="min-h-[36px] px-2.5 rounded-full bg-black/[0.06] dark:bg-white/[0.12] text-xs font-medium flex items-center cursor-pointer" data-testid="whatsapp-share-btn" title="Share Album on WhatsApp"><Share2 className="w-3.5 h-3.5" /></button>
+          <button type="button" onClick={() => navigate(`/e/${eventId}/live`)} className="min-h-[36px] px-2.5 rounded-full bg-black/[0.06] dark:bg-white/[0.12] text-xs font-medium flex items-center cursor-pointer" data-testid="open-live-wall-btn" title="Live Projector Wall"><Tv className="w-3.5 h-3.5" /></button>
           <button type="button" onClick={() => navigate(`/e/${eventId}/camera`)} className="min-h-[36px] px-3 rounded-full bg-[#1C1C1E] dark:bg-white text-white dark:text-[#1C1C1E] text-[13px] font-semibold flex items-center gap-1 cursor-pointer" data-testid="back-to-camera-btn"><Camera className="w-3.5 h-3.5" /> Camera</button>
           <LanguageToggle />
         </div>
@@ -176,22 +211,39 @@ export const GuestGalleryPage: React.FC = () => {
           </div>
         )}
 
-        {/* Multi-Ceremony Moment Filter Pills */}
         {tab !== 'blessings' && (
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-1.5 overflow-x-auto">
-              {(['ALL', 'Mehendi', 'Swayamvar', 'Reception'] as const).map((m) => (
-                <button key={m} type="button" onClick={() => setSelectedMoment(m)} data-testid={`filter-moment-${m}`} className={`min-h-[34px] px-3.5 rounded-full text-xs font-semibold transition cursor-pointer ${selectedMoment === m ? 'bg-[#1C1C1E] dark:bg-white text-white dark:text-[#1C1C1E]' : 'bg-white dark:bg-[#1C1C1E] text-neutral-600 dark:text-neutral-400'}`}>
-                  {m === 'ALL' ? 'All Moments' : m}
+              {(['ALL', 'MINE', 'Mehendi', 'Swayamvar', 'Reception'] as const).map((m) => (
+                <button key={m} type="button" onClick={() => setSelectedMoment(m)} data-testid={`filter-moment-${m}`} className={`min-h-[34px] px-3.5 rounded-full text-xs font-semibold transition cursor-pointer shrink-0 ${selectedMoment === m ? 'bg-[#1C1C1E] dark:bg-white text-white dark:text-[#1C1C1E]' : 'bg-white dark:bg-[#1C1C1E] text-neutral-600 dark:text-neutral-400'}`}>
+                  {m === 'ALL' ? 'All Moments' : m === 'MINE' ? (lang === 'ne' ? `मेरा अपलोड (${myUploadsCount})` : `My Uploads (${myUploadsCount})`) : m}
                 </button>
               ))}
             </div>
-            {tab === 'main' && uploaders.length > 1 && (
-              <select value={selectedUploader} onChange={(e) => setSelectedUploader(e.target.value)} data-testid="guest-uploader-filter" className="min-h-[34px] px-3 rounded-xl bg-white dark:bg-[#1C1C1E] border border-black/10 text-xs">
-                <option value="ALL">All Guests ({photos.length})</option>
-                {uploaders.map((u) => <option key={u} value={u}>{u}</option>)}
-              </select>
-            )}
+            <div className="flex items-center gap-2">
+              {myUploadsCount > 0 && (
+                <button type="button" data-testid="toggle-select-delete-btn" onClick={() => { setSelectMode(!selectMode); setSelectedDeleteIds(new Set()); }} className={`min-h-[34px] px-3 rounded-full text-xs font-semibold cursor-pointer ${selectMode ? 'bg-[#FF3B30] text-white' : 'bg-white dark:bg-[#1C1C1E] text-[#FF3B30]'}`}>
+                  {selectMode ? (lang === 'ne' ? 'रद्द गर्नुहोस्' : 'Cancel') : (lang === 'ne' ? 'छानेर मेटाउनुहोस्' : 'Select to Delete')}
+                </button>
+              )}
+              {tab === 'main' && uploaders.length > 1 && (
+                <select value={selectedUploader} onChange={(e) => setSelectedUploader(e.target.value)} data-testid="guest-uploader-filter" className="min-h-[34px] px-3 rounded-xl bg-white dark:bg-[#1C1C1E] border border-black/10 text-xs">
+                  <option value="ALL">All Guests ({photos.length})</option>
+                  {uploaders.map((u) => <option key={u} value={u}>{u}</option>)}
+                </select>
+              )}
+            </div>
+          </div>
+        )}
+
+        {selectMode && (
+          <div className="p-3 rounded-2xl bg-[#FF3B30]/10 border border-[#FF3B30]/25 flex items-center justify-between gap-3" data-testid="bulk-delete-bar">
+            <span className="text-xs font-medium text-[#D70015] dark:text-[#FF453A]">
+              {lang === 'ne' ? `तपाईंको ${selectedDeleteIds.size} फोटो छानिएको छ` : `${selectedDeleteIds.size} of your photo(s) selected`}
+            </span>
+            <button type="button" disabled={selectedDeleteIds.size === 0} onClick={handleBulkDeleteSelected} data-testid="confirm-bulk-delete-btn" className="min-h-[34px] px-3.5 rounded-full bg-[#FF3B30] text-white text-xs font-semibold flex items-center gap-1 disabled:opacity-40 cursor-pointer">
+              <Trash2 className="w-3.5 h-3.5" /> {lang === 'ne' ? 'छानिएका मेटाउनुहोस्' : `Delete Selected (${selectedDeleteIds.size})`}
+            </button>
           </div>
         )}
 
@@ -206,36 +258,17 @@ export const GuestGalleryPage: React.FC = () => {
             {tab === 'family' && consentFace && <FamilyProfilesBar newPersonLabel={newPersonLabel} setNewPersonLabel={setNewPersonLabel} familyProfiles={familyProfiles} activeProfileId={activeProfileId} setActiveProfileId={setActiveProfileId} onRemoveProfile={async (id) => { await deleteFamilyProfile(id); setFamilyProfiles((p) => p.filter((x) => x.id !== id)); }} onUpload={(f) => handleSelfieUpload(f, 'family')} />}
             {(tab === 'main' || consentFace) && (
               displayedPhotos.length === 0 ? <StateBanner type="empty" title={t('emptyGallery')} /> : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5" data-testid="guest-gallery-grid">
-                  {displayedPhotos.map((p, idx) => (
-                    <div key={p.id} data-testid={`guest-photo-card-${p.id}`} onClick={() => setViewerIndex(idx)} className="relative group rounded-2xl overflow-hidden bg-neutral-200 dark:bg-neutral-800 cursor-pointer shadow-xs aspect-[4/5]">
-                      <img src={`/api/photos/${p.id}/file?t=${encodeURIComponent(token)}`} alt={`By ${p.uploader_name}`} loading="lazy" className="w-full h-full object-cover block" />
-                      <div className="absolute inset-x-0 bottom-0 p-2.5 bg-gradient-to-t from-black/75 via-black/30 to-transparent flex items-center justify-between text-white">
-                        <span className="text-xs font-medium truncate">{p.uploader_name}</span>
-                        <div className="flex items-center gap-1.5">
-                          <button type="button" data-testid={`heart-btn-${p.id}`} onClick={(e) => handleHeartPhoto(p.id, e)} className="px-2 py-0.5 rounded-full bg-black/50 backdrop-blur-md text-[11px] font-semibold flex items-center gap-1 cursor-pointer hover:bg-rose-500/80 transition">
-                            <Heart className={`w-3 h-3 ${(p.hearts || 0) > 0 ? 'fill-rose-500 text-rose-500' : ''}`} />
-                            <span>{p.hearts || 0}</span>
-                          </button>
-                          {p.hd_status === 'done' && <span className="px-1.5 py-0.5 rounded bg-white/20 text-[10px] font-bold">HD</span>}
-                          {tab === 'my' && <button type="button" data-testid={`not-me-btn-${p.id}`} onClick={(e) => { e.stopPropagation(); setExcludedMyPhotoIds((s) => new Set(s).add(p.id)); }} className="px-2 py-0.5 rounded bg-black/70 text-[10px] cursor-pointer">{t('notMe')}</button>}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                <GuestPhotoGrid photos={displayedPhotos} token={token} tab={tab} selectMode={selectMode} selectedIds={selectedDeleteIds} onToggleSelect={(id) => setSelectedDeleteIds((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; })} onOpenViewer={setViewerIndex} onHeart={handleHeartPhoto} onNotMe={(id) => setExcludedMyPhotoIds((s) => new Set(s).add(id))} onDeleteSingle={handleDeleteSingle} />
               )
             )}
-            <div className="pt-4">
-              <GuestFaqCard />
-            </div>
+            <div className="pt-4"><GuestFaqCard /></div>
             <div className="pt-4 flex justify-center">
-              <button type="button" data-testid="delete-my-uploads-btn" onClick={async () => { await fetch(`/api/events/${eventId}/photos`, { method: 'DELETE', headers: { 'Content-Type': 'application/json', 'X-Guest-Token': token }, body: JSON.stringify({ delete_all_mine: true, uploader_name: guestName }) }); await clearLocalFaceCache(eventId); setMySelfieEmbeddings([]); setFamilyProfiles([]); await loadGallery(); }} className="min-h-[44px] px-4 rounded-xl text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 flex items-center gap-1.5 cursor-pointer"><Trash2 className="w-4 h-4" /> {t('deleteMyData')}</button>
+              <button type="button" data-testid="delete-my-uploads-btn" onClick={async () => { await fetch(`/api/events/${eventId}/photos`, { method: 'DELETE', headers: { 'Content-Type': 'application/json', 'X-Guest-Token': token }, body: JSON.stringify({ delete_all_mine: true, uploader_name: guestName }) }); for (const p of photos.filter((x) => x.is_mine && x.client_id)) { await deleteLocalPhotoRecord(p.client_id!).catch(() => {}); } await clearLocalFaceCache(eventId); setMySelfieEmbeddings([]); setFamilyProfiles([]); await loadGallery(); }} className="min-h-[44px] px-4 rounded-xl text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 flex items-center gap-1.5 cursor-pointer"><Trash2 className="w-4 h-4" /> {t('deleteMyData')}</button>
             </div>
           </>
         )}
       </main>
-      {activeViewerPhoto && viewerIndex !== null && <FullscreenPhotoViewer photo={activeViewerPhoto} index={viewerIndex} total={displayedPhotos.length} token={token} faceSearchEnabled={faceSearchEnabled} onClose={() => setViewerIndex(null)} onPrev={() => setViewerIndex(viewerIndex - 1)} onNext={() => setViewerIndex(viewerIndex + 1)} onTagMom={(p) => handleLabelFaceFromViewer(p, 'Mom')} />}
+      {activeViewerPhoto && viewerIndex !== null && <FullscreenPhotoViewer photo={activeViewerPhoto} index={viewerIndex} total={displayedPhotos.length} token={token} faceSearchEnabled={faceSearchEnabled} onClose={() => setViewerIndex(null)} onPrev={() => setViewerIndex(viewerIndex - 1)} onNext={() => setViewerIndex(viewerIndex + 1)} onTagMom={(p) => handleLabelFaceFromViewer(p, 'Mom')} onDeletePhoto={handleDeleteSingle} />}
       <nav className="fixed bottom-0 inset-x-0 z-30 backdrop-blur-2xl bg-[#F2F2F7]/90 dark:bg-[#1C1C1E]/90 border-t border-black/[0.06] dark:border-white/[0.08] px-3 py-1.5 flex items-center justify-around" data-testid="guest-gallery-tabbar">
         <button type="button" data-testid="gallery-tab-main" onClick={() => setTab('main')} className={`min-h-[46px] px-3 rounded-2xl flex flex-col items-center justify-center text-[11px] font-semibold cursor-pointer ${tab === 'main' ? 'text-[#1C1C1E] dark:text-white' : 'text-neutral-400'}`}><Images className="w-5 h-5 mb-0.5" /><span>{t('mainGallery')}</span></button>
         {faceSearchEnabled && (

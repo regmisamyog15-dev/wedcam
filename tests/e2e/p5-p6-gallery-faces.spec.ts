@@ -117,4 +117,22 @@ test('Phase 5 & 6 Guest Gallery + Face Search: isolates guest photos before publ
   // 5. Test Live Venue Projector Wall (/e/:id/live)
   await page.getByTestId('open-live-wall-btn').click();
   await expect(page.getByTestId('live-projector-wall')).toBeVisible();
+
+  // 6. Test per-photo guest deletion & IDOR protection (Anil can delete Photo A, cannot delete Deepa's Photo B)
+  await page.goto(`/e/${eventId}/gallery?t=${encodeURIComponent(anilToken)}`);
+  await expect(page.getByTestId(`delete-photo-btn-${photoA.id}`)).toBeVisible();
+  await expect(page.getByTestId(`delete-photo-btn-${photoB.id}`)).toHaveCount(0);
+
+  // Server-side IDOR check: Anil trying to delete Deepa's photo directly returns 403
+  const idorDeleteRes = await request.delete(`/api/events/${eventId}/photos`, {
+    headers: { 'Content-Type': 'application/json', 'X-Guest-Token': anilToken },
+    data: { photo_id: photoB.id }
+  });
+  expect(idorDeleteRes.status()).toBe(403);
+
+  // Anil deletes his own Photo A via card button -> confirmation pill -> Photo A disappears
+  await page.getByTestId(`delete-photo-btn-${photoA.id}`).click();
+  await page.getByTestId(`confirm-delete-photo-${photoA.id}`).click();
+  await expect(page.getByTestId(`guest-photo-card-${photoA.id}`)).toHaveCount(0);
+  await expect(page.getByTestId(`guest-photo-card-${photoB.id}`)).toBeVisible();
 });

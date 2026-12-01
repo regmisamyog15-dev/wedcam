@@ -1,6 +1,21 @@
+import { z } from 'zod';
 import { verifyGuestToken, sha256Hex, timingSafeEqualHex } from '../../../lib/crypto';
 import { jsonResponse, errorResponse, parseCookies } from '../../../lib/security';
 import { Env, EventRow, PhotoRow } from '../../../lib/types';
+
+const DeletePhotosSchema = z.object({
+  photo_id: z.string().min(8).optional(),
+  photo_ids: z.array(z.string().min(8)).min(1).max(200).optional(),
+  delete_all_mine: z.boolean().optional(),
+  uploader_name: z.string().max(60).optional()
+});
+
+function isPhotoOwnedByGuest(p: PhotoRow, guestSid: string, guestName: string): boolean {
+  return Boolean(
+    (guestSid && p.session_id && p.session_id === guestSid) ||
+      (guestName && p.uploader_name === guestName)
+  );
+}
 
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, params, request } = context;
@@ -38,7 +53,6 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   let photos: PhotoRow[] = [];
 
   if (event.gallery_state === 'published' || isOwner) {
-    // When published, return all published photos plus any pending photos uploaded by this guest
     if (uploaderFilter && uploaderFilter !== 'ALL') {
       const res = await env.DB.prepare(
         `SELECT * FROM photos
@@ -59,7 +73,6 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       photos = res.results || [];
     }
   } else {
-    // Before publish ('collecting'), a guest sees ONLY their own photos
     const res = await env.DB.prepare(
       `SELECT * FROM photos
        WHERE event_id = ? AND status != 'deleted'
@@ -75,19 +88,32 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   }
 
   const uploaderSet = new Set<string>();
-  for (const p of photos) {
+  const enrichedPhotos = photos.map((p) => {
     uploaderSet.add(p.uploader_name);
-  }
+    return {
+      ...p,
+      is_mine: isPhotoOwnedByGuest(p, guestSid, guestName)
+    };
+  });
 
   return jsonResponse({
     gallery_state: event.gallery_state,
     face_search_enabled: !!event.face_search_enabled,
     hd_enabled: !!event.hd_enabled,
     couple_names: event.couple_names,
-    photos,
+    photos: enrichedPhotos,
     uploaders: Array.from(uploaderSet)
   });
 };
+
+async function purgePhotoRow(env: Env, p: PhotoRow): Promise<void> {
+  await env.BUCKET.delete(p.r2_key);
+  if (p.hd_key) await env.BUCKET.delete(p.hd_key);
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM faces WHERE photo_id = ?').bind(p.id),
+    env.DB.prepare(`UPDATE photos SET status = 'deleted' WHERE id = ?`).bind(p.id)
+  ]);
+}
 
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
   const { env, params, request } = context;
@@ -100,16 +126,13 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
   const token = request.headers.get('X-Guest-Token') || '';
   const verifiedGuest = token ? await verifyGuestToken(token, event.token_secret, eventId) : null;
-  if (!verifiedGuest) {
-    return errorResponse('Unauthorized', 401);
-  }
+  if (!verifiedGuest) return errorResponse('Unauthorized', 401);
 
-  const body = (await request.json().catch(() => ({}))) as {
-    photo_id?: string;
-    delete_all_mine?: boolean;
-    uploader_name?: string;
-  };
+  const rawBody = await request.json().catch(() => null);
+  const parsed = DeletePhotosSchema.safeParse(rawBody);
+  if (!parsed.success) return errorResponse('Invalid delete payload', 400);
 
+  const body = parsed.data;
   const guestName = verifiedGuest.name || body.uploader_name || '';
   const guestSid = verifiedGuest.sid || '';
 
@@ -117,18 +140,29 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     const p = await env.DB.prepare('SELECT * FROM photos WHERE id = ? AND event_id = ?')
       .bind(body.photo_id, eventId)
       .first<PhotoRow>();
-    if (!p) return errorResponse('Photo not found', 404);
-    const isMine =
-      (guestSid && p.session_id === guestSid) || (guestName && p.uploader_name === guestName);
-    if (!isMine) return errorResponse('Cannot delete another guest’s photo', 403);
+    if (!p || p.status === 'deleted') return errorResponse('Photo not found', 404);
+    if (!isPhotoOwnedByGuest(p, guestSid, guestName)) {
+      return errorResponse('Cannot delete another guest’s photo', 403, 'FORBIDDEN');
+    }
+    await purgePhotoRow(env, p);
+    return jsonResponse({ deleted: 1, deleted_ids: [p.id] });
+  }
 
-    await env.BUCKET.delete(p.r2_key);
-    if (p.hd_key) await env.BUCKET.delete(p.hd_key);
-    await env.DB.batch([
-      env.DB.prepare('DELETE FROM faces WHERE photo_id = ?').bind(p.id),
-      env.DB.prepare(`UPDATE photos SET status = 'deleted' WHERE id = ?`).bind(p.id)
-    ]);
-    return jsonResponse({ deleted: 1 });
+  if (body.photo_ids && body.photo_ids.length > 0) {
+    const deletedIds: string[] = [];
+    for (const pid of body.photo_ids) {
+      const p = await env.DB.prepare('SELECT * FROM photos WHERE id = ? AND event_id = ?')
+        .bind(pid, eventId)
+        .first<PhotoRow>();
+      if (p && p.status !== 'deleted' && isPhotoOwnedByGuest(p, guestSid, guestName)) {
+        await purgePhotoRow(env, p);
+        deletedIds.push(p.id);
+      }
+    }
+    if (deletedIds.length === 0) {
+      return errorResponse('No matching photos owned by this guest were found', 403, 'FORBIDDEN');
+    }
+    return jsonResponse({ deleted: deletedIds.length, deleted_ids: deletedIds });
   }
 
   if (body.delete_all_mine) {
@@ -141,15 +175,10 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     const rows = mine.results || [];
     for (const p of rows) {
-      await env.BUCKET.delete(p.r2_key);
-      if (p.hd_key) await env.BUCKET.delete(p.hd_key);
-      await env.DB.batch([
-        env.DB.prepare('DELETE FROM faces WHERE photo_id = ?').bind(p.id),
-        env.DB.prepare(`UPDATE photos SET status = 'deleted' WHERE id = ?`).bind(p.id)
-      ]);
+      await purgePhotoRow(env, p);
     }
-    return jsonResponse({ deleted: rows.length });
+    return jsonResponse({ deleted: rows.length, deleted_ids: rows.map((r) => r.id) });
   }
 
-  return errorResponse('Specify photo_id or delete_all_mine', 400);
+  return errorResponse('Specify photo_id, photo_ids, or delete_all_mine', 400);
 };
