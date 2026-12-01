@@ -1,6 +1,6 @@
 export interface Env {
   DB: D1Database;
-  BUCKET: R2Bucket;
+  BUCKET?: R2Bucket;
   ADMIN_KEY?: string;
   APP_SECRET?: string;
   ELEVENLABS_API_KEY?: string;

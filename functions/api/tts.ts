@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { errorResponse, jsonResponse, parseCookies, SECURITY_HEADERS } from '../lib/security';
 import { sha256Hex, timingSafeEqualHex } from '../lib/crypto';
 import { Env } from '../lib/types';
+import { getBlob, putBlob, deleteBlob } from '../lib/blobStore';
 
 // Fixed allowlisted scripts so public guests can never burn ElevenLabs credits with arbitrary text.
 export const GUIDE_SCRIPTS: Record<'ne' | 'en', string> = {
@@ -25,8 +26,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { lang } = parsed.data;
   const r2Key = `system/tts/guide-${lang}.mp3`;
 
-  // 1. Serve immediately from R2 cache if already generated (zero ElevenLabs credits spent!)
-  const cached = await env.BUCKET.get(r2Key);
+  // 1. Serve immediately from R2/D1 cache if already generated (zero ElevenLabs credits spent!)
+  const cached = await getBlob(env, r2Key);
   if (cached) {
     return new Response(cached.body, {
       status: 200,
@@ -80,10 +81,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     return errorResponse('Empty audio received from ElevenLabs', 502, 'TTS_EMPTY');
   }
 
-  // Cache in R2 so all future wedding guests reuse this exact MP3 for free
-  await env.BUCKET.put(r2Key, audioBuffer, {
-    httpMetadata: { contentType: 'audio/mpeg' }
-  });
+  // Cache so all future wedding guests reuse this exact MP3 for free
+  await putBlob(env, r2Key, audioBuffer, 'audio/mpeg');
 
   return new Response(audioBuffer, {
     status: 200,
@@ -105,6 +104,6 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     return errorResponse('Admin authentication required', 403, 'FORBIDDEN');
   }
 
-  await env.BUCKET.delete(['system/tts/guide-ne.mp3', 'system/tts/guide-en.mp3']);
+  await deleteBlob(env, ['system/tts/guide-ne.mp3', 'system/tts/guide-en.mp3']);
   return jsonResponse({ cleared: true });
 };

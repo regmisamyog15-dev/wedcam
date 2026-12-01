@@ -1,6 +1,7 @@
 import { verifyGuestToken, sha256Hex, timingSafeEqualHex } from '../../../lib/crypto';
 import { errorResponse, parseCookies, SECURITY_HEADERS } from '../../../lib/security';
 import { Env, EventRow, PhotoRow } from '../../../lib/types';
+import { getBlob } from '../../../lib/blobStore';
 
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, params, request } = context;
@@ -52,12 +53,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
   const tier = url.searchParams.get('tier');
   const targetKey = tier === 'hd' && photo.hd_key ? photo.hd_key : photo.r2_key;
-  const obj = await env.BUCKET.get(targetKey);
+  const obj = await getBlob(env, targetKey);
   if (!obj) {
-    return errorResponse('File object missing in R2', 404);
+    return errorResponse('File object missing in storage', 404);
   }
 
-  const contentType = obj.httpMetadata?.contentType || 'image/jpeg';
+  const contentType = obj.contentType || 'image/jpeg';
   return new Response(obj.body, {
     status: 200,
     headers: {

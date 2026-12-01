@@ -2,6 +2,7 @@ import { AdminToggleEventSchema } from '../../lib/schemas';
 import { timingSafeEqualHex, sha256Hex, signGuestToken } from '../../lib/crypto';
 import { jsonResponse, errorResponse, parseCookies } from '../../lib/security';
 import { Env, EventRow } from '../../lib/types';
+import { deleteBlobPrefix } from '../../lib/blobStore';
 
 async function verifyAdminKey(request: Request, env: Env): Promise<{ valid: boolean; keyUsed: string }> {
   const cookies = parseCookies(request.headers.get('Cookie'));
@@ -201,17 +202,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
   if (!eventId) return errorResponse('Missing event_id', 400);
 
   const prefix = `events/${eventId}/`;
-  let cursor: string | undefined;
-  let deletedR2 = 0;
-  do {
-    const listed = await env.BUCKET.list({ prefix, cursor, limit: 100 });
-    if (listed.objects.length > 0) {
-      const keys = listed.objects.map((o) => o.key);
-      await env.BUCKET.delete(keys);
-      deletedR2 += keys.length;
-    }
-    cursor = listed.truncated ? listed.cursor : undefined;
-  } while (cursor);
+  const deletedR2 = await deleteBlobPrefix(env, prefix);
 
   await env.DB.batch([
     env.DB.prepare('DELETE FROM faces WHERE event_id = ?').bind(eventId),

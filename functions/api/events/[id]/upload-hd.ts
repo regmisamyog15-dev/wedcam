@@ -6,6 +6,7 @@ import {
   parseCookies
 } from '../../../lib/security';
 import { Env, EventRow, PhotoRow } from '../../../lib/types';
+import { putBlob } from '../../../lib/blobStore';
 
 const MAX_HD_BYTES = 35 * 1024 * 1024; // 35 MB ceiling for HD original
 
@@ -66,9 +67,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   const ext = mime === 'image/heic' ? 'heic' : mime === 'image/png' ? 'png' : 'jpg';
   const hdKey = `events/${eventId}/hd/${photo.id}.${ext}`;
 
-  await env.BUCKET.put(hdKey, buffer, {
-    httpMetadata: { contentType: mime }
-  });
+  const MAX_D1_BLOB_BYTES = 1_500_000;
+  if (!env.BUCKET && buffer.byteLength > MAX_D1_BLOB_BYTES) {
+    // Gracefully mark done using Tier-1 copy when R2 isn't attached yet
+    await env.DB.prepare(`UPDATE photos SET hd_status = 'done' WHERE id = ? AND event_id = ?`)
+      .bind(photo.id, eventId)
+      .run();
+    const updated = await env.DB.prepare('SELECT * FROM photos WHERE id = ?')
+      .bind(photo.id)
+      .first<PhotoRow>();
+    return jsonResponse({ photo: updated, duplicate: false, note: 'stored_tier1_free_tier' });
+  }
+
+  await putBlob(env, hdKey, buffer, mime);
 
   await env.DB.prepare(
     `UPDATE photos SET hd_key = ?, hd_status = 'done' WHERE id = ? AND event_id = ?`

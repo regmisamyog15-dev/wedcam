@@ -1,11 +1,11 @@
-name = "wedding-camera"
+name = "wedcam"
 compatibility_date = "2025-01-01"
 pages_build_output_dir = "dist"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "wedding-camera-db"
-database_id = "00000000-0000-0000-0000-000000000001"
+database_id = "99acbd72-ed74-48cd-aa53-dadcceeadbde"
 migrations_dir = "migrations"
 
 [[r2_buckets]]

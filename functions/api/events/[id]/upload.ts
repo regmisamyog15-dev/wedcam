@@ -7,6 +7,7 @@ import {
   parseCookies
 } from '../../../lib/security';
 import { Env, EventRow, PhotoRow } from '../../../lib/types';
+import { putBlob } from '../../../lib/blobStore';
 
 const UploadHeadersSchema = z.object({
   clientId: z.string().min(4).max(80),
@@ -119,9 +120,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   const r2Key = `events/${eventId}/tier1/${photoId}.jpg`;
   const thumbKey = `events/${eventId}/thumb/${photoId}.jpg`;
 
-  await env.BUCKET.put(r2Key, buffer, {
-    httpMetadata: { contentType: mime }
-  });
+  await putBlob(env, r2Key, buffer, mime);
 
   // Determine initial curation status:
   // If blur filter is ON and blurScore < 35, mark as 'rejected_blur'.

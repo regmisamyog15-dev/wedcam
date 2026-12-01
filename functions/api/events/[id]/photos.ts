@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { verifyGuestToken, sha256Hex, timingSafeEqualHex } from '../../../lib/crypto';
 import { jsonResponse, errorResponse, parseCookies } from '../../../lib/security';
 import { Env, EventRow, PhotoRow } from '../../../lib/types';
+import { deleteBlob } from '../../../lib/blobStore';
 
 const DeletePhotosSchema = z.object({
   photo_id: z.string().min(8).optional(),
@@ -107,8 +108,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 };
 
 async function purgePhotoRow(env: Env, p: PhotoRow): Promise<void> {
-  await env.BUCKET.delete(p.r2_key);
-  if (p.hd_key) await env.BUCKET.delete(p.hd_key);
+  await deleteBlob(env, p.hd_key ? [p.r2_key, p.hd_key] : p.r2_key);
   await env.DB.batch([
     env.DB.prepare('DELETE FROM faces WHERE photo_id = ?').bind(p.id),
     env.DB.prepare(`UPDATE photos SET status = 'deleted' WHERE id = ?`).bind(p.id)
