@@ -8,6 +8,7 @@ database_name = "wedding-camera-db"
 database_id = "99acbd72-ed74-48cd-aa53-dadcceeadbde"
 migrations_dir = "migrations"
 
-[[r2_buckets]]
-binding = "BUCKET"
-bucket_name = "wedding-camera-r2"
+# Uncomment once R2 is enabled in Cloudflare Dashboard (until then, D1 photo_blobs stores uploads on free tier)
+# [[r2_buckets]]
+# binding = "BUCKET"
+# bucket_name = "wedding-camera-r2"
