@@ -149,11 +149,11 @@ export const GuestFaqCard: React.FC = () => {
       desktop: {
         highlight: true,
         q: isNe
-          ? 'तपाईं कम्प्युटर/म्याकमा हुनुहुन्छ — फोनको फोटो कसरी अपलोड गर्ने?'
-          : 'You’re on a Mac / Desktop browser — how do I use this on my phone?',
+          ? 'तपाईं म्याक वा ल्यापटपमा हुनुहुन्छ — फोटो खिच्न के गर्ने?'
+          : 'You’re on a Mac or laptop — can I take wedding photos here?',
         a: isNe
-          ? 'तपाईंले कम्प्युटरबाट सिधै ग्यालरी हेर्न, HD फोटो डाउनलोड गर्न वा वेबक्यान/फाइल अपलोड गर्न सक्नुहुन्छ। विवाहमा फोटो खिच्न फोनको क्यामेराले टेबलको QR स्क्यान गर्नुहोस्।'
-          : 'On desktop you can browse the full gallery, download HD originals, or bulk-upload files from your computer. At the wedding venue, scan the table QR with your iPhone or Android camera.'
+          ? 'विवाहको क्यामेरा फोन र ट्याब्लेटको लागि मात्र बनाइएको हो (ल्यापटपबाट फोटो खिच्न मिल्दैन)। फोटो खिच्न यो साइट आफ्नो फोन/ट्याब्लेटमा खोल्नुहोस् वा QR कोड स्क्यान गर्नुहोस्। ल्यापटपबाट डिजिटल फोटो हल (ग्यालरी) हेर्न र HD फोटो डाउनलोड गर्न सक्नुहुन्छ।'
+          : 'The wedding camera is exclusively for handheld phones and tablets — laptops and Macs can’t take photos here. Open this site on your phone or tablet (or scan the event QR code) to snap photos. You can still browse and download the digital photo hall from your laptop.'
       }
     };
 

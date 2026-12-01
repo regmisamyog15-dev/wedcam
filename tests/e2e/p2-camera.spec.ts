@@ -38,3 +38,41 @@ test('Phase 2 capability probe page reports device matrix and Instant Camera cap
   await page.getByTestId('close-story-btn').click();
   await expect(page.getByTestId('captured-count-badge')).toHaveText('4');
 });
+
+test('Mac / laptop browsers are blocked from taking photos and see the Phone/Tablet QR gate', async ({
+  browser,
+  request
+}) => {
+  const createRes = await request.post('/api/events', {
+    data: {
+      name: 'Desktop Gate Test Wedding',
+      couple_names: 'Rohan & Maya',
+      event_date: '2026-12-01',
+      guest_count_expected: 100,
+      price_per_guest: 25,
+      test_mode: true
+    }
+  });
+  const created = await createRes.json();
+  const eventId = created.event.id;
+  const guestToken = created.guest_token;
+
+  const desktopCtx = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    userAgent:
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+    hasTouch: false,
+    isMobile: false
+  });
+  const desktopPage = await desktopCtx.newPage();
+  await desktopPage.goto(`/e/${eventId}/camera?t=${encodeURIComponent(guestToken)}`);
+
+  await expect(desktopPage.getByTestId('handheld-camera-gate')).toBeVisible();
+  await expect(desktopPage.getByTestId('handheld-gate-qr')).toBeVisible();
+  await expect(desktopPage.getByTestId('shutter-btn')).toHaveCount(0);
+
+  // Laptop user can still browse the Digital Photo Hall (Gallery)
+  await desktopPage.getByTestId('handheld-gate-open-gallery-btn').click();
+  await expect(desktopPage.getByTestId('gallery-header-title')).toBeVisible();
+  await desktopCtx.close();
+});

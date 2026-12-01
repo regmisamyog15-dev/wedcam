@@ -91,14 +91,14 @@ export const AnimatedBrowserCoach: React.FC<{
     ],
     desktop: isNe
       ? [
-          '१. विवाहमा फोटो खिच्न आफ्नो फोनको क्यामेराले टेबलको QR स्क्यान गर्नुहोस्',
-          '२. वा कम्प्युटरको Chrome एड्रेस बारको दायाँपट्टि Install आइकन थिच्नुहोस्',
-          '३. कम्प्युटरबाटै पूर्ण ग्यालरी हेर्नुहोस् र HD फोटो डाउनलोड गर्नुहोस्'
+          '१. फोटो खिच्न फोन वा ट्याब्लेट मात्र प्रयोग गर्नुहोस् — ल्यापटपमा क्यामेरा बन्द छ',
+          '२. फोनको क्यामेराले विवाहको QR कोड स्क्यान गरी डिजिटल फोटो हलमा प्रवेश गर्नुहोस्',
+          '३. ल्यापटपबाट पूरा एल्बम हेर्न र HD फोटो डाउनलोड गर्न सक्नुहुन्छ'
         ]
       : [
-          '1. On your phone, scan the wedding QR code to install the pocket camera',
-          '2. On Mac/PC Chrome or Safari, click the Install / Share icon in the address bar',
-          '3. Browse the live album or bulk-upload HD photos from your computer'
+          '1. Taking photos is for phones & tablets only — laptops can’t click pictures',
+          '2. Scan the wedding QR code with your phone or tablet to enter the digital photo hall',
+          '3. Use your laptop to browse the shared album or download HD originals'
         ]
   };
 
