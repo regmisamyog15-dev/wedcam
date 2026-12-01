@@ -76,17 +76,46 @@ export const FallbackNameSheet: React.FC<{
   onSaved: () => void;
 }> = ({ eventId, guestName, setGuestName, onSaved }) => {
   const { lang, t } = useI18n();
-  const saveAndClose = (nameVal: string) => {
+  const [saving, setSaving] = useState(false);
+
+  const saveAndClose = async (nameVal: string) => {
     const clean = nameVal.trim() || (lang === 'ne' ? 'पाहुना' : 'Wedding Guest');
     setGuestName(clean);
+    setSaving(true);
     const existing = getStoredSession(eventId);
+    const activeToken = existing?.token || '';
+    let finalToken = activeToken;
+    let finalSessionId = existing?.sessionId || 'local';
+
+    if (activeToken) {
+      try {
+        const res = await fetch(`/api/events/${eventId}/session`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            display_name: clean,
+            token: activeToken,
+            consent_face: existing?.consentFace || false
+          })
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { install_token?: string; session_id?: string };
+          if (data.install_token) finalToken = data.install_token;
+          if (data.session_id) finalSessionId = data.session_id;
+        }
+      } catch {
+        // Offline fallback: save locally so guest can shoot immediately
+      }
+    }
+
     saveStoredSession({
       eventId,
-      token: existing?.token || '',
+      token: finalToken,
       displayName: clean,
-      sessionId: existing?.sessionId || 'local',
+      sessionId: finalSessionId,
       consentFace: existing?.consentFace || false
     });
+    setSaving(false);
     onSaved();
   };
 
@@ -132,11 +161,12 @@ export const FallbackNameSheet: React.FC<{
         />
         <button
           type="button"
+          disabled={saving}
           onClick={() => saveAndClose(guestName)}
           data-testid="fallback-name-save-btn"
-          className="w-full min-h-[48px] rounded-xl bg-[#0071E3] text-white font-semibold cursor-pointer"
+          className="w-full min-h-[48px] rounded-xl bg-[#0071E3] text-white font-semibold cursor-pointer disabled:opacity-60"
         >
-          {t('continueToCamera')}
+          {saving ? '...' : t('continueToCamera')}
         </button>
       </div>
     </div>

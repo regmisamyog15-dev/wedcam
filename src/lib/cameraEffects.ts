@@ -1,6 +1,15 @@
-// Camera Effects: 4 Curated Wedding Filters (Vintage + Time, Viral Snapchat Dog, Vivid, B&W)
+// Camera Effects: 4 Curated Studio-Grade Wedding Filters
+// (Instants Vintage + Live Quartz Time, Viral Snapchat Dog AR, Ektar Vivid, Ilford B&W)
 // plus Normal, Polaroid Frame, Mechanical Shutter Click, and "I Spy" Scavenger Hunt Missions.
 import { DogFacePose, drawSnapchatDogOverlay } from './dogFilterEngine';
+import {
+  applyVintagePixelGrade,
+  applyFilmHalation,
+  applyVividPixelGrade,
+  applyBwPixelGrade,
+  applyDogBeautyGrade,
+  drawQuartzDateTimeStamp
+} from './filmColorScience';
 
 export type FilmFilterId = 'natural' | 'vintage' | 'dog' | 'vivid' | 'bw';
 
@@ -32,7 +41,8 @@ export const FILM_FILTERS: FilmFilterPreset[] = [
     labelEn: 'Vintage',
     labelNe: 'भिन्टेज',
     badge: '✦',
-    cssFilter: 'contrast(0.92) brightness(1.06) saturate(0.86) sepia(0.28) hue-rotate(-6deg)',
+    // Live viewfinder base curve (paired with emerald shadow-lift & amber highlight rolloff blend overlays)
+    cssFilter: 'contrast(0.95) brightness(1.04) saturate(0.88) sepia(0.16) hue-rotate(-5deg)',
     dateTimeStamp: true,
     lightLeak: true,
     vignette: true,
@@ -44,7 +54,7 @@ export const FILM_FILTERS: FilmFilterPreset[] = [
     labelEn: 'Dog',
     labelNe: 'कुकुर',
     badge: '🐶',
-    cssFilter: 'brightness(1.05) contrast(0.98) saturate(1.07)',
+    cssFilter: 'brightness(1.06) contrast(0.97) saturate(1.06)',
     dateTimeStamp: false,
     lightLeak: false,
     isDogLens: true
@@ -53,7 +63,7 @@ export const FILM_FILTERS: FilmFilterPreset[] = [
     id: 'vivid',
     labelEn: 'Vivid',
     labelNe: 'रंगीन',
-    cssFilter: 'contrast(1.12) saturate(1.38) brightness(1.03)',
+    cssFilter: 'contrast(1.1) saturate(1.32) brightness(1.03)',
     dateTimeStamp: false,
     lightLeak: false
   },
@@ -61,15 +71,17 @@ export const FILM_FILTERS: FilmFilterPreset[] = [
     id: 'bw',
     labelEn: 'B&W',
     labelNe: 'ब्ल्याक & ह्वाइट',
-    cssFilter: 'grayscale(1) contrast(1.24) brightness(1.02)',
+    cssFilter: 'grayscale(1) contrast(1.22) brightness(1.03)',
     dateTimeStamp: false,
-    lightLeak: false
+    lightLeak: false,
+    vignette: true,
+    grain: true
   }
 ];
 
 const MONTHS_SHORT = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
-// Formats Instagram Instants / 90s quartz camera date + time stamp (e.g. "DEC 01 '26  10:18 PM")
+// Formats authentic Instants / 90s quartz camera date + time stamp (e.g. "DEC 01 '26  10:18 PM")
 export function formatVintageDateTimeStamp(date: Date = new Date()): string {
   const mon = MONTHS_SHORT[date.getMonth()];
   const dd = String(date.getDate()).padStart(2, '0');
@@ -166,10 +178,8 @@ export function applyCanvasEffects(
     ctx.fillRect(0, 0, out.width, out.height);
   }
 
+  // Draw clean source frame first (pixel-accurate color science runs directly on clean pixels)
   ctx.save();
-  if (preset.cssFilter !== 'none' && 'filter' in ctx) {
-    ctx.filter = preset.cssFilter;
-  }
   if (options.mirrorX) {
     ctx.translate(pad + sw, pad);
     ctx.scale(-1, 1);
@@ -179,7 +189,21 @@ export function applyCanvasEffects(
   }
   ctx.restore();
 
-  // Viral Snapchat-style Dog AR ears, nose & animated tongue baked onto detected face(s)
+  // 1. Studio-Grade Per-Filter Pixel Color Science
+  if (preset.id === 'vintage') {
+    // True 35mm RGB LUT + Optical Edge Chromatic Aberration + Luminance-Weighted 35mm Grain
+    applyVintagePixelGrade(ctx, pad, pad, sw, sh);
+    // Real Red-Orange Emulsion Highlight Halation Bloom
+    applyFilmHalation(ctx, sourceCanvas, pad, pad, sw, sh, options.mirrorX);
+  } else if (preset.id === 'vivid') {
+    applyVividPixelGrade(ctx, pad, pad, sw, sh);
+  } else if (preset.id === 'bw') {
+    applyBwPixelGrade(ctx, pad, pad, sw, sh);
+  } else if (preset.id === 'dog') {
+    applyDogBeautyGrade(ctx, pad, pad, sw, sh);
+  }
+
+  // 2. Viral Snapchat-style Dog AR ears, nose & animated tongue baked onto detected face(s)
   if (preset.isDogLens && options.dogPoses && options.dogPoses.length > 0) {
     ctx.save();
     ctx.translate(pad, pad);
@@ -191,88 +215,59 @@ export function applyCanvasEffects(
     ctx.restore();
   }
 
-  // Faded matte dusty-rose film wash (Instagram Instants / 1977 lifted blacks)
-  if (preset.matteWash) {
+  // 3. Soft Analog Warm Light-Leak Edge Glow (Vintage only — tasteful, authentic disposable cam)
+  if (preset.lightLeak) {
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
-    ctx.fillStyle = 'rgba(243, 184, 152, 0.14)';
+    const leakLeft = ctx.createRadialGradient(
+      pad + sw * 0.04,
+      pad + sh * 0.16,
+      8,
+      pad + sw * 0.09,
+      pad + sh * 0.22,
+      Math.max(sw, sh) * 0.44
+    );
+    leakLeft.addColorStop(0, 'rgba(255, 108, 28, 0.24)');
+    leakLeft.addColorStop(0.45, 'rgba(255, 160, 56, 0.09)');
+    leakLeft.addColorStop(1, 'rgba(255, 115, 35, 0)');
+    ctx.fillStyle = leakLeft;
+    ctx.fillRect(pad, pad, sw, sh);
+
+    // Subtle warm bottom-right emulsion edge kiss
+    const leakEdge = ctx.createLinearGradient(pad + sw * 0.72, pad + sh, pad + sw, pad + sh * 0.55);
+    leakEdge.addColorStop(0, 'rgba(255, 120, 40, 0)');
+    leakEdge.addColorStop(1, 'rgba(255, 132, 48, 0.1)');
+    ctx.fillStyle = leakEdge;
     ctx.fillRect(pad, pad, sw, sh);
     ctx.restore();
   }
 
-  // Warm analog corner light-leak glow
-  if (preset.lightLeak) {
-    const grad = ctx.createRadialGradient(
-      pad + sw * 0.08,
-      pad + sh * 0.15,
-      10,
-      pad + sw * 0.12,
-      pad + sh * 0.2,
-      Math.max(sw, sh) * 0.45
-    );
-    grad.addColorStop(0, 'rgba(255, 115, 35, 0.24)');
-    grad.addColorStop(0.5, 'rgba(255, 165, 50, 0.08)');
-    grad.addColorStop(1, 'rgba(255, 115, 35, 0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(pad, pad, sw, sh);
-  }
-
-  // Soft vintage instant lens vignette
+  // 4. Optical Lens Vignette (authentic 32mm f/11 plastic lens falloff on Vintage, gentle on B&W)
   if (preset.vignette) {
     const cx = pad + sw / 2;
     const cy = pad + sh / 2;
-    const vig = ctx.createRadialGradient(cx, cy, Math.min(sw, sh) * 0.28, cx, cy, Math.max(sw, sh) * 0.72);
-    vig.addColorStop(0, 'rgba(18, 12, 8, 0)');
-    vig.addColorStop(0.7, 'rgba(18, 12, 8, 0.14)');
-    vig.addColorStop(1, 'rgba(18, 12, 8, 0.46)');
+    const vig = ctx.createRadialGradient(cx, cy, Math.min(sw, sh) * 0.26, cx, cy, Math.max(sw, sh) * 0.72);
+    vig.addColorStop(0, 'rgba(10, 14, 11, 0)');
+    vig.addColorStop(0.68, preset.id === 'vintage' ? 'rgba(10, 14, 11, 0.16)' : 'rgba(0, 0, 0, 0.12)');
+    vig.addColorStop(1, preset.id === 'vintage' ? 'rgba(8, 12, 9, 0.54)' : 'rgba(0, 0, 0, 0.42)');
     ctx.fillStyle = vig;
     ctx.fillRect(pad, pad, sw, sh);
   }
 
-  // Subtle tiled 35mm analog film grain (<5ms fast tile pattern)
-  if (preset.grain) {
-    const gSize = 96;
-    const gCanvas = document.createElement('canvas');
-    gCanvas.width = gSize;
-    gCanvas.height = gSize;
-    const gCtx = gCanvas.getContext('2d');
-    if (gCtx) {
-      const imgData = gCtx.createImageData(gSize, gSize);
-      const d = imgData.data;
-      for (let i = 0; i < d.length; i += 4) {
-        const v = (Math.random() * 255) | 0;
-        d[i] = v;
-        d[i + 1] = v;
-        d[i + 2] = v;
-        d[i + 3] = 18;
-      }
-      gCtx.putImageData(imgData, 0, 0);
-      const pattern = ctx.createPattern(gCanvas, 'repeat');
-      if (pattern) {
-        ctx.save();
-        ctx.globalCompositeOperation = 'overlay';
-        ctx.fillStyle = pattern;
-        ctx.fillRect(pad, pad, sw, sh);
-        ctx.restore();
-      }
-    }
-  }
-
-  // Retro glowing amber LED Date + Time stamp in bottom-right of image (Instagram Instants Vintage)
+  // 5. Authentic Triple-Layer Glowing Quartz LED Date + Time Stamp (Instants Vintage)
   if (options.dateTimeStamp || preset.dateTimeStamp) {
     const stamp = formatVintageDateTimeStamp(options.capturedAt || new Date());
-    const fontSize = Math.max(14, Math.round(Math.min(sw, sh) * 0.032));
-    ctx.save();
-    ctx.font = `700 ${fontSize}px "Courier New", ui-monospace, monospace`;
-    ctx.textAlign = 'right';
-    ctx.shadowColor = 'rgba(255, 92, 0, 0.92)';
-    ctx.shadowBlur = Math.max(5, Math.round(fontSize * 0.35));
-    ctx.fillStyle = '#FF942E';
-    ctx.fillText(stamp, pad + sw - Math.round(fontSize * 0.85), pad + sh - Math.round(fontSize * 0.8));
-    ctx.restore();
+    const baseSize = Math.max(15, Math.round(Math.min(sw, sh) * 0.031));
+    drawQuartzDateTimeStamp(
+      ctx,
+      stamp,
+      pad + sw - Math.round(baseSize * 0.9),
+      pad + sh - Math.round(baseSize * 0.85),
+      baseSize
+    );
   }
 
-  // Polaroid bottom handwriting caption bar
+  // 6. Polaroid bottom handwriting caption bar
   if (options.polaroidFrame && options.captionText) {
     const capSize = Math.max(16, Math.round(Math.min(sw, sh) * 0.04));
     ctx.fillStyle = '#1D1D1F';

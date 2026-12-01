@@ -1,6 +1,6 @@
 import { GuestSessionSchema } from '../../../lib/schemas';
 import { generateId128, sha256Hex, signGuestToken, verifyGuestToken } from '../../../lib/crypto';
-import { jsonResponse, errorResponse, escapeText } from '../../../lib/security';
+import { jsonResponse, errorResponse } from '../../../lib/security';
 import { Env, EventRow } from '../../../lib/types';
 
 export const onRequestPost: PagesFunction<Env> = async (context) => {
@@ -30,7 +30,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return errorResponse('Invalid or expired event token', 401, 'INVALID_TOKEN');
   }
 
-  const cleanName = escapeText(display_name.trim());
+  const cleanName = display_name.trim().replace(/[<>]/g, '').slice(0, 60) || 'Guest';
   const sessionId = verified.sid || generateId128();
   const exp = Date.parse(event.expires_at) || Date.now() + 30 * 86400 * 1000;
 

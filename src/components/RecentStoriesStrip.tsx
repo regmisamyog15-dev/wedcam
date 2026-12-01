@@ -33,10 +33,16 @@ export const RecentStoriesStrip: React.FC<{
           }`}
         >
           <div className="w-full h-full rounded-full overflow-hidden bg-neutral-200 dark:bg-neutral-800 border-2 border-[#F2F2F7] dark:border-black flex items-center justify-center">
-            {mySlides[0]?.src || mySlides[0]?.thumbDataUrl ? (
+            {mySlides[0]?.thumbDataUrl || mySlides[0]?.src ? (
               <img
-                src={mySlides[0].src || mySlides[0].thumbDataUrl}
+                src={mySlides[0].thumbDataUrl || mySlides[0].src}
                 alt="Your story"
+                onError={(e) => {
+                  const img = e.currentTarget;
+                  if (mySlides[0]?.thumbDataUrl && img.src !== mySlides[0].thumbDataUrl) {
+                    img.src = mySlides[0].thumbDataUrl;
+                  }
+                }}
                 className="w-full h-full object-cover"
               />
             ) : (

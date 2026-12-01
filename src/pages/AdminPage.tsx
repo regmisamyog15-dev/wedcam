@@ -141,7 +141,7 @@ export const AdminPage: React.FC = () => {
               </div>
               <h2 className="text-[24px] font-bold tracking-[-0.02em]">Studio Sign In</h2>
               <p className="text-[14px] text-[#86868B] leading-relaxed">
-                Enter your master studio key to inspect R2 capacity, guest turnout, and wedding albums.
+                Enter your master studio key to inspect vault capacity, guest turnout, and wedding albums.
               </p>
             </div>
 
@@ -263,7 +263,7 @@ export const AdminPage: React.FC = () => {
                             <span className="text-[#86868B]">•</span>
                             <span>{ev.photo_count} Photos ({ev.hd_count} HD)</span>
                             <span className="text-[#86868B]">•</span>
-                            <span>{ev.estimated_mb} MB R2</span>
+                            <span>{ev.estimated_mb} MB Vault</span>
                             <span className="text-[#86868B]">•</span>
                             <span className="text-[#0071E3] dark:text-[#2997FF]">
                               NPR {ev.total_price_npr}

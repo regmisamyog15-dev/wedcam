@@ -5,7 +5,7 @@ test('Phase 2 capability probe page reports device matrix and Instant Camera cap
 }) => {
   await page.goto('/debug/capabilities');
   await expect(page.getByTestId('capabilities-card')).toBeVisible();
-  await expect(page.getByTestId('capabilities-list')).toContainText('Origin Private File System (OPFS)');
+  await expect(page.getByTestId('capabilities-list')).toContainText('Offline Secure Photo Vault');
 
   // Create an event and navigate to Instant Camera
   await page.goto('/');

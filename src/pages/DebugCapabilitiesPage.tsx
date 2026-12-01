@@ -124,7 +124,7 @@ export const DebugCapabilitiesPage: React.FC = () => {
                 ['ImageCapture.takePhoto()', String(report.imageCaptureSupported)],
                 ['Hardware Torch / Flash', String(report.torchSupported)],
                 ['Hardware Optical Zoom', String(report.zoomSupported)],
-                ['Origin Private File System (OPFS)', String(report.opfsSupported)],
+                ['Offline Secure Photo Vault', String(report.opfsSupported)],
                 ['Persisted Storage Granted', String(report.persistedStorage)],
                 ['Storage Usage / Quota', `${report.storageUsageMB} MB / ${report.storageQuotaMB} MB`],
                 ['Screen Wake Lock API', String(report.wakeLockSupported)],

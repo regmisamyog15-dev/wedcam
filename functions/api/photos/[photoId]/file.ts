@@ -40,11 +40,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     return errorResponse('Unauthorized photo access', 401);
   }
 
-  // Enforce photo visibility: guests can only view published photos (or their own session uploads)
+  // Enforce photo visibility: guests can only view published photos (or their own uploads)
   if (!isOwner) {
-    const isOwnUpload =
-      (verifiedGuest?.sid && photo.session_id === verifiedGuest.sid) ||
-      (verifiedGuest?.name && photo.uploader_name === verifiedGuest.name);
+    const guestName = verifiedGuest?.name || url.searchParams.get('guest_name') || '';
+    const isOwnUpload = Boolean(
+      (verifiedGuest?.sid && photo.session_id && photo.session_id === verifiedGuest.sid) ||
+        (guestName && photo.uploader_name === guestName)
+    );
     const isPublished = event.gallery_state === 'published' && photo.status === 'published';
     if (!isPublished && !isOwnUpload) {
       return errorResponse('Photo not published yet', 403);

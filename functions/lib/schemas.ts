@@ -56,7 +56,9 @@ export const AdminToggleEventSchema = z.object({
 
 export const GuestbookPostSchema = z.object({
   author_name: z.string().min(1).max(60),
-  message: z.string().min(1).max(280)
+  message: z.string().min(1).max(1200),
+  theme: z.enum(['heirloom', 'marigold', 'midnight', 'rose']).optional(),
+  tag: z.string().max(40).optional()
 });
 
 export const PhotoHeartSchema = z.object({

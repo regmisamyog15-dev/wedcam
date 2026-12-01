@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Images, Smile, Heart, Trash2, Tv, Share2, MessageSquareHeart, HelpCircle, CheckSquare, Plus, PlaySquare } from 'lucide-react';
+import { Images, Smile, Heart, Trash2, Tv, Share2, MessageSquareHeart, HelpCircle, CheckSquare, Plus, Play } from 'lucide-react';
 import { GlassBar, LanguageToggle, StateBanner, AppleBackButton } from '../design/components';
 import { useI18n } from '../lib/i18n';
-import { absorbUrlTokens, getStoredSession, saveStoredSession } from '../lib/session';
+import { absorbUrlTokens, getStoredSession, saveStoredSession, buildPhotoFileUrl } from '../lib/session';
 import { LocalPhotoRecord, getLocalPhotosForEvent, deleteLocalPhotoRecord } from '../lib/storage';
 import { subscribeUploadQueue, triggerUploadDrain } from '../lib/uploadEngine';
+import { getLikedPhotoIds, isPhotoLiked, togglePhotoLiked } from '../lib/likesStore';
 import {
   FaceRecord,
   FamilyProfile,
@@ -58,6 +59,8 @@ export const GuestGalleryPage: React.FC = () => {
   const [selectedDeleteIds, setSelectedDeleteIds] = useState<Set<string>>(new Set());
   const [showHelp, setShowHelp] = useState(false);
   const [reelMode, setReelMode] = useState(false);
+  const [reelThumbFailed, setReelThumbFailed] = useState(false);
+  const [likedPhotoIds, setLikedPhotoIds] = useState<Set<string>>(() => getLikedPhotoIds(eventId));
   const [eventFaces, setEventFaces] = useState<FaceRecord[]>([]);
   const [mySelfieEmbeddings, setMySelfieEmbeddings] = useState<Int8Array[]>([]);
   const [excludedMyPhotoIds, setExcludedMyPhotoIds] = useState<Set<string>>(new Set());
@@ -106,6 +109,11 @@ export const GuestGalleryPage: React.FC = () => {
   }, [eventId]);
 
   const uploadedLocalCountRef = React.useRef<number>(0);
+  const heartReqSeqRef = React.useRef<Record<string, number>>({});
+
+  useEffect(() => {
+    setLikedPhotoIds(getLikedPhotoIds(eventId));
+  }, [eventId]);
 
   useEffect(() => {
     refreshLocalPhotos().then((list) => {
@@ -125,14 +133,36 @@ export const GuestGalleryPage: React.FC = () => {
     });
   }, [eventId, refreshLocalPhotos, loadGallery]);
 
-  const handleHeartPhoto = async (photoId: string, e?: React.MouseEvent) => {
+  const handleHeartPhoto = async (
+    photoId: string,
+    e?: React.MouseEvent,
+    options?: { onlyLike?: boolean }
+  ) => {
     e?.stopPropagation();
-    setPhotos((prev) => prev.map((p) => (p.id === photoId ? { ...p, hearts: (p.hearts || 0) + 1 } : p)));
-    await fetch(`/api/events/${eventId}/guestbook`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Guest-Token': token },
-      body: JSON.stringify({ action: 'heart', photo_id: photoId })
-    }).catch(() => {});
+    if (options?.onlyLike && isPhotoLiked(eventId, photoId)) return;
+    const nowLiked = togglePhotoLiked(eventId, photoId);
+    const delta: 1 | -1 = nowLiked ? 1 : -1;
+    setLikedPhotoIds(getLikedPhotoIds(eventId));
+    setPhotos((prev) =>
+      prev.map((p) => (p.id === photoId ? { ...p, hearts: Math.max(0, (p.hearts || 0) + delta) } : p))
+    );
+    const seq = (heartReqSeqRef.current[photoId] || 0) + 1;
+    heartReqSeqRef.current[photoId] = seq;
+    try {
+      const res = await fetch(`/api/events/${eventId}/guestbook`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Guest-Token': token },
+        body: JSON.stringify({ action: 'heart', photo_id: photoId, delta })
+      });
+      if (res.ok && heartReqSeqRef.current[photoId] === seq) {
+        const data = (await res.json()) as { hearts?: number };
+        if (typeof data.hearts === 'number') {
+          setPhotos((prev) => prev.map((p) => (p.id === photoId ? { ...p, hearts: data.hearts } : p)));
+        }
+      }
+    } catch {
+      // Keep optimistic toggle when offline
+    }
   };
 
   const handleDeleteSingle = async (photo: GalleryPhoto) => {
@@ -210,7 +240,7 @@ export const GuestGalleryPage: React.FC = () => {
     setFaceBusy(true);
     try {
       const photoFace = eventFaces.find((f) => f.photo_id === photo.id);
-      const emb = photoFace ? new Int8Array(photoFace.embedding) : await extractEmbeddingFromBox(await (await fetch(`/api/photos/${photo.id}/file?t=${encodeURIComponent(token)}`)).blob());
+      const emb = photoFace ? new Int8Array(photoFace.embedding) : await extractEmbeddingFromBox(await (await fetch(buildPhotoFileUrl(photo.id, token, { guestName }))).blob());
       const prof = await saveFamilyProfile({ id: crypto.randomUUID(), eventId, label: label.trim(), embedding: Array.from(emb) });
       setFamilyProfiles((prev) => [...prev, prof]);
       setActiveProfileId(prof.id);
@@ -222,6 +252,17 @@ export const GuestGalleryPage: React.FC = () => {
   };
 
   const myUploadsCount = useMemo(() => photos.filter((p) => p.is_mine).length, [photos]);
+
+  const localThumbMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const lp of localPhotos) {
+      if (lp.thumbDataUrl) {
+        map[lp.clientId] = lp.thumbDataUrl;
+        if (lp.serverPhotoId) map[lp.serverPhotoId] = lp.thumbDataUrl;
+      }
+    }
+    return map;
+  }, [localPhotos]);
 
   const myStorySlides = useMemo<StorySlide[]>(() => {
     const seenClient = new Set<string>();
@@ -235,7 +276,7 @@ export const GuestGalleryPage: React.FC = () => {
         id: lp.clientId,
         clientId: lp.clientId,
         serverPhotoId: lp.serverPhotoId,
-        src: lp.serverPhotoId ? `/api/photos/${lp.serverPhotoId}/file?t=${encodeURIComponent(token)}` : undefined,
+        src: lp.serverPhotoId ? buildPhotoFileUrl(lp.serverPhotoId, token, { guestName }) : undefined,
         thumbDataUrl: lp.thumbDataUrl,
         uploaderName: lp.uploaderName || guestName || 'You',
         moment: lp.moment || serverMatch?.moment,
@@ -260,7 +301,7 @@ export const GuestGalleryPage: React.FC = () => {
         id: p.id,
         clientId: p.client_id,
         serverPhotoId: p.id,
-        src: `/api/photos/${p.id}/file?t=${encodeURIComponent(token)}`,
+        src: buildPhotoFileUrl(p.id, token, { guestName }),
         uploaderName: p.uploader_name,
         moment: p.moment,
         capturedAt: p.captured_at,
@@ -280,7 +321,7 @@ export const GuestGalleryPage: React.FC = () => {
       list.push({
         id: p.id,
         serverPhotoId: p.id,
-        src: `/api/photos/${p.id}/file?t=${encodeURIComponent(token)}`,
+        src: buildPhotoFileUrl(p.id, token, { guestName }),
         uploaderName: p.uploader_name,
         moment: p.moment,
         capturedAt: p.captured_at,
@@ -295,7 +336,7 @@ export const GuestGalleryPage: React.FC = () => {
       coverSrc: slides[0]?.src || '',
       slides
     }));
-  }, [photos, token]);
+  }, [photos, token, guestName]);
 
   const activeStorySlides = useMemo<StorySlide[]>(() => {
     if (!activeStory) return [];
@@ -320,22 +361,35 @@ export const GuestGalleryPage: React.FC = () => {
   }, [tab, photos, selectedMoment, selectedUploader, mySelfieEmbeddings, eventFaces, excludedMyPhotoIds, familyProfiles, activeProfileId]);
 
   const activeViewerPhoto = viewerIndex !== null ? displayedPhotos[viewerIndex] || null : null;
+  const reelLeadPhoto = displayedPhotos[0] || null;
+  const reelLeadThumbSrc = reelLeadPhoto
+    ? (reelLeadPhoto.client_id && localThumbMap[reelLeadPhoto.client_id]) ||
+      localThumbMap[reelLeadPhoto.id] ||
+      buildPhotoFileUrl(reelLeadPhoto.id, token, { guestName })
+    : '';
+
+  useEffect(() => {
+    setReelThumbFailed(false);
+  }, [reelLeadPhoto?.id]);
 
   return (
     <div className="min-h-dvh flex flex-col bg-[#F2F2F7] dark:bg-[#000000] text-[#1C1C1E] dark:text-white pb-24">
-      <GlassBar className="px-4 py-2.5 flex items-center justify-between sticky top-0 z-20">
-        <AppleBackButton to="/" label="Home" />
-        <span className="font-semibold text-[15px] tracking-[-0.01em] truncate max-w-[140px]" data-testid="gallery-header-title">{coupleNames || t('mainGallery')}</span>
-        <div className="flex items-center gap-1">
+      <GlassBar className="px-3 sm:px-4 py-2.5 flex items-center justify-between gap-1.5 sticky top-0 z-20">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <AppleBackButton to="/" label="Home" />
+          <span className="font-semibold text-[14px] sm:text-[15px] tracking-[-0.01em] truncate max-w-[100px] sm:max-w-[200px]" data-testid="gallery-header-title">{coupleNames || t('mainGallery')}</span>
+        </div>
+        <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
             onClick={() => setReelMode(true)}
             data-testid="open-tiktok-reel-btn"
-            className="min-h-[32px] px-2.5 rounded-full bg-black text-white dark:bg-white dark:text-black text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-            title="Swipe Like TikTok"
+            className="min-h-[32px] px-2.5 sm:px-3 rounded-full bg-[#111114] text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap active:scale-95 transition shrink-0"
+            style={{ boxShadow: '-2px 0 0 #25F4EE, 2px 0 0 #FE2C55' }}
+            title="Swipe photos like TikTok"
           >
-            <PlaySquare className="w-3.5 h-3.5" />
-            <span>{lang === 'ne' ? 'रील' : 'Reel'}</span>
+            <Play className="w-3 h-3 fill-current shrink-0" />
+            <span>{lang === 'ne' ? 'रील हेर्नुहोस्' : 'Watch Reel'}</span>
           </button>
           <button type="button" onClick={handleShareWhatsApp} className="w-8 h-8 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.1] text-[#6E6E73] dark:text-[#A1A1A6] flex items-center justify-center cursor-pointer" data-testid="whatsapp-share-btn" title="Share Album"><Share2 className="w-4 h-4" /></button>
           <button type="button" onClick={() => navigate(`/e/${eventId}/live`)} className="w-8 h-8 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.1] text-[#6E6E73] dark:text-[#A1A1A6] flex items-center justify-center cursor-pointer" data-testid="open-live-wall-btn" title="Live Projector Wall"><Tv className="w-4 h-4" /></button>
@@ -403,7 +457,7 @@ export const GuestGalleryPage: React.FC = () => {
         )}
 
         {loading ? <StateBanner type="loading" title="Loading Wedding Album..." /> : error ? <StateBanner type="error" title="Gallery Unavailable" subtitle={error} /> : tab === 'blessings' ? (
-          <GuestbookBlessingsSection eventId={eventId} token={token} defaultAuthor={guestName} />
+          <GuestbookBlessingsSection eventId={eventId} token={token} defaultAuthor={guestName} coupleNames={coupleNames} />
         ) : (
           <>
             {(tab === 'my' || tab === 'family') && !consentFace && (
@@ -413,7 +467,66 @@ export const GuestGalleryPage: React.FC = () => {
             {tab === 'family' && consentFace && <FamilyProfilesBar newPersonLabel={newPersonLabel} setNewPersonLabel={setNewPersonLabel} familyProfiles={familyProfiles} activeProfileId={activeProfileId} setActiveProfileId={setActiveProfileId} onRemoveProfile={async (id) => { await deleteFamilyProfile(id); setFamilyProfiles((p) => p.filter((x) => x.id !== id)); }} onUpload={(f) => handleSelfieUpload(f, 'family')} />}
             {(tab === 'main' || consentFace) && (
               displayedPhotos.length === 0 ? <StateBanner type="empty" title={t('emptyGallery')} /> : (
-                <GuestPhotoGrid photos={displayedPhotos} token={token} tab={tab} selectMode={selectMode} selectedIds={selectedDeleteIds} onToggleSelect={(id) => setSelectedDeleteIds((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; })} onOpenViewer={setViewerIndex} onHeart={handleHeartPhoto} onNotMe={(id) => setExcludedMyPhotoIds((s) => new Set(s).add(id))} onDeleteSingle={handleDeleteSingle} />
+                <>
+                  {/* Sleek TikTok-Style Reel Quick Launch Card for Aunties */}
+                  <button
+                    type="button"
+                    onClick={() => setReelMode(true)}
+                    data-testid="auntie-reel-cta-btn"
+                    className="w-full p-[1.5px] rounded-[20px] bg-gradient-to-r from-[#25F4EE] via-[#FE2C55] to-[#25F4EE] shadow-sm hover:shadow-md active:scale-[0.99] transition cursor-pointer text-left block"
+                  >
+                    <div className="w-full rounded-[18.5px] bg-[#111114] dark:bg-[#141418] text-white px-3.5 py-2.5 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="relative w-11 h-14 rounded-xl overflow-hidden bg-gradient-to-br from-[#25F4EE]/30 via-[#1E1E24] to-[#FE2C55]/35 shrink-0 ring-1 ring-white/15 flex items-center justify-center">
+                          {reelLeadThumbSrc && !reelThumbFailed ? (
+                            <img
+                              src={reelLeadThumbSrc}
+                              alt="Reel preview"
+                              onError={() => setReelThumbFailed(true)}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <Play className="w-4 h-4 text-white/80 fill-current" />
+                          )}
+                          <div className="absolute inset-0 bg-black/25 flex items-center justify-center">
+                            <span className="w-6 h-6 rounded-full bg-black/60 backdrop-blur-xs flex items-center justify-center">
+                              <Play className="w-3 h-3 text-white fill-current ml-0.5" />
+                            </span>
+                          </div>
+                        </div>
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="px-2 py-0.5 rounded-full bg-white/12 text-[10px] font-bold tracking-wide text-[#25F4EE]">
+                              {lang === 'ne' ? 'रील मोड' : 'REEL MODE'}
+                            </span>
+                            <span className="text-[11px] font-medium text-white/65">
+                              {displayedPhotos.length} {lang === 'ne' ? 'फोटो' : displayedPhotos.length === 1 ? 'photo' : 'photos'}
+                            </span>
+                          </div>
+                          <p className="text-[14px] sm:text-[15px] font-bold leading-snug text-white">
+                            {lang === 'ne'
+                              ? 'टिकटक जस्तै स्वाइप गरेर फोटो हेर्नुहोस् ▶'
+                              : 'Swipe photos like TikTok ▶'}
+                          </p>
+                          <p className="text-[11px] text-white/65 truncate">
+                            {lang === 'ne'
+                              ? 'फुल-स्क्रिनमा माथि सार्नुहोस् • दुई पटक थिचेर ❤️ दिनुहोस्'
+                              : 'Full-screen vertical swipe • Double-tap to ❤️'}
+                          </p>
+                        </div>
+                      </div>
+                      <span
+                        className="w-10 h-10 sm:w-auto sm:px-3.5 rounded-full bg-white text-black text-xs font-bold flex items-center justify-center gap-1 shrink-0"
+                        style={{ boxShadow: '-2px 0 0 #25F4EE, 2px 0 0 #FE2C55' }}
+                      >
+                        <Play className="w-3.5 h-3.5 fill-current ml-0.5 sm:ml-0" />
+                        <span className="hidden sm:inline">{lang === 'ne' ? 'हेर्नुहोस्' : 'Watch'}</span>
+                      </span>
+                    </div>
+                  </button>
+
+                  <GuestPhotoGrid photos={displayedPhotos} token={token} guestName={guestName} localThumbs={localThumbMap} likedIds={likedPhotoIds} tab={tab} selectMode={selectMode} selectedIds={selectedDeleteIds} onToggleSelect={(id) => setSelectedDeleteIds((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; })} onOpenViewer={setViewerIndex} onHeart={handleHeartPhoto} onNotMe={(id) => setExcludedMyPhotoIds((s) => new Set(s).add(id))} onDeleteSingle={handleDeleteSingle} />
+                </>
               )
             )}
             <div className="pt-4 space-y-3">
@@ -463,10 +576,13 @@ export const GuestGalleryPage: React.FC = () => {
         <TikTokPhotoFeed
           photos={displayedPhotos}
           token={token}
+          guestName={guestName}
           coupleNames={coupleNames || t('mainGallery')}
+          likedIds={likedPhotoIds}
           onSwitchToGrid={() => setReelMode(false)}
           onOpenCamera={() => navigate(`/e/${eventId}/camera`)}
           onHeart={(id) => handleHeartPhoto(id)}
+          onLikeOnly={(id) => handleHeartPhoto(id, undefined, { onlyLike: true })}
           onShare={handleShareWhatsApp}
           onDeleteSingle={handleDeleteSingle}
         />
@@ -475,12 +591,13 @@ export const GuestGalleryPage: React.FC = () => {
         <InstantStoryViewer
           slides={activeStorySlides}
           initialIndex={activeStory.initialIndex}
+          likedIds={likedPhotoIds}
           onClose={() => setActiveStory(null)}
           onDeleteSlide={handleDeleteStorySlide}
           onHeartSlide={(s) => s.serverPhotoId && handleHeartPhoto(s.serverPhotoId)}
         />
       )}
-      {activeViewerPhoto && viewerIndex !== null && <FullscreenPhotoViewer photo={activeViewerPhoto} index={viewerIndex} total={displayedPhotos.length} token={token} faceSearchEnabled={faceSearchEnabled} onClose={() => setViewerIndex(null)} onPrev={() => setViewerIndex(viewerIndex - 1)} onNext={() => setViewerIndex(viewerIndex + 1)} onTagMom={(p) => handleLabelFaceFromViewer(p, 'Mom')} onDeletePhoto={handleDeleteSingle} />}
+      {activeViewerPhoto && viewerIndex !== null && <FullscreenPhotoViewer photo={activeViewerPhoto} index={viewerIndex} total={displayedPhotos.length} token={token} guestName={guestName} faceSearchEnabled={faceSearchEnabled} onClose={() => setViewerIndex(null)} onPrev={() => setViewerIndex(viewerIndex - 1)} onNext={() => setViewerIndex(viewerIndex + 1)} onTagMom={(p) => handleLabelFaceFromViewer(p, 'Mom')} onDeletePhoto={handleDeleteSingle} />}
       {/* Iconic TikTok-Style 5-Slot Bottom Navigation Bar with Center [ + ] Camera Button */}
       <nav className="fixed bottom-0 inset-x-0 z-30 backdrop-blur-2xl bg-[#F2F2F7]/95 dark:bg-[#0B0B0C]/95 border-t border-black/[0.06] dark:border-white/[0.08] px-2 py-1.5 flex items-center justify-around" data-testid="guest-gallery-tabbar">
         <button type="button" data-testid="gallery-tab-main" onClick={() => setTab('main')} className={`min-h-[46px] px-2 rounded-xl flex flex-col items-center justify-center text-[10px] font-semibold cursor-pointer ${tab === 'main' ? 'text-[#1C1C1E] dark:text-white' : 'text-neutral-400'}`}><Images className="w-5 h-5 mb-0.5" /><span>{lang === 'ne' ? 'एल्बम' : 'Album'}</span></button>

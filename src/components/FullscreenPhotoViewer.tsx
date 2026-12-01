@@ -2,12 +2,14 @@ import React, { useState } from 'react';
 import { UserPlus, X, Download, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
 import { GalleryPhoto } from './GallerySections';
 import { useI18n } from '../lib/i18n';
+import { buildPhotoFileUrl } from '../lib/session';
 
 export const FullscreenPhotoViewer: React.FC<{
   photo: GalleryPhoto;
   index: number;
   total: number;
   token: string;
+  guestName?: string;
   faceSearchEnabled: boolean;
   onClose: () => void;
   onPrev: () => void;
@@ -19,6 +21,7 @@ export const FullscreenPhotoViewer: React.FC<{
   index,
   total,
   token,
+  guestName,
   faceSearchEnabled,
   onClose,
   onPrev,
@@ -29,6 +32,10 @@ export const FullscreenPhotoViewer: React.FC<{
   const { lang } = useI18n();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const fileUrl = buildPhotoFileUrl(photo.id, token, {
+    guestName,
+    tier: photo.hd_status === 'done' ? 'hd' : undefined
+  });
 
   return (
     <div
@@ -73,7 +80,7 @@ export const FullscreenPhotoViewer: React.FC<{
             )
           )}
           <a
-            href={`/api/photos/${photo.id}/file?t=${encodeURIComponent(token)}${photo.hd_status === 'done' ? '&tier=hd' : ''}`}
+            href={fileUrl}
             download={`wedding_${photo.id.slice(0, 8)}.jpg`}
             data-testid="viewer-download-btn"
             className="min-h-[40px] px-3.5 rounded-full bg-[#0071E3] text-white text-xs font-semibold flex items-center gap-1.5"
@@ -105,7 +112,7 @@ export const FullscreenPhotoViewer: React.FC<{
           </button>
         )}
         <img
-          src={`/api/photos/${photo.id}/file?t=${encodeURIComponent(token)}${photo.hd_status === 'done' ? '&tier=hd' : ''}`}
+          src={fileUrl}
           alt="Full screen view"
           className="max-h-[75dvh] max-w-full object-contain rounded-xl"
         />

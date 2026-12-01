@@ -44,6 +44,7 @@ import { InstantStoryViewer, StorySlide } from '../components/InstantStoryViewer
 import { isHandheldDevice } from '../lib/deviceDetect';
 import { HandheldCameraGate } from '../components/HandheldCameraGate';
 import { VoiceGuidePill } from '../components/VoiceGuidePill';
+import { CameraFilterOverlays, QuartzLedStamp } from '../components/CameraFilterOverlays';
 
 export const InstantCameraPage: React.FC = () => {
   const { eventId = '' } = useParams<{ eventId: string }>();
@@ -410,8 +411,19 @@ export const InstantCameraPage: React.FC = () => {
     quickCanvas.width = 160;
     quickCanvas.height = 120;
     const qCtx = quickCanvas.getContext('2d');
-    if (qCtx && video && video.readyState >= 2) qCtx.drawImage(video, 0, 0, 160, 120);
-    else if (qCtx) {
+    const filterPreset = FILM_FILTERS.find((f) => f.id === activeFilter) || FILM_FILTERS[0];
+    if (qCtx && video && video.readyState >= 2) {
+      qCtx.save();
+      if (filterPreset.cssFilter !== 'none' && 'filter' in qCtx) {
+        qCtx.filter = filterPreset.cssFilter;
+      }
+      if (facingMode === 'user') {
+        qCtx.translate(160, 0);
+        qCtx.scale(-1, 1);
+      }
+      qCtx.drawImage(video, 0, 0, 160, 120);
+      qCtx.restore();
+    } else if (qCtx) {
       qCtx.fillStyle = '#C97A63';
       qCtx.fillRect(0, 0, 160, 120);
     }
@@ -629,30 +641,8 @@ export const InstantCameraPage: React.FC = () => {
             </div>
           )}
 
-          {/* Live Vintage Matte Wash, Warm Light Leak, Vignette & Real-Time Date + Time Stamp */}
-          {currentFilterObj.matteWash && (
-            <div className="pointer-events-none absolute inset-0 bg-[#F3B898]/15 mix-blend-screen" />
-          )}
-          {currentFilterObj.lightLeak && (
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-orange-500/22 via-transparent to-amber-400/10" />
-          )}
-          {currentFilterObj.vignette && (
-            <div
-              className="pointer-events-none absolute inset-0"
-              style={{
-                background:
-                  'radial-gradient(circle, rgba(18,12,8,0) 48%, rgba(18,12,8,0.18) 76%, rgba(18,12,8,0.48) 100%)'
-              }}
-            />
-          )}
-          {currentFilterObj.dateTimeStamp && (
-            <div
-              className="pointer-events-none absolute bottom-24 right-4 font-mono font-bold text-[13px] tracking-wider text-[#FF942E] drop-shadow-[0_0_8px_rgba(255,92,0,0.95)]"
-              data-testid="retro-date-stamp"
-            >
-              {liveVintageStamp}
-            </div>
-          )}
+          {/* Live 60FPS Studio Film Overlays (Instants Vintage LUT + Grain + Quartz Time, Dog Glow, Vivid, B&W) */}
+          <CameraFilterOverlays filterId={activeFilter} liveVintageStamp={liveVintageStamp} />
           {polaroidFrame && (
             <div className="pointer-events-none absolute bottom-3 inset-x-0 text-center text-black font-semibold text-xs tracking-wide">
               {activeMoment} • {guestName || 'Wedding Guest'}
@@ -712,23 +702,21 @@ export const InstantCameraPage: React.FC = () => {
             data-testid="use-vintage-popup"
             className="absolute bottom-[106px] left-1/2 -translate-x-1/2 z-30 w-[calc(100%-2rem)] max-w-xs"
           >
-            <div className="rounded-2xl bg-black/80 backdrop-blur-xl border border-amber-300/35 px-3.5 py-2.5 shadow-2xl flex items-center justify-between gap-2.5">
-              <div className="min-w-0">
+            <div className="rounded-2xl bg-black/82 backdrop-blur-xl border border-amber-300/35 px-3.5 py-2.5 shadow-2xl flex items-center justify-between gap-2.5">
+              <div className="min-w-0 space-y-0.5">
                 <p className="text-[12px] font-bold text-amber-200 leading-tight">
-                  {lang === 'ne' ? '✦ भिन्टेज लुक + समय' : '✦ Try Instants Vintage'}
+                  {lang === 'ne' ? '✦ भिन्टेज लुक + समय' : '✦ Instants Vintage 35mm'}
                 </p>
-                <p className="text-[10px] text-white/75 truncate">
-                  {lang === 'ne'
-                    ? 'रेट्रो समय र फिल्म कलर थप्नुहोस्'
-                    : 'Retro film warmth + live time stamp'}
-                </p>
+                <div className="flex items-center gap-1.5 opacity-95">
+                  <QuartzLedStamp text={liveVintageStamp} compact />
+                </div>
               </div>
               <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
                   data-testid="use-vintage-popup-btn"
                   onClick={() => selectFilter('vintage')}
-                  className="px-3 py-1.5 rounded-full bg-gradient-to-r from-[#FF942E] to-[#FFD60A] text-black text-[11px] font-bold shadow cursor-pointer active:scale-95 transition whitespace-nowrap"
+                  className="px-3 py-1.5 rounded-full bg-gradient-to-r from-[#FF7A1A] to-[#FFD60A] text-black text-[11px] font-bold shadow cursor-pointer active:scale-95 transition whitespace-nowrap"
                 >
                   {lang === 'ne' ? 'भिन्टेज लगाउनुहोस्' : 'Use Vintage'}
                 </button>

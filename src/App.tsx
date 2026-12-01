@@ -8,11 +8,15 @@ import { OwnerDashboardPage } from './pages/OwnerDashboardPage';
 import { GuestGalleryPage } from './pages/GuestGalleryPage';
 import { AdminPage } from './pages/AdminPage';
 import { LiveProjectorPage } from './pages/LiveProjectorPage';
+import { WhyWedCamPage } from './pages/WhyWedCamPage';
+import { AskAiPage } from './pages/AskAiPage';
 
 export const App: React.FC = () => {
   return (
     <Routes>
       <Route path="/" element={<CreateEventPage />} />
+      <Route path="/why" element={<WhyWedCamPage />} />
+      <Route path="/ask" element={<AskAiPage />} />
       <Route path="/admin" element={<AdminPage />} />
       <Route path="/debug/capabilities" element={<DebugCapabilitiesPage />} />
       <Route path="/e/:eventId" element={<GuestInstallPage />} />

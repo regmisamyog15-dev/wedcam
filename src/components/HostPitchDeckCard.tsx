@@ -1,4 +1,6 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowRight } from 'lucide-react';
 import { GlassCard } from '../design/components';
 import { useI18n } from '../lib/i18n';
 
@@ -64,6 +66,18 @@ export const HostPitchDeckCard: React.FC = () => {
             <span className="text-[12px] text-[#6E6E73] dark:text-[#98989D] sm:text-right">{r.desc}</span>
           </div>
         ))}
+      </div>
+
+      {/* Clear CTA to full /why showcase */}
+      <div className="pt-1">
+        <Link
+          to="/why"
+          data-testid="pitch-why-link"
+          className="min-h-[42px] w-full px-4 rounded-[14px] bg-[#0071E3] hover:bg-[#0077ED] text-white text-[13px] font-semibold flex items-center justify-center gap-1.5 shadow-[0_1px_3px_rgba(0,113,227,0.3)] transition no-underline"
+        >
+          <span>{isNe ? 'किन WedCam? पूर्ण टुर हेर्नुहोस्' : 'Why WedCam'}</span>
+          <ArrowRight className="w-4 h-4" />
+        </Link>
       </div>
     </GlassCard>
   );

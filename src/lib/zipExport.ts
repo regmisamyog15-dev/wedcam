@@ -1,4 +1,4 @@
-// Browser-side streaming ZIP generator using fflate (zero server CPU cost)
+// Browser-side streaming ZIP generator using fflate for instant direct album export
 
 import { Zip, ZipPassThrough } from 'fflate';
 

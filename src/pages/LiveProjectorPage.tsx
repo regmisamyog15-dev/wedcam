@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { Heart, Pause, Play } from 'lucide-react';
 import { AppleBackButton } from '../design/components';
-import { absorbUrlTokens, getStoredSession } from '../lib/session';
+import { absorbUrlTokens, getStoredSession, buildPhotoFileUrl } from '../lib/session';
 
 interface LivePhoto {
   id: string;
@@ -21,20 +21,25 @@ export const LiveProjectorPage: React.FC = () => {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [token, setToken] = useState('');
+  const [guestName, setGuestName] = useState('');
   const [qrDataUrl, setQrDataUrl] = useState('');
 
   const fetchLiveFeed = useCallback(async () => {
     if (!eventId) return;
-    const { token: urlToken } = absorbUrlTokens(eventId);
+    const { token: urlToken, restoredName } = absorbUrlTokens(eventId);
     const stored = getStoredSession(eventId);
     const activeToken = urlToken || stored?.token || '';
+    const activeName = restoredName || stored?.displayName || '';
     setToken(activeToken);
+    setGuestName(activeName);
 
     const guestLanding = `${window.location.origin}/e/${eventId}${activeToken ? `?t=${encodeURIComponent(activeToken)}` : ''}`;
     QRCode.toDataURL(guestLanding, { width: 180, margin: 1 }).then(setQrDataUrl).catch(() => {});
 
     try {
-      const res = await fetch(`/api/events/${eventId}/photos?t=${encodeURIComponent(activeToken)}`);
+      const res = await fetch(
+        `/api/events/${eventId}/photos?t=${encodeURIComponent(activeToken)}&guest_name=${encodeURIComponent(activeName)}`
+      );
       if (res.ok) {
         const data = (await res.json()) as { couple_names: string; photos: LivePhoto[] };
         setCoupleNames(data.couple_names);
@@ -101,7 +106,7 @@ export const LiveProjectorPage: React.FC = () => {
           <div className="relative max-h-full max-w-5xl w-full h-full flex items-center justify-center">
             <img
               key={current.id}
-              src={`/api/photos/${current.id}/file?t=${encodeURIComponent(token)}`}
+              src={buildPhotoFileUrl(current.id, token, { guestName })}
               alt={`Shot by ${current.uploader_name}`}
               className="max-h-[78dvh] max-w-full object-contain rounded-3xl shadow-2xl transition-all duration-700"
             />

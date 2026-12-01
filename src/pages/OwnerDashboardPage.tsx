@@ -143,8 +143,8 @@ export const OwnerDashboardPage: React.FC = () => {
             <div className="h-7 w-px bg-black/[0.08] dark:bg-white/[0.1]" />
             <div className="min-w-[140px] space-y-1">
               <div className="flex items-center justify-between text-[11px] font-semibold text-[#86868B]">
-                <span className="flex items-center gap-1"><HardDrive className="w-3.5 h-3.5 text-[#0071E3]" /> Storage</span>
-                <span className="font-mono text-[#1D1D1F] dark:text-[#F5F5F7]">{storageMB} MB / 8 GB</span>
+                <span className="flex items-center gap-1"><HardDrive className="w-3.5 h-3.5 text-[#0071E3]" /> Studio Vault</span>
+                <span className="font-mono text-[#1D1D1F] dark:text-[#F5F5F7]">{storageMB} MB</span>
               </div>
               <div className="w-full h-1.5 rounded-full bg-black/[0.07] dark:bg-white/[0.1] overflow-hidden">
                 <div className={`h-full rounded-full ${storage.near_limit ? 'bg-[#FF3B30]' : 'bg-[#0071E3]'}`} style={{ width: `${Math.max(2, storagePct)}%` }} />

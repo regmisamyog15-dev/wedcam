@@ -1,6 +1,6 @@
 // Zero-Friction Elder / Auntie / Non-Tech-Savvy Helper:
 // - 1-tap kinship chips so aunties/elders never have to type on a phone keyboard.
-// - ElevenLabs eleven_v3 Nepali & English voice guide (R2-cached / static MP3) with smart fallback.
+// - Studio Nepali & English voice guide (studio-cached / static MP3) with smart fallback.
 // - 1-tap traditional wedding blessings so anyone can sign the guestbook without typing.
 
 export interface KinshipChip {

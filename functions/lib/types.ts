@@ -57,5 +57,8 @@ export interface GuestbookRow {
   event_id: string;
   author_name: string;
   message: string;
+  theme?: string;
+  tag?: string;
+  hearts?: number;
   created_at: string;
 }

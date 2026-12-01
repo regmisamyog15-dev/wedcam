@@ -12,7 +12,9 @@ import {
   Sparkles,
   HelpCircle
 } from 'lucide-react';
-import { GlassBar, GlassCard, PrimaryButton, LanguageToggle } from '../design/components';
+import { GlassCard, PrimaryButton } from '../design/components';
+import { SiteNavbar } from '../components/SiteNavbar';
+import { WedCamConcierge } from '../components/WedCamConcierge';
 import { GuestFaqCard } from '../components/GuestFaqCard';
 import { HostPitchDeckCard } from '../components/HostPitchDeckCard';
 
@@ -100,16 +102,10 @@ export const CreateEventPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[#F5F5F7] dark:bg-[#000000] text-[#1D1D1F] dark:text-[#F5F5F7]">
-      <GlassBar className="px-5 py-3 flex items-center justify-between sticky top-0 z-20">
-        <div className="flex items-center gap-2.5">
-          <img src="/icons/icon-192.png" alt="Camera" className="w-7 h-7 rounded-[8px] shadow-2xs" />
-          <span className="font-semibold text-[15px] tracking-[-0.015em]">Wedding Camera</span>
-        </div>
-        <LanguageToggle />
-      </GlassBar>
+    <div className="min-h-dvh flex flex-col bg-[#F5F5F7] dark:bg-[#000000] text-[#1D1D1F] dark:text-[#F5F5F7] pb-24">
+      <SiteNavbar />
 
-      <main className="flex-1 max-w-[440px] w-full mx-auto px-5 py-10 flex flex-col justify-center space-y-6">
+      <main className="flex-1 max-w-[440px] w-full mx-auto px-5 py-8 sm:py-10 flex flex-col justify-center space-y-6">
         {!created ? (
           <div className="space-y-6">
             <div className="text-center space-y-2.5 px-2">
@@ -344,6 +340,8 @@ export const CreateEventPage: React.FC = () => {
           </GlassCard>
         )}
       </main>
+
+      <WedCamConcierge />
     </div>
   );
 };

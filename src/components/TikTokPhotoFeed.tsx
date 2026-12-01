@@ -3,28 +3,55 @@ import { Heart, Download, Share2, Trash2, ChevronUp, Grid2X2, Plus } from 'lucid
 import { GalleryPhoto } from './GallerySections';
 import { useI18n } from '../lib/i18n';
 import { VoiceGuidePill } from './VoiceGuidePill';
+import { buildPhotoFileUrl } from '../lib/session';
 
 export const TikTokPhotoFeed: React.FC<{
   photos: GalleryPhoto[];
   token: string;
+  guestName?: string;
   coupleNames: string;
+  likedIds?: Set<string>;
   onSwitchToGrid: () => void;
   onOpenCamera: () => void;
   onHeart: (photoId: string) => void;
+  onLikeOnly?: (photoId: string) => void;
   onShare: () => void;
   onDeleteSingle: (photo: GalleryPhoto) => Promise<void>;
-}> = ({ photos, token, coupleNames, onSwitchToGrid, onOpenCamera, onHeart, onShare, onDeleteSingle }) => {
+}> = ({
+  photos,
+  token,
+  guestName,
+  coupleNames,
+  likedIds,
+  onSwitchToGrid,
+  onOpenCamera,
+  onHeart,
+  onLikeOnly,
+  onShare,
+  onDeleteSingle
+}) => {
   const { lang } = useI18n();
   const isNe = lang === 'ne';
   const [heartBurstId, setHeartBurstId] = useState<string | null>(null);
+  const [poppingId, setPoppingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const lastTapRef = React.useRef<{ id: string; time: number }>({ id: '', time: 0 });
 
+  const triggerPop = (photoId: string) => {
+    setPoppingId(photoId);
+    setTimeout(() => setPoppingId((cur) => (cur === photoId ? null : cur)), 260);
+  };
+
   const handleStageTap = (photoId: string) => {
     const now = Date.now();
     if (lastTapRef.current.id === photoId && now - lastTapRef.current.time < 320) {
-      onHeart(photoId);
+      const alreadyLiked = likedIds?.has(photoId) ?? false;
+      if (!alreadyLiked) {
+        if (onLikeOnly) onLikeOnly(photoId);
+        else onHeart(photoId);
+        triggerPop(photoId);
+      }
       setHeartBurstId(photoId);
       setTimeout(() => setHeartBurstId((cur) => (cur === photoId ? null : cur)), 650);
     }
@@ -87,7 +114,7 @@ export const TikTokPhotoFeed: React.FC<{
           </div>
         ) : (
           photos.map((photo, idx) => {
-            const imgSrc = `/api/photos/${photo.id}/file?t=${encodeURIComponent(token)}`;
+            const imgSrc = buildPhotoFileUrl(photo.id, token, { guestName });
             const isConfirming = confirmDeleteId === photo.id;
             return (
               <section
@@ -123,22 +150,37 @@ export const TikTokPhotoFeed: React.FC<{
                   </div>
 
                   {/* Heart Button */}
-                  <button
-                    type="button"
-                    onClick={() => onHeart(photo.id)}
-                    data-testid={`reel-heart-${photo.id}`}
-                    className="flex flex-col items-center gap-1 cursor-pointer active:scale-90 transition"
-                    aria-label="Like photo"
-                  >
-                    <div className="w-11 h-11 rounded-full bg-black/45 backdrop-blur-md flex items-center justify-center">
-                      <Heart
-                        className={`w-6 h-6 ${
-                          (photo.hearts || 0) > 0 ? 'fill-[#FE2C55] text-[#FE2C55]' : 'text-white'
-                        }`}
-                      />
-                    </div>
-                    <span className="text-[11px] font-semibold drop-shadow">{photo.hearts || 0}</span>
-                  </button>
+                  {(() => {
+                    const isLiked = likedIds?.has(photo.id) ?? false;
+                    const isPopping = poppingId === photo.id;
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!isLiked) triggerPop(photo.id);
+                          onHeart(photo.id);
+                        }}
+                        data-testid={`reel-heart-${photo.id}`}
+                        data-liked={isLiked ? 'true' : 'false'}
+                        aria-pressed={isLiked}
+                        className="flex flex-col items-center gap-1 cursor-pointer active:scale-90 transition"
+                        aria-label={isLiked ? 'Unlike photo' : 'Like photo'}
+                      >
+                        <div
+                          className={`w-11 h-11 rounded-full backdrop-blur-md flex items-center justify-center transition ${
+                            isLiked ? 'bg-[#FE2C55]/25 ring-1 ring-[#FE2C55]/60' : 'bg-black/45'
+                          }`}
+                        >
+                          <Heart
+                            className={`w-6 h-6 transition-transform duration-200 ${
+                              isPopping ? 'scale-125' : 'scale-100'
+                            } ${isLiked ? 'fill-[#FE2C55] text-[#FE2C55]' : 'text-white'}`}
+                          />
+                        </div>
+                        <span className="text-[11px] font-semibold drop-shadow">{photo.hearts || 0}</span>
+                      </button>
+                    );
+                  })()}
 
                   {/* Save / Download */}
                   <a

@@ -1,7 +1,19 @@
+import { z } from 'zod';
 import { GuestbookPostSchema, PhotoHeartSchema } from '../../../lib/schemas';
 import { generateId128, verifyGuestToken, sha256Hex, timingSafeEqualHex } from '../../../lib/crypto';
 import { jsonResponse, errorResponse, parseCookies } from '../../../lib/security';
 import { Env, EventRow, GuestbookRow } from '../../../lib/types';
+
+const HeartDeltaSchema = z.union([z.literal(1), z.literal(-1)]).optional().default(1);
+
+const PhotoHeartToggleSchema = PhotoHeartSchema.extend({
+  delta: HeartDeltaSchema
+});
+
+const NoteHeartSchema = z.object({
+  note_id: z.string().min(8),
+  delta: HeartDeltaSchema
+});
 
 async function isAuthorized(request: Request, event: EventRow): Promise<boolean> {
   const url = new URL(request.url);
@@ -29,7 +41,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   if (!(await isAuthorized(request, event))) return errorResponse('Unauthorized', 401);
 
   const notes = await env.DB.prepare(
-    'SELECT * FROM guestbook WHERE event_id = ? ORDER BY created_at DESC LIMIT 100'
+    'SELECT * FROM guestbook WHERE event_id = ? ORDER BY created_at DESC LIMIT 200'
   )
     .bind(eventId)
     .all<GuestbookRow>();
@@ -49,17 +61,31 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
 
   if (body.action === 'heart') {
-    const parsed = PhotoHeartSchema.safeParse(body);
-    if (!parsed.success) return errorResponse('Invalid photo_id', 400);
+    const parsed = PhotoHeartToggleSchema.safeParse(body);
+    if (!parsed.success) return errorResponse('Invalid heart request', 400);
     await env.DB.prepare(
-      'UPDATE photos SET hearts = COALESCE(hearts, 0) + 1 WHERE id = ? AND event_id = ?'
+      'UPDATE photos SET hearts = MAX(0, COALESCE(hearts, 0) + ?) WHERE id = ? AND event_id = ?'
     )
-      .bind(parsed.data.photo_id, eventId)
+      .bind(parsed.data.delta, parsed.data.photo_id, eventId)
       .run();
-    const row = await env.DB.prepare('SELECT hearts FROM photos WHERE id = ?')
-      .bind(parsed.data.photo_id)
+    const row = await env.DB.prepare('SELECT hearts FROM photos WHERE id = ? AND event_id = ?')
+      .bind(parsed.data.photo_id, eventId)
       .first<{ hearts: number }>();
-    return jsonResponse({ photo_id: parsed.data.photo_id, hearts: row?.hearts || 1 });
+    return jsonResponse({ photo_id: parsed.data.photo_id, hearts: Math.max(0, row?.hearts ?? 0) });
+  }
+
+  if (body.action === 'heart_note') {
+    const parsed = NoteHeartSchema.safeParse(body);
+    if (!parsed.success) return errorResponse('Invalid note heart request', 400);
+    await env.DB.prepare(
+      'UPDATE guestbook SET hearts = MAX(0, COALESCE(hearts, 0) + ?) WHERE id = ? AND event_id = ?'
+    )
+      .bind(parsed.data.delta, parsed.data.note_id, eventId)
+      .run();
+    const row = await env.DB.prepare('SELECT hearts FROM guestbook WHERE id = ? AND event_id = ?')
+      .bind(parsed.data.note_id, eventId)
+      .first<{ hearts: number }>();
+    return jsonResponse({ note_id: parsed.data.note_id, hearts: Math.max(0, row?.hearts ?? 0) });
   }
 
   const parsed = GuestbookPostSchema.safeParse(body);
@@ -68,10 +94,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   }
   const id = generateId128();
   const createdAt = new Date().toISOString();
+  const theme = parsed.data.theme || 'heirloom';
+  const tag = (parsed.data.tag || 'Eternal Blessing').trim() || 'Eternal Blessing';
+
   await env.DB.prepare(
-    'INSERT INTO guestbook (id, event_id, author_name, message, created_at) VALUES (?, ?, ?, ?, ?)'
+    'INSERT INTO guestbook (id, event_id, author_name, message, theme, tag, hearts, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)'
   )
-    .bind(id, eventId, parsed.data.author_name.trim(), parsed.data.message.trim(), createdAt)
+    .bind(id, eventId, parsed.data.author_name.trim(), parsed.data.message.trim(), theme, tag, createdAt)
     .run();
 
   return jsonResponse(
@@ -81,6 +110,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         event_id: eventId,
         author_name: parsed.data.author_name.trim(),
         message: parsed.data.message.trim(),
+        theme,
+        tag,
+        hearts: 0,
         created_at: createdAt
       }
     },

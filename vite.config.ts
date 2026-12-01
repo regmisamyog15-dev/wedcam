@@ -38,6 +38,7 @@ export default defineConfig({
             handler: 'CacheFirst',
             options: {
               cacheName: 'event-photos',
+              cacheableResponse: { statuses: [200] },
               expiration: { maxEntries: 500, maxAgeSeconds: 86400 * 30 }
             }
           }

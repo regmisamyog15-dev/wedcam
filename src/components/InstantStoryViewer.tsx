@@ -21,16 +21,18 @@ export interface StorySlide {
 export const InstantStoryViewer: React.FC<{
   slides: StorySlide[];
   initialIndex?: number;
+  likedIds?: Set<string>;
   onClose: () => void;
   onDeleteSlide?: (slide: StorySlide) => Promise<void>;
   onHeartSlide?: (slide: StorySlide) => void;
   onOpenFullAlbum?: () => void;
-}> = ({ slides, initialIndex = 0, onClose, onDeleteSlide, onHeartSlide, onOpenFullAlbum }) => {
+}> = ({ slides, initialIndex = 0, likedIds, onClose, onDeleteSlide, onHeartSlide, onOpenFullAlbum }) => {
   const { lang } = useI18n();
   const [idx, setIdx] = useState(Math.min(initialIndex, Math.max(0, slides.length - 1)));
   const [resolvedSrc, setResolvedSrc] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [poppingHeart, setPoppingHeart] = useState(false);
 
   const safeIdx = Math.min(idx, Math.max(0, slides.length - 1));
   const current = slides[safeIdx] || null;
@@ -177,6 +179,11 @@ export const InstantStoryViewer: React.FC<{
           <img
             src={resolvedSrc}
             alt="Instant upload preview"
+            onError={() => {
+              if (current.thumbDataUrl && resolvedSrc !== current.thumbDataUrl) {
+                setResolvedSrc(current.thumbDataUrl);
+              }
+            }}
             className="max-h-[78dvh] max-w-full object-contain rounded-2xl"
           />
         ) : (
@@ -187,14 +194,37 @@ export const InstantStoryViewer: React.FC<{
       {/* Story Footer */}
       <div className="relative z-20 px-4 pb-6 pt-3 flex items-center justify-between gap-3 bg-gradient-to-t from-black/80 to-transparent">
         {onHeartSlide && current.serverPhotoId ? (
-          <button
-            type="button"
-            onClick={() => onHeartSlide(current)}
-            className="min-h-[40px] px-4 rounded-full bg-white/15 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-          >
-            <Heart className={`w-4 h-4 ${(current.hearts || 0) > 0 ? 'fill-rose-500 text-rose-500' : ''}`} />
-            <span>{current.hearts || 0}</span>
-          </button>
+          (() => {
+            const isLiked = likedIds?.has(current.serverPhotoId) ?? false;
+            return (
+              <button
+                type="button"
+                data-testid={`story-heart-${current.serverPhotoId}`}
+                data-liked={isLiked ? 'true' : 'false'}
+                aria-pressed={isLiked}
+                aria-label={isLiked ? 'Unlike photo' : 'Like photo'}
+                onClick={() => {
+                  if (!isLiked) {
+                    setPoppingHeart(true);
+                    setTimeout(() => setPoppingHeart(false), 260);
+                  }
+                  onHeartSlide(current);
+                }}
+                className={`min-h-[40px] px-4 rounded-full text-xs font-semibold flex items-center gap-1.5 cursor-pointer active:scale-95 transition ${
+                  isLiked
+                    ? 'bg-rose-500/25 ring-1 ring-rose-400/60 text-white'
+                    : 'bg-white/15 text-white'
+                }`}
+              >
+                <Heart
+                  className={`w-4 h-4 transition-transform duration-200 ${
+                    poppingHeart ? 'scale-125' : 'scale-100'
+                  } ${isLiked ? 'fill-rose-500 text-rose-500' : 'text-white'}`}
+                />
+                <span>{current.hearts || 0}</span>
+              </button>
+            );
+          })()
         ) : (
           <span className="text-xs text-white/60">
             {lang === 'ne' ? 'अर्को हेर्न दायाँ थिच्नुहोस्' : 'Tap left or right to flip shots'}

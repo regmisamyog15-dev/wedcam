@@ -1,5 +1,5 @@
 // Client-side 4-Shot Photo Booth Strip Compositor (inspired by POV / Lense wedding booths)
-// Captures 4 frames from the live video stream and renders a classic vertical print strip with zero server CPU cost.
+// Captures 4 frames from the live video stream and renders a classic vertical print strip directly on device.
 
 export async function capturePhotoBoothStrip(
   video: HTMLVideoElement | null,

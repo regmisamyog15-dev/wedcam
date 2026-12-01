@@ -122,3 +122,16 @@ export function isIOSDevice(): boolean {
   const ua = window.navigator.userAgent;
   return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 }
+
+export function buildPhotoFileUrl(
+  photoId: string,
+  token: string,
+  opts?: { guestName?: string; tier?: 'hd' }
+): string {
+  const params = new URLSearchParams();
+  if (token) params.set('t', token);
+  if (opts?.guestName) params.set('guest_name', opts.guestName);
+  if (opts?.tier === 'hd') params.set('tier', 'hd');
+  const qs = params.toString();
+  return `/api/photos/${photoId}/file${qs ? `?${qs}` : ''}`;
+}

@@ -83,7 +83,7 @@ export const AdminExecutiveTelemetry: React.FC<{
   moments: Array<{ moment: string; cnt: number }>;
   totalBlessings: number;
 }> = ({ events, moments, totalBlessings }) => {
-  const QUOTA_GB = 10.0; // Cloudflare R2 Free Tier 10 GB/month
+  const QUOTA_GB = 10.0; // Studio Vault allocation per studio tier
   const QUOTA_MB = QUOTA_GB * 1024;
 
   const totalTier1MB = events.reduce((a, e) => a + (e.tier1_mb ?? e.photo_count * 1.5), 0);
@@ -119,7 +119,7 @@ export const AdminExecutiveTelemetry: React.FC<{
 
   return (
     <div className="space-y-4" data-testid="ceo-executive-dashboard">
-      {/* Row 1: R2 Cloud Storage Segmented Bar + Guest Participation Ring */}
+      {/* Row 1: Studio Vault Storage Segmented Bar + Guest Participation Ring */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Apple macOS/iCloud Style Storage Card (7 cols) */}
         <GlassCard className="lg:col-span-7 p-6 flex flex-col justify-between space-y-5">
@@ -127,14 +127,14 @@ export const AdminExecutiveTelemetry: React.FC<{
             <div className="space-y-1">
               <div className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wider text-[#0071E3] dark:text-[#2997FF]">
                 <HardDrive className="w-4 h-4" />
-                <span>Cloudflare R2 Storage Telemetry</span>
+                <span>Private Vault Storage Telemetry</span>
               </div>
               <div className="flex items-baseline gap-2">
                 <span className="text-[32px] font-bold tracking-[-0.03em]" data-testid="exec-gb-used">
                   {usedGB} GB
                 </span>
                 <span className="text-[14px] text-[#86868B]">
-                  used • <strong className="text-[#1D1D1F] dark:text-white">{remainingGB} GB remaining</strong> of {QUOTA_GB} GB Free Tier
+                  used • <strong className="text-[#1D1D1F] dark:text-white">{remainingGB} GB remaining</strong> of {QUOTA_GB} GB Studio Vault
                 </span>
               </div>
             </div>
@@ -177,7 +177,7 @@ export const AdminExecutiveTelemetry: React.FC<{
                 </span>
                 <span className="inline-flex items-center gap-1.5 text-[#86868B]">
                   <span className="w-2.5 h-2.5 rounded-full bg-black/15 dark:bg-white/20" />
-                  Free ({remainingGB} GB)
+                  Available ({remainingGB} GB)
                 </span>
               </div>
               <span className="font-mono text-[#86868B]">{totalUsedMB} MB / {QUOTA_MB} MB</span>
