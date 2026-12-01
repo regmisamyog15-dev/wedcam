@@ -8,7 +8,6 @@ import {
   ChevronRight,
   ChevronDown,
   RotateCcw,
-  Shield,
   SlidersHorizontal,
   Sparkles,
   HelpCircle
@@ -107,16 +106,7 @@ export const CreateEventPage: React.FC = () => {
           <img src="/icons/icon-192.png" alt="Camera" className="w-7 h-7 rounded-[8px] shadow-2xs" />
           <span className="font-semibold text-[15px] tracking-[-0.015em]">Wedding Camera</span>
         </div>
-        <div className="flex items-center gap-2">
-          <Link
-            to="/admin"
-            className="min-h-[32px] px-3 rounded-full bg-black/[0.05] dark:bg-white/[0.1] text-[12px] font-medium text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-black/[0.09] flex items-center gap-1.5 no-underline"
-          >
-            <Shield className="w-3.5 h-3.5 text-[#86868B]" />
-            <span>Admin</span>
-          </Link>
-          <LanguageToggle />
-        </div>
+        <LanguageToggle />
       </GlassBar>
 
       <main className="flex-1 max-w-[440px] w-full mx-auto px-5 py-10 flex flex-col justify-center space-y-6">
@@ -270,9 +260,13 @@ export const CreateEventPage: React.FC = () => {
               {openDrawer === 'pitch' && <HostPitchDeckCard />}
               {openDrawer === 'faq' && <GuestFaqCard />}
 
-              <div className="text-center pt-1">
-                <Link to="/debug/capabilities" className="text-[11px] text-[#86868B] hover:underline">
-                  Check device compatibility
+              <div className="flex items-center justify-center gap-3 pt-2 text-[11px] text-[#86868B]">
+                <Link to="/admin" className="hover:text-[#1D1D1F] dark:hover:text-white transition no-underline">
+                  Admin
+                </Link>
+                <span>•</span>
+                <Link to="/debug/capabilities" className="hover:text-[#1D1D1F] dark:hover:text-white transition no-underline">
+                  Device Check
                 </Link>
               </div>
             </div>

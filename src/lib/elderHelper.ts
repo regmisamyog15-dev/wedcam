@@ -43,7 +43,7 @@ export const ONE_TAP_BLESSINGS: Array<{ emoji: string; en: string; ne: string }>
   }
 ];
 
-export type VoiceTopic = 'guide' | 'install' | 'gallery' | 'camera';
+export type VoiceTopic = 'guide' | 'install' | 'gallery' | 'camera' | 'addhome';
 
 let activeAudio: HTMLAudioElement | null = null;
 const cachedObjectUrls: Record<string, string> = {};
