@@ -282,38 +282,20 @@ export const InstantCameraPage: React.FC = () => {
         <div className="fixed inset-0 z-50 bg-[#FFF8E7] pointer-events-none transition-opacity" />
       )}
 
-      {/* Clean Minimal Top Camera Bar */}
-      <div className="relative z-20 px-4 pt-3 pb-2 flex items-center justify-between bg-gradient-to-b from-black/80 to-transparent">
-        <button type="button" onClick={() => navigate(`/e/${eventId}`)} className="min-h-[36px] px-3 rounded-full bg-white/15 backdrop-blur-md text-xs font-medium flex items-center gap-0.5 cursor-pointer" data-testid="camera-back-btn">
-          <ChevronLeft className="w-4 h-4 -ml-1" /> <span>Back</span>
+      {/* TikTok-Style Minimal Top Bar (Back + Live Status Pill only) */}
+      <div className="relative z-20 px-4 pt-3 pb-2 flex items-center justify-between bg-gradient-to-b from-black/75 to-transparent">
+        <button type="button" onClick={() => navigate(`/e/${eventId}`)} className="w-9 h-9 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center cursor-pointer" data-testid="camera-back-btn" aria-label="Back">
+          <ChevronLeft className="w-5 h-5" />
         </button>
 
-        <button type="button" onClick={() => (failedCount > 0 ? triggerUploadDrain(eventId, { includeFailed: true }) : setShowHdSheet(true))} className="px-3 py-1.5 rounded-full bg-black/55 backdrop-blur-xl border border-white/15 text-[11px] font-medium flex items-center gap-1.5 cursor-pointer" data-testid="upload-status-pill">
-          <UploadCloud className="w-3.5 h-3.5 text-[#2997FF]" />
+        <button type="button" onClick={() => (failedCount > 0 ? triggerUploadDrain(eventId, { includeFailed: true }) : setShowHdSheet(true))} className="px-3.5 py-1.5 rounded-full bg-black/50 backdrop-blur-xl border border-white/15 text-[11px] font-medium flex items-center gap-1.5 cursor-pointer" data-testid="upload-status-pill">
+          <UploadCloud className="w-3.5 h-3.5 text-[#25F4EE]" />
           <span>{failedCount > 0 ? `Retry (${failedCount})` : statusText}</span>
           {hdPending.length > 0 && <span className="px-1.5 py-0.5 rounded-full bg-[#0071E3]/30 text-[#2997FF] text-[9px] font-bold">HD {hdPending.length}</span>}
           {lastCaptureLatencyMs !== null && <span className="sr-only" data-testid="shutter-latency-ms">{lastCaptureLatencyMs}ms</span>}
         </button>
 
-        <div className="flex items-center gap-1.5">
-          <button type="button" onClick={handleToggleFlash} className={`w-9 h-9 rounded-full flex items-center justify-center cursor-pointer ${flashOn ? 'bg-[#FFD60A] text-black' : 'bg-white/15 text-white'}`} aria-label="Toggle Flash">
-            <Zap className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowEffectsTray((s) => !s)}
-            data-testid="toggle-effects-tray-btn"
-            className={`relative min-h-[36px] px-3 rounded-full text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition ${
-              showEffectsTray || activeFilter !== 'natural' || polaroidFrame || showGrid
-                ? 'bg-[#FFD60A] text-black'
-                : 'bg-white/15 text-white'
-            }`}
-            aria-label="Camera Effects & Tools"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>{lang === 'ne' ? 'फिल्टर' : 'Effects'}</span>
-          </button>
-        </div>
+        <div className="w-9" />
       </div>
 
       {lowStorage && <div className="relative z-20 mx-4 px-3 py-2 rounded-xl bg-amber-500/90 text-black text-xs font-medium flex items-center gap-2"><AlertTriangle className="w-4 h-4 shrink-0" /> <span>{t('lowStorageWarning')}</span></div>}
@@ -363,6 +345,47 @@ export const InstantCameraPage: React.FC = () => {
             <button type="button" onClick={() => fileInputRef.current?.click()} className="min-h-[48px] px-6 rounded-2xl bg-[#0071E3] text-white font-semibold flex items-center gap-2 cursor-pointer"><FolderPlus className="w-5 h-5" /> {t('chooseFromGallery')}</button>
           </div>
         )}
+
+        {/* Iconic TikTok Right-Edge Vertical Camera Rail (Flip, Flash, Effects) */}
+        <div className="absolute right-3 top-4 z-20 flex flex-col items-center gap-3.5">
+          <button
+            type="button"
+            onClick={() => setFacingMode((f) => (f === 'environment' ? 'user' : 'environment'))}
+            className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition"
+            aria-label="Flip Camera"
+            data-testid="flip-camera-btn"
+          >
+            <span className="w-10 h-10 rounded-full bg-black/45 backdrop-blur-md flex items-center justify-center">
+              <RefreshCw className="w-4 h-4" />
+            </span>
+            <span className="text-[10px] font-semibold drop-shadow">{lang === 'ne' ? 'घुमाउनु' : 'Flip'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleToggleFlash}
+            className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition"
+            aria-label="Toggle Flash"
+          >
+            <span className={`w-10 h-10 rounded-full backdrop-blur-md flex items-center justify-center ${flashOn ? 'bg-[#FFD60A] text-black' : 'bg-black/45 text-white'}`}>
+              <Zap className="w-4 h-4" />
+            </span>
+            <span className="text-[10px] font-semibold drop-shadow">{lang === 'ne' ? 'फ्ल्यास' : 'Flash'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowEffectsTray((s) => !s)}
+            data-testid="toggle-effects-tray-btn"
+            className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition"
+            aria-label="Camera Effects & Tools"
+          >
+            <span className={`w-10 h-10 rounded-full backdrop-blur-md flex items-center justify-center ${showEffectsTray || activeFilter !== 'natural' || polaroidFrame || showGrid ? 'bg-[#FE2C55] text-white' : 'bg-black/45 text-white'}`}>
+              <Sparkles className="w-4 h-4" />
+            </span>
+            <span className="text-[10px] font-semibold drop-shadow">{lang === 'ne' ? 'फिल्टर' : 'Effects'}</span>
+          </button>
+        </div>
 
         {/* Minimal Bottom Viewfinder Controls (Zoom + Photo/4-Strip) + Collapsible Effects Drawer */}
         <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 z-20 w-full px-3">
@@ -452,40 +475,56 @@ export const InstantCameraPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Bottom Shutter Deck */}
-      <div className="relative z-20 px-5 pt-3 pb-7 bg-black/95 backdrop-blur-xl flex items-center justify-between">
+      {/* TikTok-Style Bottom Shutter Deck (Story | Iconic Shutter | Upload) */}
+      <div className="relative z-20 px-7 pt-3 pb-7 bg-black/95 backdrop-blur-xl flex items-center justify-between">
         <button
           type="button"
           onClick={() => (photos.length > 0 ? setStoryOpen(true) : navigate(`/e/${eventId}/gallery`))}
-          className="h-14 px-2.5 rounded-2xl bg-white/15 border border-white/20 flex items-center gap-2 cursor-pointer relative"
+          className="flex flex-col items-center gap-1 cursor-pointer relative"
           data-testid="camera-thumbnail-btn"
           aria-label={photos.length > 0 ? 'View Instant Story' : 'Open Gallery'}
         >
           <div
-            className={`w-10 h-10 rounded-full p-[2px] flex items-center justify-center shrink-0 ${
+            className={`w-12 h-12 rounded-full p-[2.5px] flex items-center justify-center shrink-0 ${
               photos.length > 0
                 ? 'bg-gradient-to-tr from-[#FF9500] via-[#FF2D55] to-[#AF52DE]'
-                : 'bg-white/15'
+                : 'bg-white/20'
             }`}
           >
-            <div className="w-full h-full rounded-full overflow-hidden bg-black/60 border border-black flex items-center justify-center">
-              {lastThumb ? <img src={lastThumb} alt="Last shot" className="w-full h-full object-cover" /> : <ImageIcon className="w-4 h-4 text-white/80" />}
+            <div className="w-full h-full rounded-full overflow-hidden bg-black/60 border-2 border-black flex items-center justify-center">
+              {lastThumb ? <img src={lastThumb} alt="Last shot" className="w-full h-full object-cover" /> : <ImageIcon className="w-5 h-5 text-white/80" />}
             </div>
           </div>
-          <span className="text-[12px] font-semibold text-white/95 pr-1">
-            {photos.length > 0 ? (lang === 'ne' ? 'स्टोरी' : 'Story') : 'Album'}
+          <span className="text-[11px] font-semibold text-white/90">
+            {photos.length > 0 ? (lang === 'ne' ? 'स्टोरी' : 'Story') : (lang === 'ne' ? 'एल्बम' : 'Album')}
           </span>
-          {photos.length > 0 && <span className="absolute -top-1.5 -right-1.5 bg-[#0071E3] text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full" data-testid="captured-count-badge">{photos.length}</span>}
+          {photos.length > 0 && <span className="absolute -top-1 -right-1 bg-[#FE2C55] text-white text-[10px] font-bold min-w-[20px] px-1.5 py-0.5 rounded-full" data-testid="captured-count-badge">{photos.length}</span>}
         </button>
 
-        <button type="button" data-testid="shutter-btn" aria-label="Take Photo" onClick={handleShutterTap} onPointerDown={() => { burstTimerRef.current = window.setInterval(handleShutterTap, 250); }} onPointerUp={() => { if (burstTimerRef.current) clearInterval(burstTimerRef.current); }} className="w-20 h-20 rounded-full p-1.5 border-4 border-white flex items-center justify-center active:scale-90 transition-transform cursor-pointer shrink-0"><span className="w-full h-full rounded-full bg-white block" /></button>
+        <button
+          type="button"
+          data-testid="shutter-btn"
+          aria-label="Take Photo"
+          onClick={handleShutterTap}
+          onPointerDown={() => { burstTimerRef.current = window.setInterval(handleShutterTap, 250); }}
+          onPointerUp={() => { if (burstTimerRef.current) clearInterval(burstTimerRef.current); }}
+          className="w-20 h-20 rounded-full p-1.5 border-[4px] border-white flex items-center justify-center active:scale-90 transition-transform cursor-pointer shrink-0"
+        >
+          <span className="w-full h-full rounded-full bg-[#FE2C55] block shadow-inner" />
+        </button>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-col items-center gap-1">
           <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" data-testid="gallery-file-input" onChange={(e) => e.target.files && importGalleryFilesToQueue(eventId, guestName || 'Guest', e.target.files, refreshQueueList)} />
-          <button type="button" onClick={() => fileInputRef.current?.click()} className="h-12 px-3 rounded-2xl bg-[#34C759]/25 border border-[#34C759]/40 text-[#30D158] flex items-center gap-1.5 text-[12px] font-semibold cursor-pointer" aria-label="Add from Photos" data-testid="add-from-photos-btn">
-            <FolderPlus className="w-4 h-4" /> <span>Upload</span>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="w-12 h-12 rounded-2xl bg-white/15 border border-white/25 text-white flex items-center justify-center cursor-pointer active:scale-95 transition"
+            aria-label="Add from Photos"
+            data-testid="add-from-photos-btn"
+          >
+            <FolderPlus className="w-5 h-5" />
           </button>
-          <button type="button" onClick={() => setFacingMode((f) => (f === 'environment' ? 'user' : 'environment'))} className="w-11 h-11 rounded-full bg-white/15 flex items-center justify-center cursor-pointer shrink-0" aria-label="Flip Camera" data-testid="flip-camera-btn"><RefreshCw className="w-4 h-4" /></button>
+          <span className="text-[11px] font-semibold text-white/90">{lang === 'ne' ? 'अपलोड' : 'Upload'}</span>
         </div>
       </div>
 

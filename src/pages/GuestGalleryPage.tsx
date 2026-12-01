@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Camera, Images, Smile, Heart, Trash2, Tv, Share2, MessageSquareHeart, HelpCircle, CheckSquare } from 'lucide-react';
+import { Images, Smile, Heart, Trash2, Tv, Share2, MessageSquareHeart, HelpCircle, CheckSquare, Plus, PlaySquare } from 'lucide-react';
 import { GlassBar, LanguageToggle, StateBanner, AppleBackButton } from '../design/components';
 import { useI18n } from '../lib/i18n';
 import { absorbUrlTokens, getStoredSession, saveStoredSession } from '../lib/session';
@@ -31,6 +31,7 @@ import { GuestFaqCard } from '../components/GuestFaqCard';
 import { InstantStoryViewer, StorySlide } from '../components/InstantStoryViewer';
 import { RecentStoriesStrip } from '../components/RecentStoriesStrip';
 import { VoiceGuidePill } from '../components/VoiceGuidePill';
+import { TikTokPhotoFeed } from '../components/TikTokPhotoFeed';
 
 export const GuestGalleryPage: React.FC = () => {
   const { eventId = '' } = useParams<{ eventId: string }>();
@@ -56,6 +57,7 @@ export const GuestGalleryPage: React.FC = () => {
   const [selectMode, setSelectMode] = useState(false);
   const [selectedDeleteIds, setSelectedDeleteIds] = useState<Set<string>>(new Set());
   const [showHelp, setShowHelp] = useState(false);
+  const [reelMode, setReelMode] = useState(false);
   const [eventFaces, setEventFaces] = useState<FaceRecord[]>([]);
   const [mySelfieEmbeddings, setMySelfieEmbeddings] = useState<Int8Array[]>([]);
   const [excludedMyPhotoIds, setExcludedMyPhotoIds] = useState<Set<string>>(new Set());
@@ -309,9 +311,18 @@ export const GuestGalleryPage: React.FC = () => {
         <AppleBackButton to="/" label="Home" />
         <span className="font-semibold text-[15px] tracking-[-0.01em] truncate max-w-[140px]" data-testid="gallery-header-title">{coupleNames || t('mainGallery')}</span>
         <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setReelMode(true)}
+            data-testid="open-tiktok-reel-btn"
+            className="min-h-[32px] px-2.5 rounded-full bg-black text-white dark:bg-white dark:text-black text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+            title="Swipe Like TikTok"
+          >
+            <PlaySquare className="w-3.5 h-3.5" />
+            <span>{lang === 'ne' ? 'रील' : 'Reel'}</span>
+          </button>
           <button type="button" onClick={handleShareWhatsApp} className="w-8 h-8 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.1] text-[#6E6E73] dark:text-[#A1A1A6] flex items-center justify-center cursor-pointer" data-testid="whatsapp-share-btn" title="Share Album"><Share2 className="w-4 h-4" /></button>
           <button type="button" onClick={() => navigate(`/e/${eventId}/live`)} className="w-8 h-8 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.1] text-[#6E6E73] dark:text-[#A1A1A6] flex items-center justify-center cursor-pointer" data-testid="open-live-wall-btn" title="Live Projector Wall"><Tv className="w-4 h-4" /></button>
-          <button type="button" onClick={() => navigate(`/e/${eventId}/camera`)} className="min-h-[34px] px-3 rounded-full bg-[#0071E3] text-white text-[12px] font-semibold flex items-center gap-1 cursor-pointer" data-testid="back-to-camera-btn"><Camera className="w-3.5 h-3.5" /> Snap</button>
           <LanguageToggle />
         </div>
       </GlassBar>
@@ -432,6 +443,18 @@ export const GuestGalleryPage: React.FC = () => {
           </>
         )}
       </main>
+      {reelMode && (
+        <TikTokPhotoFeed
+          photos={displayedPhotos}
+          token={token}
+          coupleNames={coupleNames || t('mainGallery')}
+          onSwitchToGrid={() => setReelMode(false)}
+          onOpenCamera={() => navigate(`/e/${eventId}/camera`)}
+          onHeart={(id) => handleHeartPhoto(id)}
+          onShare={handleShareWhatsApp}
+          onDeleteSingle={handleDeleteSingle}
+        />
+      )}
       {activeStory && activeStorySlides.length > 0 && (
         <InstantStoryViewer
           slides={activeStorySlides}
@@ -442,15 +465,26 @@ export const GuestGalleryPage: React.FC = () => {
         />
       )}
       {activeViewerPhoto && viewerIndex !== null && <FullscreenPhotoViewer photo={activeViewerPhoto} index={viewerIndex} total={displayedPhotos.length} token={token} faceSearchEnabled={faceSearchEnabled} onClose={() => setViewerIndex(null)} onPrev={() => setViewerIndex(viewerIndex - 1)} onNext={() => setViewerIndex(viewerIndex + 1)} onTagMom={(p) => handleLabelFaceFromViewer(p, 'Mom')} onDeletePhoto={handleDeleteSingle} />}
-      <nav className="fixed bottom-0 inset-x-0 z-30 backdrop-blur-2xl bg-[#F2F2F7]/90 dark:bg-[#1C1C1E]/90 border-t border-black/[0.06] dark:border-white/[0.08] px-3 py-1.5 flex items-center justify-around" data-testid="guest-gallery-tabbar">
-        <button type="button" data-testid="gallery-tab-main" onClick={() => setTab('main')} className={`min-h-[46px] px-3 rounded-2xl flex flex-col items-center justify-center text-[11px] font-semibold cursor-pointer ${tab === 'main' ? 'text-[#1C1C1E] dark:text-white' : 'text-neutral-400'}`}><Images className="w-5 h-5 mb-0.5" /><span>{t('mainGallery')}</span></button>
+      {/* Iconic TikTok-Style 5-Slot Bottom Navigation Bar with Center [ + ] Camera Button */}
+      <nav className="fixed bottom-0 inset-x-0 z-30 backdrop-blur-2xl bg-[#F2F2F7]/95 dark:bg-[#0B0B0C]/95 border-t border-black/[0.06] dark:border-white/[0.08] px-2 py-1.5 flex items-center justify-around" data-testid="guest-gallery-tabbar">
+        <button type="button" data-testid="gallery-tab-main" onClick={() => setTab('main')} className={`min-h-[46px] px-2 rounded-xl flex flex-col items-center justify-center text-[10px] font-semibold cursor-pointer ${tab === 'main' ? 'text-[#1C1C1E] dark:text-white' : 'text-neutral-400'}`}><Images className="w-5 h-5 mb-0.5" /><span>{lang === 'ne' ? 'एल्बम' : 'Album'}</span></button>
         {faceSearchEnabled && (
-          <>
-            <button type="button" data-testid="gallery-tab-my" onClick={() => setTab('my')} className={`min-h-[46px] px-3 rounded-2xl flex flex-col items-center justify-center text-[11px] font-semibold cursor-pointer ${tab === 'my' ? 'text-[#1C1C1E] dark:text-white' : 'text-neutral-400'}`}><Smile className="w-5 h-5 mb-0.5" /><span>{t('myPhotos')}</span></button>
-            <button type="button" data-testid="gallery-tab-family" onClick={() => setTab('family')} className={`min-h-[46px] px-3 rounded-2xl flex flex-col items-center justify-center text-[11px] font-semibold cursor-pointer ${tab === 'family' ? 'text-[#1C1C1E] dark:text-white' : 'text-neutral-400'}`}><Heart className="w-5 h-5 mb-0.5" /><span>{t('familyFriends')}</span></button>
-          </>
+          <button type="button" data-testid="gallery-tab-my" onClick={() => setTab('my')} className={`min-h-[46px] px-2 rounded-xl flex flex-col items-center justify-center text-[10px] font-semibold cursor-pointer ${tab === 'my' ? 'text-[#1C1C1E] dark:text-white' : 'text-neutral-400'}`}><Smile className="w-5 h-5 mb-0.5" /><span>{t('myPhotos')}</span></button>
         )}
-        <button type="button" data-testid="gallery-tab-blessings" onClick={() => setTab('blessings')} className={`min-h-[46px] px-3 rounded-2xl flex flex-col items-center justify-center text-[11px] font-semibold cursor-pointer ${tab === 'blessings' ? 'text-[#1C1C1E] dark:text-white' : 'text-neutral-400'}`}><MessageSquareHeart className="w-5 h-5 mb-0.5" /><span>Blessings</span></button>
+        <button
+          type="button"
+          onClick={() => navigate(`/e/${eventId}/camera`)}
+          data-testid="back-to-camera-btn"
+          aria-label="Open Wedding Camera"
+          className="w-12 h-8 rounded-xl bg-[#1C1C1E] dark:bg-white text-white dark:text-black flex items-center justify-center active:scale-95 transition cursor-pointer shrink-0"
+          style={{ boxShadow: '-3px 0 0 #25F4EE, 3px 0 0 #FE2C55' }}
+        >
+          <Plus className="w-5 h-5 stroke-[3]" />
+        </button>
+        {faceSearchEnabled && (
+          <button type="button" data-testid="gallery-tab-family" onClick={() => setTab('family')} className={`min-h-[46px] px-2 rounded-xl flex flex-col items-center justify-center text-[10px] font-semibold cursor-pointer ${tab === 'family' ? 'text-[#1C1C1E] dark:text-white' : 'text-neutral-400'}`}><Heart className="w-5 h-5 mb-0.5" /><span>{lang === 'ne' ? 'परिवार' : 'Family'}</span></button>
+        )}
+        <button type="button" data-testid="gallery-tab-blessings" onClick={() => setTab('blessings')} className={`min-h-[46px] px-2 rounded-xl flex flex-col items-center justify-center text-[10px] font-semibold cursor-pointer ${tab === 'blessings' ? 'text-[#1C1C1E] dark:text-white' : 'text-neutral-400'}`}><MessageSquareHeart className="w-5 h-5 mb-0.5" /><span>{lang === 'ne' ? 'आशीर्वाद' : 'Blessings'}</span></button>
       </nav>
     </div>
   );
