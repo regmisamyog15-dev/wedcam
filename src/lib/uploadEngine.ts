@@ -8,7 +8,8 @@ import {
   getLocalPhotosForEvent,
   saveLocalPhotoRecord,
   readBinaryFile,
-  deleteBinaryFile
+  deleteBinaryFile,
+  isClientPhotoDeleted
 } from './storage';
 import { getStoredSession } from './session';
 
@@ -39,15 +40,19 @@ export function isDataSaverActive(): boolean {
 }
 
 async function uploadSingleTier1(eventId: string, rec: LocalPhotoRecord): Promise<boolean> {
+  if (isClientPhotoDeleted(rec.clientId)) return false;
   const session = getStoredSession(eventId);
   const token = session?.token || '';
   const blob = (await readBinaryFile(`tier1_${rec.clientId}`)) || (await readBinaryFile(`orig_${rec.clientId}`));
   if (!blob) {
-    await saveLocalPhotoRecord({ ...rec, state: 'failed' });
-    notifyListeners();
+    if (!isClientPhotoDeleted(rec.clientId)) {
+      await saveLocalPhotoRecord({ ...rec, state: 'failed' });
+      notifyListeners();
+    }
     return false;
   }
 
+  if (isClientPhotoDeleted(rec.clientId)) return false;
   await saveLocalPhotoRecord({ ...rec, state: 'uploading' });
   notifyListeners();
 
@@ -76,6 +81,18 @@ async function uploadSingleTier1(eventId: string, rec: LocalPhotoRecord): Promis
     }
 
     const data = (await res.json()) as { photo?: { id: string } };
+    if (isClientPhotoDeleted(rec.clientId)) {
+      if (data.photo?.id) {
+        await fetch(`/api/events/${eventId}/photos`, {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json', 'X-Guest-Token': token },
+          body: JSON.stringify({ photo_id: data.photo.id, uploader_name: rec.uploaderName || session?.displayName || '' })
+        }).catch(() => {});
+      }
+      notifyListeners();
+      return false;
+    }
+
     await saveLocalPhotoRecord({
       ...rec,
       state: 'uploaded',
@@ -84,6 +101,7 @@ async function uploadSingleTier1(eventId: string, rec: LocalPhotoRecord): Promis
     notifyListeners();
     return true;
   } catch {
+    if (isClientPhotoDeleted(rec.clientId)) return false;
     const nextRetry = (rec.retryCount || 0) + 1;
     await saveLocalPhotoRecord({
       ...rec,

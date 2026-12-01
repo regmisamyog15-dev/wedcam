@@ -10,7 +10,8 @@ import {
   FolderPlus,
   ChevronLeft,
   Frame,
-  ChevronRight
+  ChevronRight,
+  Sparkles
 } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { absorbUrlTokens, getStoredSession } from '../lib/session';
@@ -70,6 +71,7 @@ export const InstantCameraPage: React.FC = () => {
   const [polaroidFrame, setPolaroidFrame] = useState(false);
   const [ispyIndex, setIspyIndex] = useState(0);
   const [boothStep, setBoothStep] = useState<number | null>(null);
+  const [showEffectsTray, setShowEffectsTray] = useState(false);
 
   const refreshQueueList = useCallback(async () => {
     if (!eventId) return;
@@ -279,54 +281,38 @@ export const InstantCameraPage: React.FC = () => {
         <div className="fixed inset-0 z-50 bg-[#FFF8E7] pointer-events-none transition-opacity" />
       )}
 
-      {/* Top Camera Bar */}
+      {/* Clean Minimal Top Camera Bar */}
       <div className="relative z-20 px-4 pt-3 pb-2 flex items-center justify-between bg-gradient-to-b from-black/80 to-transparent">
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={() => navigate(`/e/${eventId}`)} className="min-h-[38px] px-3 rounded-full bg-white/15 backdrop-blur-md text-xs font-medium flex items-center gap-0.5 cursor-pointer" data-testid="camera-back-btn">
-            <ChevronLeft className="w-4 h-4 -ml-1" /> <span>Back</span>
-          </button>
-          <button type="button" onClick={handleToggleFlash} className={`min-w-[38px] min-h-[38px] rounded-full flex items-center justify-center cursor-pointer ${flashOn ? 'bg-[#FFD60A] text-black' : 'bg-white/15 text-white'}`} aria-label="Toggle Flash">
-            <Zap className="w-4 h-4" />
-          </button>
-        </div>
+        <button type="button" onClick={() => navigate(`/e/${eventId}`)} className="min-h-[36px] px-3 rounded-full bg-white/15 backdrop-blur-md text-xs font-medium flex items-center gap-0.5 cursor-pointer" data-testid="camera-back-btn">
+          <ChevronLeft className="w-4 h-4 -ml-1" /> <span>Back</span>
+        </button>
 
-        <button type="button" onClick={() => (failedCount > 0 ? triggerUploadDrain(eventId, { includeFailed: true }) : setShowHdSheet(true))} className="px-3.5 py-1.5 rounded-full bg-black/60 backdrop-blur-xl border border-white/15 text-xs font-medium flex items-center gap-2 cursor-pointer" data-testid="upload-status-pill">
-          <UploadCloud className="w-3.5 h-3.5 text-[#0071E3]" />
-          <span>{failedCount > 0 ? `Failed (${failedCount}) — Tap to retry` : statusText}</span>
-          {hdPending.length > 0 && <span className="px-1.5 py-0.5 rounded-full bg-[#0071E3]/30 text-[#2997FF] text-[10px]">HD {hdPending.length}</span>}
-          {lastCaptureLatencyMs !== null && <span className="text-[11px] text-emerald-400 font-mono" data-testid="shutter-latency-ms">{lastCaptureLatencyMs}ms</span>}
+        <button type="button" onClick={() => (failedCount > 0 ? triggerUploadDrain(eventId, { includeFailed: true }) : setShowHdSheet(true))} className="px-3 py-1.5 rounded-full bg-black/55 backdrop-blur-xl border border-white/15 text-[11px] font-medium flex items-center gap-1.5 cursor-pointer" data-testid="upload-status-pill">
+          <UploadCloud className="w-3.5 h-3.5 text-[#2997FF]" />
+          <span>{failedCount > 0 ? `Retry (${failedCount})` : statusText}</span>
+          {hdPending.length > 0 && <span className="px-1.5 py-0.5 rounded-full bg-[#0071E3]/30 text-[#2997FF] text-[9px] font-bold">HD {hdPending.length}</span>}
+          {lastCaptureLatencyMs !== null && <span className="sr-only" data-testid="shutter-latency-ms">{lastCaptureLatencyMs}ms</span>}
         </button>
 
         <div className="flex items-center gap-1.5">
+          <button type="button" onClick={handleToggleFlash} className={`w-9 h-9 rounded-full flex items-center justify-center cursor-pointer ${flashOn ? 'bg-[#FFD60A] text-black' : 'bg-white/15 text-white'}`} aria-label="Toggle Flash">
+            <Zap className="w-4 h-4" />
+          </button>
           <button
             type="button"
-            onClick={() => setPolaroidFrame(!polaroidFrame)}
-            data-testid="toggle-polaroid-btn"
-            className={`min-h-[38px] px-2.5 rounded-full text-[11px] font-semibold flex items-center gap-1 cursor-pointer ${
-              polaroidFrame ? 'bg-white text-black' : 'bg-white/15 text-white'
+            onClick={() => setShowEffectsTray((s) => !s)}
+            data-testid="toggle-effects-tray-btn"
+            className={`relative min-h-[36px] px-3 rounded-full text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition ${
+              showEffectsTray || activeFilter !== 'natural' || polaroidFrame || showGrid
+                ? 'bg-[#FFD60A] text-black'
+                : 'bg-white/15 text-white'
             }`}
-            title="Toggle Instant Polaroid Frame"
+            aria-label="Camera Effects & Tools"
           >
-            <Frame className="w-3.5 h-3.5" />
-            <span>Polaroid</span>
-          </button>
-          <button type="button" onClick={() => setShowGrid(!showGrid)} className={`min-w-[38px] min-h-[38px] rounded-full flex items-center justify-center cursor-pointer ${showGrid ? 'bg-white text-black' : 'bg-white/15 text-white'}`} aria-label="Toggle Rule of Thirds Grid">
-            <Grid className="w-4 h-4" />
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>{lang === 'ne' ? 'फिल्टर' : 'Effects'}</span>
           </button>
         </div>
-      </div>
-
-      {/* Interactive "I Spy" Wedding Scavenger Hunt Prompt Banner */}
-      <div className="relative z-20 px-4 pb-1 flex justify-center">
-        <button
-          type="button"
-          onClick={() => setIspyIndex((i) => i + 1)}
-          data-testid="ispy-mission-pill"
-          className="px-3.5 py-1 rounded-full bg-white/12 hover:bg-white/20 backdrop-blur-md border border-white/15 text-[11px] font-medium text-white/95 flex items-center gap-1.5 cursor-pointer transition"
-        >
-          <span>{lang === 'ne' ? currentMission.ne : currentMission.en}</span>
-          <ChevronRight className="w-3.5 h-3.5 text-white/60" />
-        </button>
       </div>
 
       {lowStorage && <div className="relative z-20 mx-4 px-3 py-2 rounded-xl bg-amber-500/90 text-black text-xs font-medium flex items-center gap-2"><AlertTriangle className="w-4 h-4 shrink-0" /> <span>{t('lowStorageWarning')}</span></div>}
@@ -377,45 +363,86 @@ export const InstantCameraPage: React.FC = () => {
           </div>
         )}
 
-        {/* Bottom Viewfinder Overlays: Film LUT Chips + Ceremony Moments + Zoom & 4-Strip Mode */}
-        <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5 z-20 w-full px-3">
+        {/* Minimal Bottom Viewfinder Controls (Zoom + Photo/4-Strip) + Collapsible Effects Drawer */}
+        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 z-20 w-full px-3">
           {boothStep !== null && (
             <div className="px-4 py-1.5 rounded-full bg-white text-black text-xs font-bold shadow-lg animate-pulse" data-testid="booth-progress-pill">
               Booth Strip Shot {boothStep} of 4...
             </div>
           )}
 
-          {/* Live Film LUT Filter Selector (Natural | Kodak '98 | Fuji Vivid | Editorial B&W) */}
-          <div className="flex items-center gap-1 bg-black/65 backdrop-blur-md px-2 py-1 rounded-full border border-white/15" data-testid="film-filter-bar">
-            {FILM_FILTERS.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setActiveFilter(f.id)}
-                data-testid={`filter-chip-${f.id}`}
-                className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition cursor-pointer ${
-                  activeFilter === f.id ? 'bg-[#FFD60A] text-black' : 'text-white/75'
-                }`}
-              >
-                {lang === 'ne' ? f.labelNe : f.labelEn}
-              </button>
-            ))}
-          </div>
+          {showEffectsTray && (
+            <div
+              className="w-full max-w-sm rounded-2xl bg-black/80 backdrop-blur-xl border border-white/15 p-3 space-y-2.5 shadow-2xl"
+              data-testid="camera-effects-tray"
+            >
+              {/* Film Filters */}
+              <div className="flex items-center gap-1 overflow-x-auto" data-testid="film-filter-bar">
+                {FILM_FILTERS.map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setActiveFilter(f.id)}
+                    data-testid={`filter-chip-${f.id}`}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0 transition cursor-pointer ${
+                      activeFilter === f.id ? 'bg-[#FFD60A] text-black' : 'bg-white/10 text-white/80'
+                    }`}
+                  >
+                    {lang === 'ne' ? f.labelNe : f.labelEn}
+                  </button>
+                ))}
+              </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <div className="flex items-center gap-1 bg-black/60 backdrop-blur-md px-2 py-0.5 rounded-full border border-white/15">
-              {(['Mehendi', 'Swayamvar', 'Reception'] as const).map((m) => (
-                <button key={m} type="button" onClick={() => setActiveMoment(m)} data-testid={`moment-chip-${m}`} className={`px-2 py-0.5 rounded-full text-[10px] font-semibold transition cursor-pointer ${activeMoment === m ? 'bg-white text-black' : 'text-white/70'}`}>{m}</button>
-              ))}
+              {/* Ceremony Moments + Polaroid & Grid Toggles */}
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <div className="flex items-center gap-1">
+                  {(['Mehendi', 'Swayamvar', 'Reception'] as const).map((m) => (
+                    <button key={m} type="button" onClick={() => setActiveMoment(m)} data-testid={`moment-chip-${m}`} className={`px-2.5 py-1 rounded-full text-[10px] font-semibold transition cursor-pointer ${activeMoment === m ? 'bg-white text-black' : 'bg-white/10 text-white/75'}`}>{m}</button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setPolaroidFrame(!polaroidFrame)}
+                    data-testid="toggle-polaroid-btn"
+                    className={`px-2.5 py-1 rounded-full text-[10px] font-semibold flex items-center gap-1 cursor-pointer ${polaroidFrame ? 'bg-white text-black' : 'bg-white/10 text-white/80'}`}
+                  >
+                    <Frame className="w-3 h-3" /> Polaroid
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowGrid(!showGrid)}
+                    className={`w-7 h-7 rounded-full flex items-center justify-center cursor-pointer ${showGrid ? 'bg-white text-black' : 'bg-white/10 text-white/80'}`}
+                    aria-label="Toggle Rule of Thirds Grid"
+                  >
+                    <Grid className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Optional "I Spy" Fun Prompt */}
+              <button
+                type="button"
+                onClick={() => setIspyIndex((i) => i + 1)}
+                data-testid="ispy-mission-pill"
+                className="w-full px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-[11px] font-medium text-white/90 flex items-center justify-between gap-1.5 cursor-pointer"
+              >
+                <span className="truncate">{lang === 'ne' ? currentMission.ne : currentMission.en}</span>
+                <ChevronRight className="w-3.5 h-3.5 text-white/60 shrink-0" />
+              </button>
             </div>
-            <div className="flex items-center gap-1 bg-black/60 backdrop-blur-md px-2 py-0.5 rounded-full border border-white/15">
+          )}
+
+          {/* Whisper-Clean Single Bottom Bar: Zoom + Photo/4-Strip */}
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-0.5 bg-black/55 backdrop-blur-md px-1.5 py-0.5 rounded-full border border-white/15">
               {(zoomLevels.length > 1 ? zoomLevels : [0.5, 1, 2]).map((z) => (
-                <button key={z} type="button" onClick={() => setCurrentZoom(z)} className={`w-6 h-6 rounded-full text-[10px] font-semibold cursor-pointer ${currentZoom === z ? 'bg-white text-black' : 'text-white/75'}`}>{z}x</button>
+                <button key={z} type="button" onClick={() => setCurrentZoom(z)} className={`w-7 h-7 rounded-full text-[10px] font-semibold cursor-pointer ${currentZoom === z ? 'bg-white text-black' : 'text-white/75'}`}>{z}x</button>
               ))}
             </div>
-            <div className="flex items-center gap-1 bg-black/60 backdrop-blur-md px-2 py-0.5 rounded-full border border-white/15">
-              <button type="button" onClick={() => setCameraMode('photo')} data-testid="mode-photo-btn" className={`px-2 py-0.5 rounded-full text-[10px] font-semibold cursor-pointer ${cameraMode === 'photo' ? 'bg-white text-black' : 'text-white/70'}`}>PHOTO</button>
-              <button type="button" onClick={() => setCameraMode('booth')} data-testid="mode-booth-btn" className={`px-2 py-0.5 rounded-full text-[10px] font-semibold cursor-pointer ${cameraMode === 'booth' ? 'bg-[#FFD60A] text-black' : 'text-white/70'}`}>4-STRIP</button>
+            <div className="flex items-center gap-0.5 bg-black/55 backdrop-blur-md px-1.5 py-0.5 rounded-full border border-white/15">
+              <button type="button" onClick={() => setCameraMode('photo')} data-testid="mode-photo-btn" className={`px-2.5 py-1 rounded-full text-[10px] font-semibold cursor-pointer ${cameraMode === 'photo' ? 'bg-white text-black' : 'text-white/70'}`}>PHOTO</button>
+              <button type="button" onClick={() => setCameraMode('booth')} data-testid="mode-booth-btn" className={`px-2.5 py-1 rounded-full text-[10px] font-semibold cursor-pointer ${cameraMode === 'booth' ? 'bg-[#FFD60A] text-black' : 'text-white/70'}`}>4-STRIP</button>
             </div>
           </div>
         </div>

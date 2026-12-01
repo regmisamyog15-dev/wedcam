@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Camera, Images, Smile, Heart, Trash2, Tv, Share2, MessageSquareHeart } from 'lucide-react';
+import { Camera, Images, Smile, Heart, Trash2, Tv, Share2, MessageSquareHeart, HelpCircle, CheckSquare } from 'lucide-react';
 import { GlassBar, LanguageToggle, StateBanner, AppleBackButton } from '../design/components';
 import { useI18n } from '../lib/i18n';
 import { absorbUrlTokens, getStoredSession, saveStoredSession } from '../lib/session';
@@ -54,6 +54,7 @@ export const GuestGalleryPage: React.FC = () => {
   const [activeStory, setActiveStory] = useState<{ kind: 'mine' | 'other'; uploaderName?: string; initialIndex: number } | null>(null);
   const [selectMode, setSelectMode] = useState(false);
   const [selectedDeleteIds, setSelectedDeleteIds] = useState<Set<string>>(new Set());
+  const [showHelp, setShowHelp] = useState(false);
   const [eventFaces, setEventFaces] = useState<FaceRecord[]>([]);
   const [mySelfieEmbeddings, setMySelfieEmbeddings] = useState<Int8Array[]>([]);
   const [excludedMyPhotoIds, setExcludedMyPhotoIds] = useState<Set<string>>(new Set());
@@ -305,20 +306,20 @@ export const GuestGalleryPage: React.FC = () => {
     <div className="min-h-dvh flex flex-col bg-[#F2F2F7] dark:bg-[#000000] text-[#1C1C1E] dark:text-white pb-24">
       <GlassBar className="px-4 py-2.5 flex items-center justify-between sticky top-0 z-20">
         <AppleBackButton to="/" label="Home" />
-        <span className="font-semibold text-[16px] tracking-[-0.01em] truncate max-w-[150px]" data-testid="gallery-header-title">{coupleNames || t('mainGallery')}</span>
-        <div className="flex items-center gap-1.5">
-          <button type="button" onClick={handleShareWhatsApp} className="min-h-[36px] px-2.5 rounded-full bg-black/[0.06] dark:bg-white/[0.12] text-xs font-medium flex items-center cursor-pointer" data-testid="whatsapp-share-btn" title="Share Album on WhatsApp"><Share2 className="w-3.5 h-3.5" /></button>
-          <button type="button" onClick={() => navigate(`/e/${eventId}/live`)} className="min-h-[36px] px-2.5 rounded-full bg-black/[0.06] dark:bg-white/[0.12] text-xs font-medium flex items-center cursor-pointer" data-testid="open-live-wall-btn" title="Live Projector Wall"><Tv className="w-3.5 h-3.5" /></button>
-          <button type="button" onClick={() => navigate(`/e/${eventId}/camera`)} className="min-h-[36px] px-3 rounded-full bg-[#1C1C1E] dark:bg-white text-white dark:text-[#1C1C1E] text-[13px] font-semibold flex items-center gap-1 cursor-pointer" data-testid="back-to-camera-btn"><Camera className="w-3.5 h-3.5" /> Camera</button>
+        <span className="font-semibold text-[15px] tracking-[-0.01em] truncate max-w-[140px]" data-testid="gallery-header-title">{coupleNames || t('mainGallery')}</span>
+        <div className="flex items-center gap-1">
+          <button type="button" onClick={handleShareWhatsApp} className="w-8 h-8 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.1] text-[#6E6E73] dark:text-[#A1A1A6] flex items-center justify-center cursor-pointer" data-testid="whatsapp-share-btn" title="Share Album"><Share2 className="w-4 h-4" /></button>
+          <button type="button" onClick={() => navigate(`/e/${eventId}/live`)} className="w-8 h-8 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.1] text-[#6E6E73] dark:text-[#A1A1A6] flex items-center justify-center cursor-pointer" data-testid="open-live-wall-btn" title="Live Projector Wall"><Tv className="w-4 h-4" /></button>
+          <button type="button" onClick={() => navigate(`/e/${eventId}/camera`)} className="min-h-[34px] px-3 rounded-full bg-[#0071E3] text-white text-[12px] font-semibold flex items-center gap-1 cursor-pointer" data-testid="back-to-camera-btn"><Camera className="w-3.5 h-3.5" /> Snap</button>
           <LanguageToggle />
         </div>
       </GlassBar>
 
-      <main className="flex-1 max-w-5xl w-full mx-auto p-4 space-y-4">
+      <main className="flex-1 max-w-5xl w-full mx-auto px-4 pt-3 pb-4 space-y-3.5">
         {galleryState === 'collecting' && (
-          <div className="p-3.5 rounded-2xl bg-white dark:bg-[#1C1C1E] border border-black/[0.06] dark:border-white/[0.08] text-xs text-neutral-600 dark:text-neutral-300 flex items-center justify-between gap-3" data-testid="collecting-state-banner">
-            <span>{t('collectingNotice')}</span>
-            <span className="px-2.5 py-1 rounded-full bg-black/[0.05] dark:bg-white/[0.1] font-semibold shrink-0">Film Developing</span>
+          <div className="px-3.5 py-2.5 rounded-2xl bg-white/80 dark:bg-[#1C1C1E]/80 border border-black/[0.05] dark:border-white/[0.07] text-[12px] text-[#6E6E73] dark:text-[#A1A1A6] flex items-center justify-between gap-2" data-testid="collecting-state-banner">
+            <span className="truncate">{t('collectingNotice')}</span>
+            <span className="px-2 py-0.5 rounded-full bg-black/[0.05] dark:bg-white/[0.1] text-[11px] font-semibold shrink-0">Private</span>
           </div>
         )}
 
@@ -337,23 +338,24 @@ export const GuestGalleryPage: React.FC = () => {
         )}
 
         {tab !== 'blessings' && (
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <div className="flex items-center gap-1.5 overflow-x-auto">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
               {(['ALL', 'MINE', 'Mehendi', 'Swayamvar', 'Reception'] as const).map((m) => (
-                <button key={m} type="button" onClick={() => setSelectedMoment(m)} data-testid={`filter-moment-${m}`} className={`min-h-[34px] px-3.5 rounded-full text-xs font-semibold transition cursor-pointer shrink-0 ${selectedMoment === m ? 'bg-[#1C1C1E] dark:bg-white text-white dark:text-[#1C1C1E]' : 'bg-white dark:bg-[#1C1C1E] text-neutral-600 dark:text-neutral-400'}`}>
-                  {m === 'ALL' ? 'All Moments' : m === 'MINE' ? (lang === 'ne' ? `मेरा अपलोड (${myUploadsCount})` : `My Uploads (${myUploadsCount})`) : m}
+                <button key={m} type="button" onClick={() => setSelectedMoment(m)} data-testid={`filter-moment-${m}`} className={`min-h-[32px] px-3 rounded-full text-[12px] font-semibold transition cursor-pointer shrink-0 ${selectedMoment === m ? 'bg-[#1C1C1E] dark:bg-white text-white dark:text-[#1C1C1E]' : 'bg-white dark:bg-[#1C1C1E] text-[#6E6E73] dark:text-[#A1A1A6]'}`}>
+                  {m === 'ALL' ? 'All' : m === 'MINE' ? (lang === 'ne' ? `मेरा (${myUploadsCount})` : `Mine (${myUploadsCount})`) : m}
                 </button>
               ))}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 shrink-0">
               {myUploadsCount > 0 && (
-                <button type="button" data-testid="toggle-select-delete-btn" onClick={() => { setSelectMode(!selectMode); setSelectedDeleteIds(new Set()); }} className={`min-h-[34px] px-3 rounded-full text-xs font-semibold cursor-pointer ${selectMode ? 'bg-[#FF3B30] text-white' : 'bg-white dark:bg-[#1C1C1E] text-[#FF3B30]'}`}>
-                  {selectMode ? (lang === 'ne' ? 'रद्द गर्नुहोस्' : 'Cancel') : (lang === 'ne' ? 'छानेर मेटाउनुहोस्' : 'Select to Delete')}
+                <button type="button" data-testid="toggle-select-delete-btn" onClick={() => { setSelectMode(!selectMode); setSelectedDeleteIds(new Set()); }} className={`min-h-[32px] px-2.5 rounded-full text-[12px] font-semibold flex items-center gap-1 cursor-pointer transition ${selectMode ? 'bg-[#FF3B30] text-white' : 'bg-white dark:bg-[#1C1C1E] text-[#6E6E73] dark:text-[#A1A1A6]'}`}>
+                  <CheckSquare className="w-3.5 h-3.5" />
+                  <span>{selectMode ? (lang === 'ne' ? 'रद्द' : 'Cancel') : (lang === 'ne' ? 'छान्नुहोस्' : 'Select')}</span>
                 </button>
               )}
               {tab === 'main' && uploaders.length > 1 && (
-                <select value={selectedUploader} onChange={(e) => setSelectedUploader(e.target.value)} data-testid="guest-uploader-filter" className="min-h-[34px] px-3 rounded-xl bg-white dark:bg-[#1C1C1E] border border-black/10 text-xs">
-                  <option value="ALL">All Guests ({photos.length})</option>
+                <select value={selectedUploader} onChange={(e) => setSelectedUploader(e.target.value)} data-testid="guest-uploader-filter" className="min-h-[32px] px-2.5 rounded-full bg-white dark:bg-[#1C1C1E] border border-black/[0.08] dark:border-white/[0.1] text-[12px] font-medium">
+                  <option value="ALL">All ({photos.length})</option>
                   {uploaders.map((u) => <option key={u} value={u}>{u}</option>)}
                 </select>
               )}
@@ -386,9 +388,44 @@ export const GuestGalleryPage: React.FC = () => {
                 <GuestPhotoGrid photos={displayedPhotos} token={token} tab={tab} selectMode={selectMode} selectedIds={selectedDeleteIds} onToggleSelect={(id) => setSelectedDeleteIds((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; })} onOpenViewer={setViewerIndex} onHeart={handleHeartPhoto} onNotMe={(id) => setExcludedMyPhotoIds((s) => new Set(s).add(id))} onDeleteSingle={handleDeleteSingle} />
               )
             )}
-            <div className="pt-4"><GuestFaqCard /></div>
-            <div className="pt-4 flex justify-center">
-              <button type="button" data-testid="delete-my-uploads-btn" onClick={async () => { await fetch(`/api/events/${eventId}/photos`, { method: 'DELETE', headers: { 'Content-Type': 'application/json', 'X-Guest-Token': token }, body: JSON.stringify({ delete_all_mine: true, uploader_name: guestName }) }); for (const p of photos.filter((x) => x.is_mine && x.client_id)) { await deleteLocalPhotoRecord(p.client_id!).catch(() => {}); } for (const lp of localPhotos) { await deleteLocalPhotoRecord(lp.clientId).catch(() => {}); } await clearLocalFaceCache(eventId); setMySelfieEmbeddings([]); setFamilyProfiles([]); await refreshLocalPhotos(); await loadGallery(); }} className="min-h-[44px] px-4 rounded-xl text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 flex items-center gap-1.5 cursor-pointer"><Trash2 className="w-4 h-4" /> {t('deleteMyData')}</button>
+            <div className="pt-4 space-y-3">
+              <div className="flex items-center justify-center gap-4 text-[12px]">
+                <button
+                  type="button"
+                  onClick={() => setShowHelp((s) => !s)}
+                  className="min-h-[36px] px-3 rounded-full text-[#6E6E73] dark:text-[#A1A1A6] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] font-medium flex items-center gap-1.5 cursor-pointer"
+                >
+                  <HelpCircle className="w-3.5 h-3.5" />
+                  <span>{lang === 'ne' ? 'सहयोग गाइड' : 'Help & Guide'}</span>
+                </button>
+                <span className="text-black/15 dark:text-white/15">•</span>
+                <button
+                  type="button"
+                  data-testid="delete-my-uploads-btn"
+                  onClick={async () => {
+                    await fetch(`/api/events/${eventId}/photos`, {
+                      method: 'DELETE',
+                      headers: { 'Content-Type': 'application/json', 'X-Guest-Token': token },
+                      body: JSON.stringify({ delete_all_mine: true, uploader_name: guestName })
+                    });
+                    for (const p of photos.filter((x) => x.is_mine && x.client_id)) {
+                      await deleteLocalPhotoRecord(p.client_id!).catch(() => {});
+                    }
+                    for (const lp of localPhotos) {
+                      await deleteLocalPhotoRecord(lp.clientId).catch(() => {});
+                    }
+                    await clearLocalFaceCache(eventId);
+                    setMySelfieEmbeddings([]);
+                    setFamilyProfiles([]);
+                    await refreshLocalPhotos();
+                    await loadGallery();
+                  }}
+                  className="min-h-[36px] px-3 rounded-full text-red-600 dark:text-red-400 hover:bg-red-500/10 font-medium flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" /> {t('deleteMyData')}
+                </button>
+              </div>
+              {showHelp && <GuestFaqCard />}
             </div>
           </>
         )}

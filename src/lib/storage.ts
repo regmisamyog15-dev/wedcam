@@ -25,6 +25,11 @@ export interface LocalPhotoRecord {
 
 const DB_NAME = 'wedding_camera_local_v1';
 
+const deletedClientIds = new Set<string>();
+export function isClientPhotoDeleted(clientId: string): boolean {
+  return deletedClientIds.has(clientId);
+}
+
 let dbPromise: Promise<IDBPDatabase> | null = null;
 
 function getDb(): Promise<IDBPDatabase> {
@@ -112,6 +117,7 @@ export async function deleteBinaryFile(key: string): Promise<void> {
 }
 
 export async function saveLocalPhotoRecord(rec: LocalPhotoRecord): Promise<void> {
+  if (deletedClientIds.has(rec.clientId)) return;
   const db = await getDb();
   await db.put('photos', rec);
 }
@@ -123,6 +129,7 @@ export async function getLocalPhotosForEvent(eventId: string): Promise<LocalPhot
 }
 
 export async function deleteLocalPhotoRecord(clientId: string): Promise<void> {
+  deletedClientIds.add(clientId);
   const db = await getDb();
   await db.delete('photos', clientId);
   await deleteBinaryFile(`orig_${clientId}`);

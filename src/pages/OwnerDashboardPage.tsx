@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import QRCode from 'qrcode';
-import { Check, EyeOff, Trash2, Download, HardDrive, ExternalLink, ScanFace, Tv } from 'lucide-react';
+import { Check, EyeOff, Trash2, Download, HardDrive, ExternalLink, ScanFace, Tv, SlidersHorizontal } from 'lucide-react';
 import { GlassBar, GlassCard, PrimaryButton, StateBanner, AppleBackButton, AppleSwitch } from '../design/components';
 import { downloadEventZipInBrowser } from '../lib/zipExport';
 import { rescanMissingFacesForOwner } from '../lib/faceEngine';
@@ -43,6 +43,7 @@ export const OwnerDashboardPage: React.FC = () => {
   const [qrUrl, setQrUrl] = useState<string>('');
   const [statusNote, setStatusNote] = useState<string | null>(null);
   const [renameTarget, setRenameTarget] = useState<{ oldName: string; newName: string } | null>(null);
+  const [showSettings, setShowSettings] = useState(false);
 
   const loadDashboard = useCallback(async () => {
     if (!eventId) return;
@@ -126,51 +127,80 @@ export const OwnerDashboardPage: React.FC = () => {
         </div>
       </GlassBar>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto p-5 space-y-5 print:p-0">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 print:hidden">
-          <GlassCard className="space-y-3 flex flex-col justify-between">
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-[13px] font-semibold">
-                <span className="flex items-center gap-1.5 text-[#86868B]"><HardDrive className="w-4 h-4 text-[#0071E3]" /> iCloud / R2 Storage</span>
-                <span className="font-mono">{storageMB} MB of 8 GB</span>
+      <main className="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-5 space-y-4 print:p-0">
+        {/* Compact Single-Row Summary Bar (keeps the photo grid immediately visible above the fold!) */}
+        <GlassCard className="p-4 flex flex-wrap items-center justify-between gap-4 print:hidden">
+          <div className="flex flex-wrap items-center gap-5">
+            <div>
+              <p className="text-[20px] font-bold leading-none">{photos.length}</p>
+              <p className="text-[11px] text-[#86868B] mt-1">Photos</p>
+            </div>
+            <div className="h-7 w-px bg-black/[0.08] dark:bg-white/[0.1]" />
+            <div>
+              <p className="text-[20px] font-bold leading-none">{uploaders.length}</p>
+              <p className="text-[11px] text-[#86868B] mt-1">Guests</p>
+            </div>
+            <div className="h-7 w-px bg-black/[0.08] dark:bg-white/[0.1]" />
+            <div className="min-w-[140px] space-y-1">
+              <div className="flex items-center justify-between text-[11px] font-semibold text-[#86868B]">
+                <span className="flex items-center gap-1"><HardDrive className="w-3.5 h-3.5 text-[#0071E3]" /> Storage</span>
+                <span className="font-mono text-[#1D1D1F] dark:text-[#F5F5F7]">{storageMB} MB / 8 GB</span>
               </div>
-              <div className="w-full h-2 rounded-full bg-black/[0.07] dark:bg-white/[0.1] overflow-hidden">
+              <div className="w-full h-1.5 rounded-full bg-black/[0.07] dark:bg-white/[0.1] overflow-hidden">
                 <div className={`h-full rounded-full ${storage.near_limit ? 'bg-[#FF3B30]' : 'bg-[#0071E3]'}`} style={{ width: `${Math.max(2, storagePct)}%` }} />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-black/[0.06] dark:border-white/[0.08] text-center">
-              <div>
-                <p className="text-[20px] font-bold">{photos.length}</p>
-                <p className="text-[11px] text-[#86868B]">Total Photos</p>
-              </div>
-              <div>
-                <p className="text-[20px] font-bold">{uploaders.length}</p>
-                <p className="text-[11px] text-[#86868B]">Guest Photographers</p>
-              </div>
-            </div>
-          </GlassCard>
+          </div>
 
-          <GlassCard className="divide-y divide-black/[0.06] dark:divide-white/[0.08] py-2 px-5">
-            <AppleSwitch label="Auto-Publish Uploads" checked={event.auto_publish} onChange={(v) => mutateOwner({ action: 'settings', auto_publish: v })} />
-            <AppleSwitch label="Blur Filter (Laplacian)" checked={event.filter_enabled} onChange={(v) => mutateOwner({ action: 'settings', filter_enabled: v })} />
-            <AppleSwitch label="Face Search & Profiles" checked={event.face_search_enabled} onChange={(v) => mutateOwner({ action: 'settings', face_search_enabled: v })} />
-            <AppleSwitch label="Keep HD Originals" checked={event.hd_enabled} onChange={(v) => mutateOwner({ action: 'settings', hd_enabled: v })} />
-          </GlassCard>
-
-          <GlassCard className="space-y-3 flex flex-col justify-between">
-            <div>
-              <p className="text-[13px] font-semibold text-[#86868B]">Archive &amp; Face Index</p>
-              <p className="text-[12px] text-[#86868B] mt-0.5">Download full-wedding ZIP archives directly in your browser.</p>
-            </div>
-            <div className="flex gap-2">
-              <button type="button" data-testid="download-zip-tier1-btn" onClick={async () => { setStatusNote('Zipping Event Copies...'); await downloadEventZipInBrowser(event.couple_names, photos, 'tier1', data.guest_token); setStatusNote(null); }} className="flex-1 min-h-[42px] px-3 rounded-xl bg-black/[0.06] dark:bg-white/[0.1] text-[12px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"><Download className="w-3.5 h-3.5" /> Event ZIP</button>
-              <button type="button" data-testid="download-zip-hd-btn" onClick={async () => { setStatusNote('Zipping HD...'); await downloadEventZipInBrowser(event.couple_names, photos, 'hd', data.guest_token); setStatusNote(null); }} className="flex-1 min-h-[42px] px-3 rounded-xl bg-[#0071E3] text-white text-[12px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"><Download className="w-3.5 h-3.5" /> HD ZIP</button>
-            </div>
-            <button type="button" data-testid="rescan-faces-btn" onClick={async () => { setStatusNote('Scanning faces...'); const c = await rescanMissingFacesForOwner(eventId, photos.map((p) => p.id), data.guest_token); setStatusNote(`Indexed ${c} faces`); }} className="min-h-[38px] w-full rounded-xl bg-black/[0.04] dark:bg-white/[0.06] text-[12px] font-medium flex items-center justify-center gap-1.5 cursor-pointer">
-              <ScanFace className="w-4 h-4 text-[#0071E3]" /> {statusNote || 'Re-Index Faces Across Album'}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-testid="download-zip-hd-btn"
+              onClick={async () => {
+                setStatusNote('Zipping HD...');
+                await downloadEventZipInBrowser(event.couple_names, photos, 'hd', data.guest_token);
+                setStatusNote(null);
+              }}
+              className="min-h-[36px] px-3.5 rounded-full bg-[#0071E3] text-white text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" /> {statusNote || 'Download ZIP'}
             </button>
-          </GlassCard>
-        </div>
+            <button
+              type="button"
+              onClick={() => setShowSettings((s) => !s)}
+              data-testid="toggle-owner-settings-btn"
+              className={`min-h-[36px] px-3.5 rounded-full text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer transition ${
+                showSettings ? 'bg-[#1D1D1F] dark:bg-white text-white dark:text-black' : 'bg-black/[0.06] dark:bg-white/[0.1]'
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" /> Settings
+            </button>
+          </div>
+        </GlassCard>
+
+        {showSettings && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 print:hidden">
+            <GlassCard className="divide-y divide-black/[0.06] dark:divide-white/[0.08] py-2 px-5">
+              <AppleSwitch label="Auto-Publish Uploads" checked={event.auto_publish} onChange={(v) => mutateOwner({ action: 'settings', auto_publish: v })} />
+              <AppleSwitch label="Blur Filter (Laplacian)" checked={event.filter_enabled} onChange={(v) => mutateOwner({ action: 'settings', filter_enabled: v })} />
+              <AppleSwitch label="Face Search & Profiles" checked={event.face_search_enabled} onChange={(v) => mutateOwner({ action: 'settings', face_search_enabled: v })} />
+              <AppleSwitch label="Keep HD Originals" checked={event.hd_enabled} onChange={(v) => mutateOwner({ action: 'settings', hd_enabled: v })} />
+            </GlassCard>
+
+            <GlassCard className="p-5 flex flex-col justify-between space-y-3">
+              <div>
+                <p className="text-[13px] font-semibold">Archive &amp; AI Face Index</p>
+                <p className="text-[12px] text-[#86868B] mt-0.5">Download lighter web copies or re-scan uploaded photos for guest face search.</p>
+              </div>
+              <div className="space-y-2">
+                <button type="button" data-testid="download-zip-tier1-btn" onClick={async () => { setStatusNote('Zipping Event Copies...'); await downloadEventZipInBrowser(event.couple_names, photos, 'tier1', data.guest_token); setStatusNote(null); }} className="w-full min-h-[40px] px-3 rounded-xl bg-black/[0.06] dark:bg-white/[0.1] text-[12px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"><Download className="w-3.5 h-3.5" /> Download Web-Sized ZIP</button>
+                <button type="button" data-testid="rescan-faces-btn" onClick={async () => { setStatusNote('Scanning faces...'); const c = await rescanMissingFacesForOwner(eventId, photos.map((p) => p.id), data.guest_token); setStatusNote(`Indexed ${c} faces`); }} className="w-full min-h-[40px] px-3 rounded-xl bg-black/[0.04] dark:bg-white/[0.06] text-[12px] font-medium flex items-center justify-center gap-1.5 cursor-pointer">
+                  <ScanFace className="w-4 h-4 text-[#0071E3]" /> Re-Index Faces Across Album
+                </button>
+              </div>
+            </GlassCard>
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center justify-between gap-3 pb-1 print:hidden">
           <div className="inline-flex flex-wrap p-1 rounded-2xl bg-black/[0.06] dark:bg-white/[0.09] gap-1">

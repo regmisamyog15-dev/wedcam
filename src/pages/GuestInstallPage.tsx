@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Camera, Download, ChevronRight, Volume2, Square, FolderPlus } from 'lucide-react';
+import { Camera, Download, ChevronRight, Volume2, Square, FolderPlus, HelpCircle, ChevronDown } from 'lucide-react';
 import { GlassBar, GlassCard, PrimaryButton, LanguageToggle, StateBanner, AppleBackButton } from '../design/components';
 import { useI18n } from '../lib/i18n';
 import { IosInstallGuideCard } from '../components/IosInstallGuideCard';
@@ -12,8 +12,7 @@ import {
   getStoredSession,
   saveStoredSession,
   updateManifestLink,
-  isStandaloneMode,
-  isIOSDevice
+  isStandaloneMode
 } from '../lib/session';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -41,6 +40,7 @@ export const GuestInstallPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showIosGuide, setShowIosGuide] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
   const [voiceState, setVoiceState] = useState<'idle' | 'loading' | 'playing'>('idle');
 
@@ -171,7 +171,7 @@ export const GuestInstallPage: React.FC = () => {
     <div className="min-h-dvh flex flex-col bg-[#F5F5F7] dark:bg-[#000000] text-[#1D1D1F] dark:text-[#F5F5F7]">
       <GlassBar className="px-4 py-2.5 flex items-center justify-between sticky top-0 z-20">
         <AppleBackButton to="/" label="Home" />
-        <span className="font-semibold text-[16px] tracking-[-0.01em] truncate max-w-[170px]">
+        <span className="font-semibold text-[15px] tracking-[-0.01em] truncate max-w-[160px]">
           {eventInfo ? eventInfo.couple_names : t('appName')}
         </span>
         <div className="flex items-center gap-1.5">
@@ -184,7 +184,7 @@ export const GuestInstallPage: React.FC = () => {
                 ? 'bg-[#0071E3] text-white'
                 : 'bg-[#0071E3]/12 text-[#0071E3] dark:text-[#2997FF]'
             }`}
-            title="Listen to audio instructions (ElevenLabs Nepali/English)"
+            title="Listen to audio instructions"
           >
             {voiceState === 'playing' ? (
               <Square className="w-3 h-3 fill-current" />
@@ -207,36 +207,41 @@ export const GuestInstallPage: React.FC = () => {
         </div>
       </GlassBar>
 
-      <main className="flex-1 max-w-md w-full mx-auto px-5 py-6 flex flex-col justify-center space-y-5">
-        {loading ? <StateBanner type="loading" title="Loading..." /> : error ? <StateBanner type="error" title="Could not open event" subtitle={error} /> : (
+      <main className="flex-1 max-w-[420px] w-full mx-auto px-5 py-8 flex flex-col justify-center space-y-5">
+        {loading ? (
+          <StateBanner type="loading" title="Loading..." />
+        ) : error ? (
+          <StateBanner type="error" title="Could not open event" subtitle={error} />
+        ) : (
           <>
-            <GlassCard className="space-y-5">
-              <div className="text-center space-y-1.5 pt-1">
-                <div className="w-16 h-16 mx-auto rounded-[18px] overflow-hidden shadow-xs border border-black/[0.08]">
+            <GlassCard className="space-y-5 p-6">
+              <div className="text-center space-y-1.5">
+                <div className="w-14 h-14 mx-auto rounded-[16px] overflow-hidden shadow-xs border border-black/[0.08]">
                   <img src="/icons/icon-512.png" alt="Wedding Camera Icon" className="w-full h-full object-cover" />
                 </div>
-                <p className="text-[12px] font-semibold uppercase tracking-wider text-[#0071E3] dark:text-[#2997FF] pt-1">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#0071E3] dark:text-[#2997FF] pt-1">
                   {eventInfo?.name}
                 </p>
-                <h1 className="text-[24px] font-bold tracking-[-0.02em]" data-testid="install-title">
+                <h1 className="text-[22px] font-bold tracking-[-0.02em]" data-testid="install-title">
                   {t('installTitle')}
                 </h1>
-                <p className="text-[14px] text-[#86868B] leading-relaxed">{t('installSubtitle')}</p>
               </div>
 
-              {/* Zero-Typing 1-Tap Auntie / Family Chips + Optional Name Input */}
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between px-1">
-                  <label className="text-[13px] font-semibold text-[#86868B]" htmlFor="guest-name-input">
-                    {t('yourNameLabel')}
-                  </label>
-                  <span className="text-[11px] text-[#0071E3] dark:text-[#2997FF] font-medium">
-                    {lang === 'ne' ? '१-ट्यापमा छान्नुहोस् वा लेख्नुहोस्' : 'Tap a badge or type below'}
-                  </span>
-                </div>
-
-                {/* 1-Tap Family / Kinship Badges for Aunties & Elders */}
-                <div className="flex flex-wrap gap-1.5" data-testid="elder-kinship-chips">
+              {/* Simple Name Input + Single-Row Scrollable Quick Kinship Chips */}
+              <div className="space-y-2">
+                <input
+                  id="guest-name-input"
+                  data-testid="guest-name-input"
+                  type="text"
+                  value={guestName}
+                  onChange={(e) => setGuestName(e.target.value)}
+                  placeholder={t('yourNamePlaceholder')}
+                  className="w-full min-h-[48px] px-4 rounded-[14px] bg-[#F5F5F7] dark:bg-[#2C2C2E] text-[15px] focus:outline-none focus:ring-2 focus:ring-[#0071E3]"
+                />
+                <div
+                  className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar"
+                  data-testid="elder-kinship-chips"
+                >
                   {ELDER_KINSHIP_CHIPS.map((chip) => {
                     const chipVal = lang === 'ne' ? chip.valueNe : chip.valueEn;
                     const active = guestName === chipVal;
@@ -246,10 +251,10 @@ export const GuestInstallPage: React.FC = () => {
                         type="button"
                         data-testid={`kinship-chip-${chip.id}`}
                         onClick={() => setGuestName(chipVal)}
-                        className={`min-h-[36px] px-3 py-1 rounded-full text-[13px] font-semibold flex items-center gap-1.5 transition cursor-pointer ${
+                        className={`min-h-[32px] px-3 rounded-full text-[12px] font-semibold flex items-center gap-1 shrink-0 transition cursor-pointer ${
                           active
-                            ? 'bg-[#0071E3] text-white shadow-xs scale-[1.02]'
-                            : 'bg-[#F5F5F7] dark:bg-[#2C2C2E] text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-black/[0.08]'
+                            ? 'bg-[#0071E3] text-white'
+                            : 'bg-[#F5F5F7] dark:bg-[#2C2C2E] text-[#6E6E73] dark:text-[#A1A1A6]'
                         }`}
                       >
                         <span>{chip.emoji}</span>
@@ -258,19 +263,9 @@ export const GuestInstallPage: React.FC = () => {
                     );
                   })}
                 </div>
-
-                <input
-                  id="guest-name-input"
-                  data-testid="guest-name-input"
-                  type="text"
-                  value={guestName}
-                  onChange={(e) => setGuestName(e.target.value)}
-                  placeholder={t('yourNamePlaceholder')}
-                  className="w-full min-h-[46px] px-4 rounded-[14px] bg-[#F5F5F7] dark:bg-[#2C2C2E] text-[15px] focus:outline-none focus:ring-2 focus:ring-[#0071E3]"
-                />
               </div>
 
-              {/* Primary Action Buttons (Never disabled — falls back to 'Wedding Guest' if user doesn't type!) */}
+              {/* Clean Hierarchy: 1 Primary CTA + Compact 2-Column Secondary Row */}
               <div className="space-y-2.5">
                 <PrimaryButton
                   type="button"
@@ -284,7 +279,6 @@ export const GuestInstallPage: React.FC = () => {
                   <span>{t('continueToCamera')}</span>
                 </PrimaryButton>
 
-                {/* Direct 1-Tap Gallery Upload for Aunties who already took photos with their normal camera */}
                 <input
                   ref={quickGalleryInputRef}
                   type="file"
@@ -293,42 +287,45 @@ export const GuestInstallPage: React.FC = () => {
                   className="hidden"
                   onChange={(e) => handleDirectGalleryUpload(e.target.files)}
                 />
-                <button
-                  type="button"
-                  disabled={uploadingQuick}
-                  onClick={() => quickGalleryInputRef.current?.click()}
-                  data-testid="quick-auntie-upload-btn"
-                  className="w-full min-h-[48px] px-4 rounded-[14px] bg-[#34C759]/15 hover:bg-[#34C759]/25 text-[#248A3D] dark:text-[#30D158] font-semibold text-[15px] flex items-center justify-center gap-2 transition cursor-pointer"
-                >
-                  <FolderPlus className="w-5 h-5" />
-                  <span>
-                    {uploadingQuick
-                      ? lang === 'ne'
-                        ? 'फोटो पठाउँदै...'
-                        : 'Sending Photos...'
-                      : lang === 'ne'
-                        ? 'फोनको ग्यालरीबाट फोटो पठाउनुहोस्'
-                        : 'Send Photos from My Phone Gallery'}
-                  </span>
-                </button>
 
-                {!isStandaloneMode() && (
-                  <PrimaryButton
+                <div className={`grid gap-2 ${!isStandaloneMode() ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                  <button
                     type="button"
-                    variant="secondary"
-                    disabled={saving}
-                    onClick={() => handleSaveNameAndPrepareInstall(false)}
-                    className="w-full"
-                    data-testid="install-app-btn"
+                    disabled={uploadingQuick}
+                    onClick={() => quickGalleryInputRef.current?.click()}
+                    data-testid="quick-auntie-upload-btn"
+                    className="min-h-[44px] px-3 rounded-[14px] bg-[#34C759]/15 hover:bg-[#34C759]/25 text-[#248A3D] dark:text-[#30D158] font-semibold text-[13px] flex items-center justify-center gap-1.5 transition cursor-pointer"
                   >
-                    <Download className="w-4 h-4" /> {t('installButtonAndroid')}
-                  </PrimaryButton>
-                )}
+                    <FolderPlus className="w-4 h-4 shrink-0" />
+                    <span className="truncate">
+                      {uploadingQuick
+                        ? lang === 'ne'
+                          ? 'पठाउँदै...'
+                          : 'Sending...'
+                        : lang === 'ne'
+                          ? 'ग्यालरीबाट'
+                          : 'From Photos'}
+                    </span>
+                  </button>
+
+                  {!isStandaloneMode() && (
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => handleSaveNameAndPrepareInstall(false)}
+                      data-testid="install-app-btn"
+                      className="min-h-[44px] px-3 rounded-[14px] bg-black/[0.06] dark:bg-white/[0.1] hover:bg-black/[0.1] font-semibold text-[13px] flex items-center justify-center gap-1.5 transition cursor-pointer"
+                    >
+                      <Download className="w-4 h-4 shrink-0" />
+                      <span className="truncate">{lang === 'ne' ? 'होम स्क्रिनमा' : 'Add to Home'}</span>
+                    </button>
+                  )}
+                </div>
 
                 <button
                   type="button"
                   onClick={() => navigate(`/e/${eventId}/gallery`)}
-                  className="w-full min-h-[40px] text-[14px] font-semibold text-[#0071E3] dark:text-[#2997FF] hover:underline flex items-center justify-center gap-1 cursor-pointer"
+                  className="w-full min-h-[38px] text-[13px] font-semibold text-[#0071E3] dark:text-[#2997FF] hover:underline flex items-center justify-center gap-1 cursor-pointer pt-0.5"
                   data-testid="view-gallery-link"
                 >
                   <span>{t('mainGallery')}</span>
@@ -337,10 +334,24 @@ export const GuestInstallPage: React.FC = () => {
               </div>
             </GlassCard>
 
-            {!isStandaloneMode() && (showIosGuide || isIOSDevice()) && (
+            {/* Show install guide only after guest taps "Add to Home" (zero duplicate walls!) */}
+            {!isStandaloneMode() && showIosGuide && (
               <IosInstallGuideCard sessionReady={sessionReady} coupleNames={eventInfo?.couple_names} />
             )}
-            <GuestFaqCard />
+
+            {/* Clean Collapsible Help Toggle */}
+            <div className="space-y-3">
+              <button
+                type="button"
+                onClick={() => setShowHelp((s) => !s)}
+                className="w-full flex items-center justify-center gap-1.5 text-[12px] font-medium text-[#86868B] hover:text-[#1D1D1F] dark:hover:text-white py-1 cursor-pointer"
+              >
+                <HelpCircle className="w-3.5 h-3.5" />
+                <span>{lang === 'ne' ? 'सहयोग र गाइड हेर्नुहोस्' : 'Need help? Device & install guide'}</span>
+                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showHelp ? 'rotate-180' : ''}`} />
+              </button>
+              {showHelp && <GuestFaqCard />}
+            </div>
           </>
         )}
       </main>
