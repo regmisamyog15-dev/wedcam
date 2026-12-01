@@ -1,65 +1,86 @@
-// Camera Effects, Analog Film LUTs, Polaroid Frame, Retro '98 Date Stamp,
-// Web Audio Mechanical Shutter Click, and "I Spy" Wedding Scavenger Hunt Missions.
+// Camera Effects: 4 Curated Wedding Filters (Vintage + Time, Viral Snapchat Dog, Vivid, B&W)
+// plus Normal, Polaroid Frame, Mechanical Shutter Click, and "I Spy" Scavenger Hunt Missions.
+import { DogFacePose, drawSnapchatDogOverlay } from './dogFilterEngine';
 
-export type FilmFilterId = 'natural' | 'vintage' | 'kodak98' | 'fuji' | 'bw';
+export type FilmFilterId = 'natural' | 'vintage' | 'dog' | 'vivid' | 'bw';
 
 export interface FilmFilterPreset {
   id: FilmFilterId;
   labelEn: string;
   labelNe: string;
+  badge?: string;
   cssFilter: string;
-  dateStamp: boolean;
+  dateTimeStamp: boolean;
   lightLeak: boolean;
   vignette?: boolean;
   matteWash?: boolean;
   grain?: boolean;
+  isDogLens?: boolean;
 }
 
 export const FILM_FILTERS: FilmFilterPreset[] = [
   {
     id: 'natural',
-    labelEn: 'Natural',
+    labelEn: 'Normal',
     labelNe: 'सामान्य',
     cssFilter: 'none',
-    dateStamp: false,
+    dateTimeStamp: false,
     lightLeak: false
   },
   {
     id: 'vintage',
-    labelEn: 'Insta Vintage',
+    labelEn: 'Vintage',
     labelNe: 'भिन्टेज',
+    badge: '✦',
     cssFilter: 'contrast(0.92) brightness(1.06) saturate(0.86) sepia(0.28) hue-rotate(-6deg)',
-    dateStamp: false,
+    dateTimeStamp: true,
     lightLeak: true,
     vignette: true,
     matteWash: true,
     grain: true
   },
   {
-    id: 'kodak98',
-    labelEn: 'Kodak ’98',
-    labelNe: 'कोडक ९८',
-    cssFilter: 'contrast(1.08) saturate(1.22) sepia(0.18) brightness(1.03)',
-    dateStamp: true,
-    lightLeak: true
+    id: 'dog',
+    labelEn: 'Dog',
+    labelNe: 'कुकुर',
+    badge: '🐶',
+    cssFilter: 'brightness(1.05) contrast(0.98) saturate(1.07)',
+    dateTimeStamp: false,
+    lightLeak: false,
+    isDogLens: true
   },
   {
-    id: 'fuji',
-    labelEn: 'Fuji Vivid',
-    labelNe: 'फुजी रंगीन',
-    cssFilter: 'contrast(1.12) saturate(1.35) brightness(1.02)',
-    dateStamp: false,
+    id: 'vivid',
+    labelEn: 'Vivid',
+    labelNe: 'रंगीन',
+    cssFilter: 'contrast(1.12) saturate(1.38) brightness(1.03)',
+    dateTimeStamp: false,
     lightLeak: false
   },
   {
     id: 'bw',
-    labelEn: 'Editorial B&W',
+    labelEn: 'B&W',
     labelNe: 'ब्ल्याक & ह्वाइट',
-    cssFilter: 'grayscale(1) contrast(1.22) brightness(1.02)',
-    dateStamp: true,
+    cssFilter: 'grayscale(1) contrast(1.24) brightness(1.02)',
+    dateTimeStamp: false,
     lightLeak: false
   }
 ];
+
+const MONTHS_SHORT = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
+// Formats Instagram Instants / 90s quartz camera date + time stamp (e.g. "DEC 01 '26  10:18 PM")
+export function formatVintageDateTimeStamp(date: Date = new Date()): string {
+  const mon = MONTHS_SHORT[date.getMonth()];
+  const dd = String(date.getDate()).padStart(2, '0');
+  const yy = String(date.getFullYear()).slice(-2);
+  let h = date.getHours();
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  const hh = String(h).padStart(2, '0');
+  const mm = String(date.getMinutes()).padStart(2, '0');
+  return `${mon} ${dd} '${yy}  ${hh}:${mm} ${ampm}`;
+}
 
 export const ISPY_MISSIONS: Array<{ en: string; ne: string }> = [
   {
@@ -91,12 +112,12 @@ export function playMechanicalShutterSound(): void {
     if (navigator.vibrate) {
       navigator.vibrate(14);
     }
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
     const now = ctx.currentTime;
 
-    // Short percussive click burst
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'triangle';
@@ -121,8 +142,11 @@ export function applyCanvasEffects(
   options: {
     filterId?: FilmFilterId;
     polaroidFrame?: boolean;
-    dateStamp?: boolean;
+    dateTimeStamp?: boolean;
     captionText?: string;
+    dogPoses?: DogFacePose[];
+    mirrorX?: boolean;
+    capturedAt?: Date;
   }
 ): HTMLCanvasElement {
   const preset = FILM_FILTERS.find((f) => f.id === options.filterId) || FILM_FILTERS[0];
@@ -146,10 +170,28 @@ export function applyCanvasEffects(
   if (preset.cssFilter !== 'none' && 'filter' in ctx) {
     ctx.filter = preset.cssFilter;
   }
-  ctx.drawImage(sourceCanvas, pad, pad, sw, sh);
+  if (options.mirrorX) {
+    ctx.translate(pad + sw, pad);
+    ctx.scale(-1, 1);
+    ctx.drawImage(sourceCanvas, 0, 0, sw, sh);
+  } else {
+    ctx.drawImage(sourceCanvas, pad, pad, sw, sh);
+  }
   ctx.restore();
 
-  // Faded matte dusty-rose film wash (classic Instagram Instant / 1977 lifted blacks)
+  // Viral Snapchat-style Dog AR ears, nose & animated tongue baked onto detected face(s)
+  if (preset.isDogLens && options.dogPoses && options.dogPoses.length > 0) {
+    ctx.save();
+    ctx.translate(pad, pad);
+    drawSnapchatDogOverlay(ctx, sw, sh, options.dogPoses, {
+      mirrorX: options.mirrorX,
+      timeMs: performance.now(),
+      objectCover: false
+    });
+    ctx.restore();
+  }
+
+  // Faded matte dusty-rose film wash (Instagram Instants / 1977 lifted blacks)
   if (preset.matteWash) {
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
@@ -158,7 +200,7 @@ export function applyCanvasEffects(
     ctx.restore();
   }
 
-  // Warm Huji/Kodak analog corner light-leak glow
+  // Warm analog corner light-leak glow
   if (preset.lightLeak) {
     const grad = ctx.createRadialGradient(
       pad + sw * 0.08,
@@ -216,21 +258,17 @@ export function applyCanvasEffects(
     }
   }
 
-  // Retro '98 glowing orange LCD date stamp in bottom-right of image
-  if (options.dateStamp || preset.dateStamp) {
-    const d = new Date();
-    const yy = String(d.getFullYear()).slice(-2);
-    const mm = String(d.getMonth() + 1).padStart(2, '0');
-    const dd = String(d.getDate()).padStart(2, '0');
-    const stamp = `'${yy} ${mm} ${dd}`;
-    const fontSize = Math.max(14, Math.round(Math.min(sw, sh) * 0.036));
+  // Retro glowing amber LED Date + Time stamp in bottom-right of image (Instagram Instants Vintage)
+  if (options.dateTimeStamp || preset.dateTimeStamp) {
+    const stamp = formatVintageDateTimeStamp(options.capturedAt || new Date());
+    const fontSize = Math.max(14, Math.round(Math.min(sw, sh) * 0.032));
     ctx.save();
-    ctx.font = `bold ${fontSize}px "Courier New", monospace`;
+    ctx.font = `700 ${fontSize}px "Courier New", ui-monospace, monospace`;
     ctx.textAlign = 'right';
-    ctx.shadowColor = 'rgba(255, 95, 0, 0.85)';
-    ctx.shadowBlur = 6;
-    ctx.fillStyle = '#FF8A2B';
-    ctx.fillText(stamp, pad + sw - Math.round(fontSize * 0.9), pad + sh - Math.round(fontSize * 0.85));
+    ctx.shadowColor = 'rgba(255, 92, 0, 0.92)';
+    ctx.shadowBlur = Math.max(5, Math.round(fontSize * 0.35));
+    ctx.fillStyle = '#FF942E';
+    ctx.fillText(stamp, pad + sw - Math.round(fontSize * 0.85), pad + sh - Math.round(fontSize * 0.8));
     ctx.restore();
   }
 
@@ -240,11 +278,7 @@ export function applyCanvasEffects(
     ctx.fillStyle = '#1D1D1F';
     ctx.font = `600 ${capSize}px -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif`;
     ctx.textAlign = 'center';
-    ctx.fillText(
-      options.captionText,
-      out.width / 2,
-      sh + pad + Math.round(bottomPad * 0.58)
-    );
+    ctx.fillText(options.captionText, out.width / 2, sh + pad + Math.round(bottomPad * 0.58));
   }
 
   return out;

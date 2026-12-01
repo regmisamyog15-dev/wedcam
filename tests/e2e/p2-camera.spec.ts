@@ -18,6 +18,29 @@ test('Phase 2 capability probe page reports device matrix and Instant Camera cap
 
   await expect(page.getByTestId('shutter-btn')).toBeVisible();
 
+  // Instants-style "Use Vintage" popup activates Vintage filter with live date + time stamp
+  await expect(page.getByTestId('use-vintage-popup')).toBeVisible();
+  await page.getByTestId('use-vintage-popup-btn').click();
+  await expect(page.getByTestId('use-vintage-popup')).toHaveCount(0);
+  await expect(page.getByTestId('retro-date-stamp')).toBeVisible();
+  await expect(page.getByTestId('retro-date-stamp')).toContainText(/(AM|PM)/);
+
+  // Swipe left on viewfinder to switch from Vintage -> Dog filter
+  const swipeBox = await page.getByTestId('camera-swipe-surface').boundingBox();
+  if (swipeBox) {
+    await page.mouse.move(swipeBox.x + swipeBox.width * 0.75, swipeBox.y + swipeBox.height * 0.45);
+    await page.mouse.down();
+    await page.mouse.move(swipeBox.x + swipeBox.width * 0.2, swipeBox.y + swipeBox.height * 0.45, { steps: 6 });
+    await page.mouse.up();
+  }
+  await expect(page.getByTestId('dog-filter-canvas')).toBeVisible();
+  await expect(page.getByTestId('dog-filter-hint')).toBeVisible();
+
+  // Verify Vivid & B&W chips work cleanly, then return to Normal for rapid burst test
+  await page.getByTestId('filter-chip-vivid').click();
+  await page.getByTestId('filter-chip-bw').click();
+  await page.getByTestId('filter-chip-natural').click();
+
   // Tap shutter 5 times rapidly and assert <150ms tap-to-thumbnail latency
   for (let i = 1; i <= 5; i++) {
     await page.getByTestId('shutter-btn').click();

@@ -2,6 +2,7 @@ import { LocalPhotoRecord, writeBinaryFile, saveLocalPhotoRecord } from './stora
 import { processCapturedPhotoInBackground } from './imageProcessor';
 import { triggerUploadDrain } from './uploadEngine';
 import { FilmFilterId, applyCanvasEffects } from './cameraEffects';
+import { DogFacePose } from './dogFilterEngine';
 
 export async function persistCameraShotInBackground(params: {
   eventId: string;
@@ -16,6 +17,8 @@ export async function persistCameraShotInBackground(params: {
   polaroidFrame?: boolean;
   caption?: string;
   customBlob?: Blob;
+  dogPoses?: DogFacePose[];
+  mirrorX?: boolean;
   onUpdated: () => Promise<void>;
 }): Promise<void> {
   const {
@@ -31,13 +34,15 @@ export async function persistCameraShotInBackground(params: {
     polaroidFrame = false,
     caption = '',
     customBlob,
+    dogPoses,
+    mirrorX = false,
     onUpdated
   } = params;
 
   let fullBlob: Blob | null = customBlob || null;
   const track = stream?.getVideoTracks()[0];
   const WinImageCapture = (window as any).ImageCapture;
-  const needsEffects = filterId !== 'natural' || polaroidFrame;
+  const needsEffects = filterId !== 'natural' || polaroidFrame || mirrorX;
 
   if (!fullBlob && !needsEffects && WinImageCapture && track && track.readyState === 'live') {
     try {
@@ -68,7 +73,10 @@ export async function persistCameraShotInBackground(params: {
       ? applyCanvasEffects(fullCanvas, {
           filterId,
           polaroidFrame,
-          captionText: `${moment} • ${uploaderName}`
+          captionText: `${moment} • ${uploaderName}`,
+          dogPoses,
+          mirrorX,
+          capturedAt: new Date(capturedAt)
         })
       : fullCanvas;
     fullBlob = await new Promise<Blob>((r) =>

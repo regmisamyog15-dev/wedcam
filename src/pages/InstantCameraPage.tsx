@@ -11,7 +11,8 @@ import {
   ChevronLeft,
   Frame,
   ChevronRight,
-  Sparkles
+  Sparkles,
+  X
 } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { absorbUrlTokens, getStoredSession } from '../lib/session';
@@ -28,8 +29,16 @@ import {
   FilmFilterId,
   FILM_FILTERS,
   ISPY_MISSIONS,
+  formatVintageDateTimeStamp,
   playMechanicalShutterSound
 } from '../lib/cameraEffects';
+import {
+  DogFacePose,
+  ensureDogTrackerReady,
+  detectDogFacesFromVideo,
+  smoothDogPoses,
+  drawSnapchatDogOverlay
+} from '../lib/dogFilterEngine';
 import { SendHdModalSheet, FallbackNameSheet } from '../components/CameraSheets';
 import { InstantStoryViewer, StorySlide } from '../components/InstantStoryViewer';
 import { isHandheldDevice } from '../lib/deviceDetect';
@@ -50,10 +59,14 @@ export const InstantCameraPage: React.FC = () => {
   });
   const canUseCamera = handheld || desktopAllowed;
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const dogCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const dogPosesRef = useRef<DogFacePose[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
   const burstTimerRef = useRef<number | null>(null);
   const burstDelayRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
 
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [showGrid, setShowGrid] = useState(false);
@@ -74,14 +87,168 @@ export const InstantCameraPage: React.FC = () => {
   const [showHdSheet, setShowHdSheet] = useState(false);
   const [storyOpen, setStoryOpen] = useState(false);
 
-  // New Camera Aesthetics: Moment, Mode, Film LUT Filter, Polaroid Border, & "I Spy" Mission
+  // Curated 4 Filters (Vintage + Time, Viral Dog, Vivid, B&W) + Normal, swipeable like Instants
   const [activeMoment, setActiveMoment] = useState<'Mehendi' | 'Swayamvar' | 'Reception'>('Reception');
   const [cameraMode, setCameraMode] = useState<'photo' | 'booth'>('photo');
   const [activeFilter, setActiveFilter] = useState<FilmFilterId>('natural');
   const [polaroidFrame, setPolaroidFrame] = useState(false);
   const [ispyIndex, setIspyIndex] = useState(0);
   const [boothStep, setBoothStep] = useState<number | null>(null);
-  const [showEffectsTray, setShowEffectsTray] = useState(false);
+  const [showToolsTray, setShowToolsTray] = useState(false);
+
+  // Instants-style UX polish: live retro date+time, center swipe HUD, "Use Vintage" popup, Dog AR state
+  const [liveVintageStamp, setLiveVintageStamp] = useState(() => formatVintageDateTimeStamp());
+  const [filterToast, setFilterToast] = useState<string | null>(null);
+  const [showSwipeHint, setShowSwipeHint] = useState(true);
+  const [showVintagePopup, setShowVintagePopup] = useState(() => {
+    try {
+      return sessionStorage.getItem('wc_vintage_prompt_seen') !== '1';
+    } catch {
+      return true;
+    }
+  });
+  const [dogModelReady, setDogModelReady] = useState(false);
+  const [dogFaceDetected, setDogFaceDetected] = useState(false);
+
+  const selectFilter = useCallback(
+    (nextId: FilmFilterId, opts?: { silentToast?: boolean }) => {
+      setActiveFilter(nextId);
+      setShowSwipeHint(false);
+      if (nextId !== 'natural') {
+        setShowVintagePopup(false);
+        try {
+          sessionStorage.setItem('wc_vintage_prompt_seen', '1');
+        } catch {
+          /* ignore */
+        }
+      }
+      if (!opts?.silentToast) {
+        const preset = FILM_FILTERS.find((f) => f.id === nextId);
+        if (preset) {
+          const text = `${preset.badge ? `${preset.badge} ` : ''}${lang === 'ne' ? preset.labelNe : preset.labelEn}`;
+          setFilterToast(text);
+          if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+          toastTimerRef.current = window.setTimeout(() => setFilterToast(null), 1150);
+        }
+      }
+      if (navigator.vibrate) {
+        try {
+          navigator.vibrate(8);
+        } catch {
+          /* ignore */
+        }
+      }
+    },
+    [lang]
+  );
+
+  const stepFilter = useCallback(
+    (delta: 1 | -1) => {
+      const idx = FILM_FILTERS.findIndex((f) => f.id === activeFilter);
+      const nextIdx = (idx + delta + FILM_FILTERS.length) % FILM_FILTERS.length;
+      selectFilter(FILM_FILTERS[nextIdx].id);
+    },
+    [activeFilter, selectFilter]
+  );
+
+  // Live clock for Instagram Instants Vintage retro timestamp (updates every 15s)
+  useEffect(() => {
+    if (activeFilter !== 'vintage') return;
+    setLiveVintageStamp(formatVintageDateTimeStamp());
+    const id = window.setInterval(() => setLiveVintageStamp(formatVintageDateTimeStamp()), 15000);
+    return () => window.clearInterval(id);
+  }, [activeFilter]);
+
+  // Keyboard arrow swipe support on Mac/laptops
+  useEffect(() => {
+    if (!canUseCamera) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (storyOpen || showHdSheet || needsNamePrompt) return;
+      if (e.key === 'ArrowRight') stepFilter(1);
+      else if (e.key === 'ArrowLeft') stepFilter(-1);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [canUseCamera, storyOpen, showHdSheet, needsNamePrompt, stepFilter]);
+
+  // Auto-hide swipe hint after 6 seconds so viewfinder stays spotless
+  useEffect(() => {
+    if (!showSwipeHint) return;
+    const tId = window.setTimeout(() => setShowSwipeHint(false), 6000);
+    return () => window.clearTimeout(tId);
+  }, [showSwipeHint]);
+
+  // Real-time Viral Snapchat Dog Filter face tracking & 60fps overlay renderer
+  useEffect(() => {
+    if (activeFilter !== 'dog' || !canUseCamera) {
+      dogPosesRef.current = [];
+      setDogFaceDetected(false);
+      const c = dogCanvasRef.current;
+      if (c) {
+        const ctx = c.getContext('2d');
+        ctx?.clearRect(0, 0, c.width, c.height);
+      }
+      return;
+    }
+
+    let cancelled = false;
+    let rafId = 0;
+    let detecting = false;
+
+    ensureDogTrackerReady().then((api) => {
+      if (!cancelled && api) setDogModelReady(true);
+    });
+
+    const detectInterval = window.setInterval(async () => {
+      if (cancelled || detecting || !videoRef.current) return;
+      detecting = true;
+      try {
+        const found = await detectDogFacesFromVideo(videoRef.current);
+        if (!cancelled) {
+          dogPosesRef.current = smoothDogPoses(dogPosesRef.current, found, 0.45);
+          setDogFaceDetected(dogPosesRef.current.length > 0);
+        }
+      } finally {
+        detecting = false;
+      }
+    }, 95);
+
+    const renderLoop = (now: number) => {
+      if (cancelled) return;
+      const canvas = dogCanvasRef.current;
+      const video = videoRef.current;
+      if (canvas && video) {
+        const rect = canvas.getBoundingClientRect();
+        const cw = Math.max(1, Math.round(rect.width));
+        const ch = Math.max(1, Math.round(rect.height));
+        if (canvas.width !== cw || canvas.height !== ch) {
+          canvas.width = cw;
+          canvas.height = ch;
+        }
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.clearRect(0, 0, cw, ch);
+          if (dogPosesRef.current.length > 0) {
+            drawSnapchatDogOverlay(ctx, cw, ch, dogPosesRef.current, {
+              mirrorX: facingMode === 'user',
+              timeMs: now,
+              videoWidth: video.videoWidth || cw,
+              videoHeight: video.videoHeight || ch,
+              objectCover: true
+            });
+          }
+        }
+      }
+      rafId = window.requestAnimationFrame(renderLoop);
+    };
+    rafId = window.requestAnimationFrame(renderLoop);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(detectInterval);
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [activeFilter, canUseCamera, facingMode]);
 
   const refreshQueueList = useCallback(async () => {
     if (!eventId) return;
@@ -109,9 +276,14 @@ export const InstantCameraPage: React.FC = () => {
   }, [eventId, refreshQueueList]);
 
   useEffect(() => {
-    const onOnline = () => { setIsOnline(true); if (eventId) triggerUploadDrain(eventId, { includeFailed: true }); };
+    const onOnline = () => {
+      setIsOnline(true);
+      if (eventId) triggerUploadDrain(eventId, { includeFailed: true });
+    };
     const onOffline = () => setIsOnline(false);
-    const onVis = () => { if (document.visibilityState === 'visible' && eventId) triggerUploadDrain(eventId); };
+    const onVis = () => {
+      if (document.visibilityState === 'visible' && eventId) triggerUploadDrain(eventId);
+    };
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
     document.addEventListener('visibilitychange', onVis);
@@ -126,9 +298,16 @@ export const InstantCameraPage: React.FC = () => {
     if (!canUseCamera) return;
     let wakeLock: WakeLockSentinel | null = null;
     if ('wakeLock' in navigator && document.visibilityState === 'visible') {
-      navigator.wakeLock.request('screen').then((w) => { wakeLock = w; }).catch(() => {});
+      navigator.wakeLock
+        .request('screen')
+        .then((w) => {
+          wakeLock = w;
+        })
+        .catch(() => {});
     }
-    return () => { wakeLock?.release().catch(() => {}); };
+    return () => {
+      wakeLock?.release().catch(() => {});
+    };
   }, [canUseCamera]);
 
   const startCamera = useCallback(async () => {
@@ -136,13 +315,27 @@ export const InstantCameraPage: React.FC = () => {
     setCameraError(null);
     streamRef.current?.getTracks().forEach((tr) => tr.stop());
     streamRef.current = null;
-    if (!navigator.mediaDevices?.getUserMedia) { setCameraError('Camera API unavailable'); return; }
-    const tiers = [{ width: { ideal: 4032 }, height: { ideal: 3024 } }, { width: { ideal: 3840 }, height: { ideal: 2160 } }, { width: { ideal: 1920 }, height: { ideal: 1080 } }, {}];
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError('Camera API unavailable');
+      return;
+    }
+    const tiers = [
+      { width: { ideal: 4032 }, height: { ideal: 3024 } },
+      { width: { ideal: 3840 }, height: { ideal: 2160 } },
+      { width: { ideal: 1920 }, height: { ideal: 1080 } },
+      {}
+    ];
     for (const res of tiers) {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: facingMode }, ...res } });
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: { facingMode: { ideal: facingMode }, ...res }
+        });
         streamRef.current = stream;
-        if (videoRef.current) { videoRef.current.srcObject = stream; await videoRef.current.play().catch(() => {}); }
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play().catch(() => {});
+        }
         const track = stream.getVideoTracks()[0];
         const caps = (track?.getCapabilities ? track.getCapabilities() : {}) as Record<string, any>;
         setTorchAvailable(!!caps.torch);
@@ -151,14 +344,18 @@ export const InstantCameraPage: React.FC = () => {
           setZoomLevels(chips.length > 0 ? chips : [1]);
         }
         return;
-      } catch { /* next */ }
+      } catch {
+        /* next */
+      }
     }
     setCameraError('Camera permission denied or no camera available');
   }, [facingMode, canUseCamera]);
 
   useEffect(() => {
     startCamera();
-    return () => { streamRef.current?.getTracks().forEach((tr) => tr.stop()); };
+    return () => {
+      streamRef.current?.getTracks().forEach((tr) => tr.stop());
+    };
   }, [startCamera]);
 
   const handleToggleFlash = async () => {
@@ -168,7 +365,9 @@ export const InstantCameraPage: React.FC = () => {
     if (track && torchAvailable && facingMode === 'environment') {
       try {
         await track.applyConstraints({ advanced: [{ torch: next } as any] });
-      } catch { /* fallback to screen flash */ }
+      } catch {
+        /* fallback to screen flash */
+      }
     }
   };
 
@@ -212,12 +411,17 @@ export const InstantCameraPage: React.FC = () => {
     quickCanvas.height = 120;
     const qCtx = quickCanvas.getContext('2d');
     if (qCtx && video && video.readyState >= 2) qCtx.drawImage(video, 0, 0, 160, 120);
-    else if (qCtx) { qCtx.fillStyle = '#C97A63'; qCtx.fillRect(0, 0, 160, 120); }
+    else if (qCtx) {
+      qCtx.fillStyle = '#C97A63';
+      qCtx.fillRect(0, 0, 160, 120);
+    }
     const instantThumbUrl = quickCanvas.toDataURL('image/jpeg', 0.6);
     setFlyThumb(instantThumbUrl);
     setLastThumb(instantThumbUrl);
     setLastCaptureLatencyMs(Math.round(performance.now() - t0));
     setTimeout(() => setFlyThumb(null), 280);
+
+    const posesSnapshot = activeFilter === 'dog' ? [...dogPosesRef.current] : undefined;
 
     persistCameraShotInBackground({
       eventId,
@@ -230,9 +434,23 @@ export const InstantCameraPage: React.FC = () => {
       moment: activeMoment,
       filterId: activeFilter,
       polaroidFrame,
+      dogPoses: posesSnapshot,
+      mirrorX: facingMode === 'user',
       onUpdated: refreshQueueList
     });
-  }, [eventId, guestName, refreshQueueList, cameraMode, boothStep, activeMoment, activeFilter, polaroidFrame, flashOn, facingMode, torchAvailable]);
+  }, [
+    eventId,
+    guestName,
+    refreshQueueList,
+    cameraMode,
+    boothStep,
+    activeMoment,
+    activeFilter,
+    polaroidFrame,
+    flashOn,
+    facingMode,
+    torchAvailable
+  ]);
 
   const currentFilterObj = FILM_FILTERS.find((f) => f.id === activeFilter) || FILM_FILTERS[0];
   const currentMission = ISPY_MISSIONS[ispyIndex % ISPY_MISSIONS.length];
@@ -278,7 +496,16 @@ export const InstantCameraPage: React.FC = () => {
   const uploadingCount = photos.filter((p) => p.state === 'uploading').length;
   const hdPending = photos.filter((p) => p.hdState === 'pending' || p.hdState === 'failed');
   const hdTotalMB = Math.round((hdPending.reduce((a, p) => a + (p.originalSize || 0), 0) / 1048576) * 10) / 10;
-  const statusText = photos.length === 0 ? t('appName') : pendingCount === 0 ? `${t('allUploaded')} (${photos.length})` : !isOnline ? `${t('savedOffline')} ${pendingCount}` : uploadingCount > 0 ? `${t('uploading')} ${uploadingCount} of ${pendingCount}` : `${t('savedOffline')} ${pendingCount}`;
+  const statusText =
+    photos.length === 0
+      ? t('appName')
+      : pendingCount === 0
+        ? `${t('allUploaded')} (${photos.length})`
+        : !isOnline
+          ? `${t('savedOffline')} ${pendingCount}`
+          : uploadingCount > 0
+            ? `${t('uploading')} ${uploadingCount} of ${pendingCount}`
+            : `${t('savedOffline')} ${pendingCount}`;
 
   if (!canUseCamera) {
     return (
@@ -303,26 +530,70 @@ export const InstantCameraPage: React.FC = () => {
         <div className="fixed inset-0 z-50 bg-[#FFF8E7] pointer-events-none transition-opacity" />
       )}
 
-      {/* TikTok-Style Minimal Top Bar (Back + Live Status Pill only) */}
+      {/* Minimal Top Bar (Back + Live Upload Status Pill + Voice Guide) */}
       <div className="relative z-20 px-4 pt-3 pb-2 flex items-center justify-between bg-gradient-to-b from-black/75 to-transparent">
-        <button type="button" onClick={() => navigate(`/e/${eventId}`)} className="w-9 h-9 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center cursor-pointer" data-testid="camera-back-btn" aria-label="Back">
+        <button
+          type="button"
+          onClick={() => navigate(`/e/${eventId}`)}
+          className="w-9 h-9 rounded-full bg-black/45 backdrop-blur-md flex items-center justify-center cursor-pointer active:scale-90 transition"
+          data-testid="camera-back-btn"
+          aria-label="Back"
+        >
           <ChevronLeft className="w-5 h-5" />
         </button>
 
-        <button type="button" onClick={() => (failedCount > 0 ? triggerUploadDrain(eventId, { includeFailed: true }) : setShowHdSheet(true))} className="px-3.5 py-1.5 rounded-full bg-black/50 backdrop-blur-xl border border-white/15 text-[11px] font-medium flex items-center gap-1.5 cursor-pointer" data-testid="upload-status-pill">
+        <button
+          type="button"
+          onClick={() =>
+            failedCount > 0 ? triggerUploadDrain(eventId, { includeFailed: true }) : setShowHdSheet(true)
+          }
+          className="px-3.5 py-1.5 rounded-full bg-black/50 backdrop-blur-xl border border-white/15 text-[11px] font-medium flex items-center gap-1.5 cursor-pointer"
+          data-testid="upload-status-pill"
+        >
           <UploadCloud className="w-3.5 h-3.5 text-[#25F4EE]" />
           <span>{failedCount > 0 ? `Retry (${failedCount})` : statusText}</span>
-          {hdPending.length > 0 && <span className="px-1.5 py-0.5 rounded-full bg-[#0071E3]/30 text-[#2997FF] text-[9px] font-bold">HD {hdPending.length}</span>}
-          {lastCaptureLatencyMs !== null && <span className="sr-only" data-testid="shutter-latency-ms">{lastCaptureLatencyMs}ms</span>}
+          {hdPending.length > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full bg-[#0071E3]/30 text-[#2997FF] text-[9px] font-bold">
+              HD {hdPending.length}
+            </span>
+          )}
+          {lastCaptureLatencyMs !== null && (
+            <span className="sr-only" data-testid="shutter-latency-ms">
+              {lastCaptureLatencyMs}ms
+            </span>
+          )}
         </button>
 
-        <div className="w-9" />
+        <VoiceGuidePill topic="camera" dark />
       </div>
 
-      {lowStorage && <div className="relative z-20 mx-4 px-3 py-2 rounded-xl bg-amber-500/90 text-black text-xs font-medium flex items-center gap-2"><AlertTriangle className="w-4 h-4 shrink-0" /> <span>{t('lowStorageWarning')}</span></div>}
+      {lowStorage && (
+        <div className="relative z-20 mx-4 px-3 py-2 rounded-xl bg-amber-500/90 text-black text-xs font-medium flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0" /> <span>{t('lowStorageWarning')}</span>
+        </div>
+      )}
 
-      {/* Live Viewfinder with Live Analog Film LUT Preview & Optional Polaroid Frame */}
-      <div className="relative flex-1 flex items-center justify-center overflow-hidden bg-neutral-950 p-2">
+      {/* Swipeable Live Viewfinder (Swipe Left/Right like Instagram Instants!) */}
+      <div
+        className="relative flex-1 flex items-center justify-center overflow-hidden bg-neutral-950 p-2 touch-none"
+        data-testid="camera-swipe-surface"
+        onPointerDown={(e) => {
+          if ((e.target as HTMLElement).closest('button')) return;
+          swipeStartRef.current = { x: e.clientX, y: e.clientY };
+        }}
+        onPointerUp={(e) => {
+          if (!swipeStartRef.current) return;
+          const dx = e.clientX - swipeStartRef.current.x;
+          const dy = e.clientY - swipeStartRef.current.y;
+          swipeStartRef.current = null;
+          if (Math.abs(dx) >= 42 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+            stepFilter(dx < 0 ? 1 : -1);
+          }
+        }}
+        onPointerCancel={() => {
+          swipeStartRef.current = null;
+        }}
+      >
         <div
           className={`relative w-full h-full overflow-hidden flex items-center justify-center transition-all ${
             polaroidFrame
@@ -336,11 +607,29 @@ export const InstantCameraPage: React.FC = () => {
             playsInline
             muted
             style={{ filter: currentFilterObj.cssFilter }}
-            className="w-full h-full object-cover rounded-xl"
+            className={`w-full h-full object-cover rounded-xl ${facingMode === 'user' ? 'scale-x-[-1]' : ''}`}
             data-testid="camera-viewfinder"
           />
 
-          {/* Live Insta Vintage Matte Wash, Vignette, Light Leak & Retro Date Stamp Preview */}
+          {/* Viral Snapchat Dog AR Live Canvas Overlay */}
+          {activeFilter === 'dog' && (
+            <canvas
+              ref={dogCanvasRef}
+              data-testid="dog-filter-canvas"
+              className="pointer-events-none absolute inset-0 w-full h-full rounded-xl"
+            />
+          )}
+
+          {/* Optional Rule-of-Thirds Grid */}
+          {showGrid && (
+            <div className="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3">
+              {Array.from({ length: 9 }).map((_, idx) => (
+                <div key={idx} className="border border-white/20" />
+              ))}
+            </div>
+          )}
+
+          {/* Live Vintage Matte Wash, Warm Light Leak, Vignette & Real-Time Date + Time Stamp */}
           {currentFilterObj.matteWash && (
             <div className="pointer-events-none absolute inset-0 bg-[#F3B898]/15 mix-blend-screen" />
           )}
@@ -356,12 +645,12 @@ export const InstantCameraPage: React.FC = () => {
               }}
             />
           )}
-          {currentFilterObj.dateStamp && (
+          {currentFilterObj.dateTimeStamp && (
             <div
-              className="pointer-events-none absolute bottom-14 right-5 font-mono font-bold text-sm text-[#FF8A2B] drop-shadow-[0_0_6px_rgba(255,95,0,0.9)]"
+              className="pointer-events-none absolute bottom-24 right-4 font-mono font-bold text-[13px] tracking-wider text-[#FF942E] drop-shadow-[0_0_8px_rgba(255,92,0,0.95)]"
               data-testid="retro-date-stamp"
             >
-              ’26 12 01
+              {liveVintageStamp}
             </div>
           )}
           {polaroidFrame && (
@@ -371,15 +660,119 @@ export const InstantCameraPage: React.FC = () => {
           )}
         </div>
 
-        {flyThumb && <img src={flyThumb} alt="Flying shot" className="pointer-events-none absolute w-48 h-64 object-cover rounded-2xl border-2 border-white shadow-2xl animate-fly-corner z-30" />}
-        {cameraError && (
-          <div className="absolute inset-0 bg-black/85 flex flex-col items-center justify-center p-6 text-center space-y-4 z-20">
-            <p className="text-base font-medium text-neutral-200">{cameraError}</p>
-            <button type="button" onClick={() => fileInputRef.current?.click()} className="min-h-[48px] px-6 rounded-2xl bg-[#0071E3] text-white font-semibold flex items-center gap-2 cursor-pointer"><FolderPlus className="w-5 h-5" /> {t('chooseFromGallery')}</button>
+        {/* Center Instants-Style Filter Toast when Swiping or Selecting */}
+        {filterToast && (
+          <div
+            data-testid="filter-swipe-toast"
+            className="pointer-events-none absolute inset-0 flex items-center justify-center z-30"
+          >
+            <div className="px-5 py-2.5 rounded-full bg-black/65 backdrop-blur-xl border border-white/20 text-white text-lg font-bold tracking-tight shadow-2xl">
+              {filterToast}
+            </div>
           </div>
         )}
 
-        {/* Iconic TikTok Right-Edge Vertical Camera Rail (Flip, Flash, Effects) */}
+        {/* Helpful Top Context Pill for Viral Dog Filter */}
+        {activeFilter === 'dog' && (
+          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
+            <div
+              data-testid="dog-filter-hint"
+              className="px-3.5 py-1.5 rounded-full bg-black/65 backdrop-blur-xl border border-white/15 text-[11px] font-semibold text-white flex items-center gap-1.5 shadow-lg whitespace-nowrap"
+            >
+              <span>🐶</span>
+              <span>
+                {!dogModelReady
+                  ? lang === 'ne'
+                    ? 'डग फिल्टर खुल्दैछ...'
+                    : 'Loading Dog lens...'
+                  : dogFaceDetected
+                    ? lang === 'ne'
+                      ? 'जिब्रो निकाल्न मुख खोल्नुहोस्!'
+                      : 'Open mouth for tongue!'
+                    : lang === 'ne'
+                      ? 'क्यामेरा अनुहारतिर फर्काउनुहोस्'
+                      : 'Point camera at a face'}
+              </span>
+            </div>
+            {facingMode === 'environment' && (
+              <button
+                type="button"
+                onClick={() => setFacingMode('user')}
+                className="px-3 py-1.5 rounded-full bg-[#FFD60A] text-black text-[11px] font-bold shadow-lg cursor-pointer active:scale-95 transition whitespace-nowrap"
+              >
+                {lang === 'ne' ? 'सेल्फी' : 'Selfie'}
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Friendly Instants-Style "Use Vintage" Activation Popup */}
+        {showVintagePopup && activeFilter === 'natural' && !showToolsTray && (
+          <div
+            data-testid="use-vintage-popup"
+            className="absolute bottom-[106px] left-1/2 -translate-x-1/2 z-30 w-[calc(100%-2rem)] max-w-xs"
+          >
+            <div className="rounded-2xl bg-black/80 backdrop-blur-xl border border-amber-300/35 px-3.5 py-2.5 shadow-2xl flex items-center justify-between gap-2.5">
+              <div className="min-w-0">
+                <p className="text-[12px] font-bold text-amber-200 leading-tight">
+                  {lang === 'ne' ? '✦ भिन्टेज लुक + समय' : '✦ Try Instants Vintage'}
+                </p>
+                <p className="text-[10px] text-white/75 truncate">
+                  {lang === 'ne'
+                    ? 'रेट्रो समय र फिल्म कलर थप्नुहोस्'
+                    : 'Retro film warmth + live time stamp'}
+                </p>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  data-testid="use-vintage-popup-btn"
+                  onClick={() => selectFilter('vintage')}
+                  className="px-3 py-1.5 rounded-full bg-gradient-to-r from-[#FF942E] to-[#FFD60A] text-black text-[11px] font-bold shadow cursor-pointer active:scale-95 transition whitespace-nowrap"
+                >
+                  {lang === 'ne' ? 'भिन्टेज लगाउनुहोस्' : 'Use Vintage'}
+                </button>
+                <button
+                  type="button"
+                  aria-label="Dismiss Vintage suggestion"
+                  onClick={() => {
+                    setShowVintagePopup(false);
+                    try {
+                      sessionStorage.setItem('wc_vintage_prompt_seen', '1');
+                    } catch {
+                      /* ignore */
+                    }
+                  }}
+                  className="w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/75 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {flyThumb && (
+          <img
+            src={flyThumb}
+            alt="Flying shot"
+            className="pointer-events-none absolute w-48 h-64 object-cover rounded-2xl border-2 border-white shadow-2xl animate-fly-corner z-30"
+          />
+        )}
+        {cameraError && (
+          <div className="absolute inset-0 bg-black/85 flex flex-col items-center justify-center p-6 text-center space-y-4 z-20">
+            <p className="text-base font-medium text-neutral-200">{cameraError}</p>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="min-h-[48px] px-6 rounded-2xl bg-[#0071E3] text-white font-semibold flex items-center gap-2 cursor-pointer"
+            >
+              <FolderPlus className="w-5 h-5" /> {t('chooseFromGallery')}
+            </button>
+          </div>
+        )}
+
+        {/* TikTok Right-Edge Vertical Camera Rail (Flip, Flash, More Tools) */}
         <div className="absolute right-3 top-4 z-20 flex flex-col items-center gap-3.5">
           <button
             type="button"
@@ -400,7 +793,11 @@ export const InstantCameraPage: React.FC = () => {
             className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition"
             aria-label="Toggle Flash"
           >
-            <span className={`w-10 h-10 rounded-full backdrop-blur-md flex items-center justify-center ${flashOn ? 'bg-[#FFD60A] text-black' : 'bg-black/45 text-white'}`}>
+            <span
+              className={`w-10 h-10 rounded-full backdrop-blur-md flex items-center justify-center ${
+                flashOn ? 'bg-[#FFD60A] text-black' : 'bg-black/45 text-white'
+              }`}
+            >
               <Zap className="w-4 h-4" />
             </span>
             <span className="text-[10px] font-semibold drop-shadow">{lang === 'ne' ? 'फ्ल्यास' : 'Flash'}</span>
@@ -408,53 +805,53 @@ export const InstantCameraPage: React.FC = () => {
 
           <button
             type="button"
-            onClick={() => setShowEffectsTray((s) => !s)}
+            onClick={() => setShowToolsTray((s) => !s)}
             data-testid="toggle-effects-tray-btn"
             className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition"
-            aria-label="Camera Effects & Tools"
+            aria-label="Camera Tools & Frame"
           >
-            <span className={`w-10 h-10 rounded-full backdrop-blur-md flex items-center justify-center ${showEffectsTray || activeFilter !== 'natural' || polaroidFrame || showGrid ? 'bg-[#FE2C55] text-white' : 'bg-black/45 text-white'}`}>
+            <span
+              className={`w-10 h-10 rounded-full backdrop-blur-md flex items-center justify-center ${
+                showToolsTray || polaroidFrame || showGrid ? 'bg-[#FE2C55] text-white' : 'bg-black/45 text-white'
+              }`}
+            >
               <Sparkles className="w-4 h-4" />
             </span>
-            <span className="text-[10px] font-semibold drop-shadow">{lang === 'ne' ? 'फिल्टर' : 'Effects'}</span>
+            <span className="text-[10px] font-semibold drop-shadow">{lang === 'ne' ? 'फ्रेम' : 'Tools'}</span>
           </button>
         </div>
 
-        {/* Minimal Bottom Viewfinder Controls (Zoom + Photo/4-Strip) + Collapsible Effects Drawer */}
+        {/* Bottom Viewfinder Deck: Optional Tools Tray + 1-Tap Swipeable 4-Filter Strip + Zoom/Mode */}
         <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 z-20 w-full px-3">
           {boothStep !== null && (
-            <div className="px-4 py-1.5 rounded-full bg-white text-black text-xs font-bold shadow-lg animate-pulse" data-testid="booth-progress-pill">
+            <div
+              className="px-4 py-1.5 rounded-full bg-white text-black text-xs font-bold shadow-lg animate-pulse"
+              data-testid="booth-progress-pill"
+            >
               Booth Strip Shot {boothStep} of 4...
             </div>
           )}
 
-          {showEffectsTray && (
+          {showToolsTray && (
             <div
               className="w-full max-w-sm rounded-2xl bg-black/80 backdrop-blur-xl border border-white/15 p-3 space-y-2.5 shadow-2xl"
               data-testid="camera-effects-tray"
             >
-              {/* Film Filters */}
-              <div className="flex items-center gap-1 overflow-x-auto" data-testid="film-filter-bar">
-                {FILM_FILTERS.map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => setActiveFilter(f.id)}
-                    data-testid={`filter-chip-${f.id}`}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0 transition cursor-pointer ${
-                      activeFilter === f.id ? 'bg-[#FFD60A] text-black' : 'bg-white/10 text-white/80'
-                    }`}
-                  >
-                    {lang === 'ne' ? f.labelNe : f.labelEn}
-                  </button>
-                ))}
-              </div>
-
               {/* Ceremony Moments + Polaroid & Grid Toggles */}
               <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <div className="flex items-center gap-1">
                   {(['Mehendi', 'Swayamvar', 'Reception'] as const).map((m) => (
-                    <button key={m} type="button" onClick={() => setActiveMoment(m)} data-testid={`moment-chip-${m}`} className={`px-2.5 py-1 rounded-full text-[10px] font-semibold transition cursor-pointer ${activeMoment === m ? 'bg-white text-black' : 'bg-white/10 text-white/75'}`}>{m}</button>
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setActiveMoment(m)}
+                      data-testid={`moment-chip-${m}`}
+                      className={`px-2.5 py-1 rounded-full text-[10px] font-semibold transition cursor-pointer ${
+                        activeMoment === m ? 'bg-white text-black' : 'bg-white/10 text-white/75'
+                      }`}
+                    >
+                      {m}
+                    </button>
                   ))}
                 </div>
                 <div className="flex items-center gap-1">
@@ -462,14 +859,18 @@ export const InstantCameraPage: React.FC = () => {
                     type="button"
                     onClick={() => setPolaroidFrame(!polaroidFrame)}
                     data-testid="toggle-polaroid-btn"
-                    className={`px-2.5 py-1 rounded-full text-[10px] font-semibold flex items-center gap-1 cursor-pointer ${polaroidFrame ? 'bg-white text-black' : 'bg-white/10 text-white/80'}`}
+                    className={`px-2.5 py-1 rounded-full text-[10px] font-semibold flex items-center gap-1 cursor-pointer ${
+                      polaroidFrame ? 'bg-white text-black' : 'bg-white/10 text-white/80'
+                    }`}
                   >
                     <Frame className="w-3 h-3" /> Polaroid
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowGrid(!showGrid)}
-                    className={`w-7 h-7 rounded-full flex items-center justify-center cursor-pointer ${showGrid ? 'bg-white text-black' : 'bg-white/10 text-white/80'}`}
+                    className={`w-7 h-7 rounded-full flex items-center justify-center cursor-pointer ${
+                      showGrid ? 'bg-white text-black' : 'bg-white/10 text-white/80'
+                    }`}
                     aria-label="Toggle Rule of Thirds Grid"
                   >
                     <Grid className="w-3.5 h-3.5" />
@@ -477,32 +878,91 @@ export const InstantCameraPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Optional "I Spy" Fun Prompt + Voice Guide */}
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setIspyIndex((i) => i + 1)}
-                  data-testid="ispy-mission-pill"
-                  className="flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-[11px] font-medium text-white/90 flex items-center justify-between gap-1.5 cursor-pointer"
-                >
-                  <span className="truncate">{lang === 'ne' ? currentMission.ne : currentMission.en}</span>
-                  <ChevronRight className="w-3.5 h-3.5 text-white/60 shrink-0" />
-                </button>
-                <VoiceGuidePill topic="camera" dark />
-              </div>
+              {/* Optional "I Spy" Fun Prompt */}
+              <button
+                type="button"
+                onClick={() => setIspyIndex((i) => i + 1)}
+                data-testid="ispy-mission-pill"
+                className="w-full px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-[11px] font-medium text-white/90 flex items-center justify-between gap-1.5 cursor-pointer"
+              >
+                <span className="truncate">{lang === 'ne' ? currentMission.ne : currentMission.en}</span>
+                <ChevronRight className="w-3.5 h-3.5 text-white/60 shrink-0" />
+              </button>
             </div>
           )}
 
-          {/* Whisper-Clean Single Bottom Bar: Zoom + Photo/4-Strip */}
+          {/* Friendly auto-fading swipe hint */}
+          {showSwipeHint && !showVintagePopup && !showToolsTray && (
+            <div className="pointer-events-none px-3 py-0.5 rounded-full bg-black/50 backdrop-blur-md text-[10px] font-medium text-white/80 tracking-wide">
+              {lang === 'ne' ? '← स्वाइप गरेर फिल्टर फेर्नुहोस् →' : '← Swipe screen for filters →'}
+            </div>
+          )}
+
+          {/* Always-Accessible 1-Tap Instants Filter Bar (Normal + 4 Filters: Vintage, Dog, Vivid, B&W) */}
+          <div
+            className="flex items-center gap-1 bg-black/55 backdrop-blur-xl px-1.5 py-1 rounded-full border border-white/15 max-w-full overflow-x-auto"
+            data-testid="film-filter-bar"
+          >
+            {FILM_FILTERS.map((f) => {
+              const selected = activeFilter === f.id;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => selectFilter(f.id)}
+                  data-testid={`filter-chip-${f.id}`}
+                  className={`px-3 py-1 rounded-full text-[11px] font-semibold shrink-0 transition cursor-pointer flex items-center gap-1 ${
+                    selected
+                      ? f.id === 'vintage'
+                        ? 'bg-gradient-to-r from-[#FF942E] to-[#FFD60A] text-black shadow'
+                        : 'bg-white text-black shadow'
+                      : 'text-white/80 hover:text-white'
+                  }`}
+                >
+                  {f.badge && <span className="text-[11px] leading-none">{f.badge}</span>}
+                  <span>{lang === 'ne' ? f.labelNe : f.labelEn}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Whisper-Clean Zoom + Photo/4-Strip Bar */}
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-0.5 bg-black/55 backdrop-blur-md px-1.5 py-0.5 rounded-full border border-white/15">
               {(zoomLevels.length > 1 ? zoomLevels : [0.5, 1, 2]).map((z) => (
-                <button key={z} type="button" onClick={() => setCurrentZoom(z)} className={`w-7 h-7 rounded-full text-[10px] font-semibold cursor-pointer ${currentZoom === z ? 'bg-white text-black' : 'text-white/75'}`}>{z}x</button>
+                <button
+                  key={z}
+                  type="button"
+                  onClick={() => setCurrentZoom(z)}
+                  className={`w-7 h-7 rounded-full text-[10px] font-semibold cursor-pointer ${
+                    currentZoom === z ? 'bg-white text-black' : 'text-white/75'
+                  }`}
+                >
+                  {z}x
+                </button>
               ))}
             </div>
             <div className="flex items-center gap-0.5 bg-black/55 backdrop-blur-md px-1.5 py-0.5 rounded-full border border-white/15">
-              <button type="button" onClick={() => setCameraMode('photo')} data-testid="mode-photo-btn" className={`px-2.5 py-1 rounded-full text-[10px] font-semibold cursor-pointer ${cameraMode === 'photo' ? 'bg-white text-black' : 'text-white/70'}`}>PHOTO</button>
-              <button type="button" onClick={() => setCameraMode('booth')} data-testid="mode-booth-btn" className={`px-2.5 py-1 rounded-full text-[10px] font-semibold cursor-pointer ${cameraMode === 'booth' ? 'bg-[#FFD60A] text-black' : 'text-white/70'}`}>4-STRIP</button>
+              <button
+                type="button"
+                onClick={() => setCameraMode('photo')}
+                data-testid="mode-photo-btn"
+                className={`px-2.5 py-1 rounded-full text-[10px] font-semibold cursor-pointer ${
+                  cameraMode === 'photo' ? 'bg-white text-black' : 'text-white/70'
+                }`}
+              >
+                PHOTO
+              </button>
+              <button
+                type="button"
+                onClick={() => setCameraMode('booth')}
+                data-testid="mode-booth-btn"
+                className={`px-2.5 py-1 rounded-full text-[10px] font-semibold cursor-pointer ${
+                  cameraMode === 'booth' ? 'bg-[#FFD60A] text-black' : 'text-white/70'
+                }`}
+              >
+                4-STRIP
+              </button>
             </div>
           </div>
         </div>
@@ -525,13 +985,24 @@ export const InstantCameraPage: React.FC = () => {
             }`}
           >
             <div className="w-full h-full rounded-full overflow-hidden bg-black/60 border-2 border-black flex items-center justify-center">
-              {lastThumb ? <img src={lastThumb} alt="Last shot" className="w-full h-full object-cover" /> : <ImageIcon className="w-5 h-5 text-white/80" />}
+              {lastThumb ? (
+                <img src={lastThumb} alt="Last shot" className="w-full h-full object-cover" />
+              ) : (
+                <ImageIcon className="w-5 h-5 text-white/80" />
+              )}
             </div>
           </div>
           <span className="text-[11px] font-semibold text-white/90">
-            {photos.length > 0 ? (lang === 'ne' ? 'स्टोरी' : 'Story') : (lang === 'ne' ? 'एल्बम' : 'Album')}
+            {photos.length > 0 ? (lang === 'ne' ? 'स्टोरी' : 'Story') : lang === 'ne' ? 'एल्बम' : 'Album'}
           </span>
-          {photos.length > 0 && <span className="absolute -top-1 -right-1 bg-[#FE2C55] text-white text-[10px] font-bold min-w-[20px] px-1.5 py-0.5 rounded-full" data-testid="captured-count-badge">{photos.length}</span>}
+          {photos.length > 0 && (
+            <span
+              className="absolute -top-1 -right-1 bg-[#FE2C55] text-white text-[10px] font-bold min-w-[20px] px-1.5 py-0.5 rounded-full"
+              data-testid="captured-count-badge"
+            >
+              {photos.length}
+            </span>
+          )}
         </button>
 
         <button
@@ -564,7 +1035,18 @@ export const InstantCameraPage: React.FC = () => {
         </button>
 
         <div className="flex flex-col items-center gap-1">
-          <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" data-testid="gallery-file-input" onChange={(e) => e.target.files && importGalleryFilesToQueue(eventId, guestName || 'Guest', e.target.files, refreshQueueList)} />
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            className="hidden"
+            data-testid="gallery-file-input"
+            onChange={(e) =>
+              e.target.files &&
+              importGalleryFilesToQueue(eventId, guestName || 'Guest', e.target.files, refreshQueueList)
+            }
+          />
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
@@ -590,8 +1072,23 @@ export const InstantCameraPage: React.FC = () => {
           }}
         />
       )}
-      {showHdSheet && <SendHdModalSheet eventId={eventId} hdCount={hdPending.length} hdTotalMB={hdTotalMB} onClose={() => setShowHdSheet(false)} onRefresh={refreshQueueList} />}
-      {needsNamePrompt && <FallbackNameSheet eventId={eventId} guestName={guestName} setGuestName={setGuestName} onSaved={() => setNeedsNamePrompt(false)} />}
+      {showHdSheet && (
+        <SendHdModalSheet
+          eventId={eventId}
+          hdCount={hdPending.length}
+          hdTotalMB={hdTotalMB}
+          onClose={() => setShowHdSheet(false)}
+          onRefresh={refreshQueueList}
+        />
+      )}
+      {needsNamePrompt && (
+        <FallbackNameSheet
+          eventId={eventId}
+          guestName={guestName}
+          setGuestName={setGuestName}
+          onSaved={() => setNeedsNamePrompt(false)}
+        />
+      )}
     </div>
   );
 };
