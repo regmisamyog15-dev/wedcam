@@ -1,7 +1,7 @@
 // Camera Effects, Analog Film LUTs, Polaroid Frame, Retro '98 Date Stamp,
 // Web Audio Mechanical Shutter Click, and "I Spy" Wedding Scavenger Hunt Missions.
 
-export type FilmFilterId = 'natural' | 'kodak98' | 'fuji' | 'bw';
+export type FilmFilterId = 'natural' | 'vintage' | 'kodak98' | 'fuji' | 'bw';
 
 export interface FilmFilterPreset {
   id: FilmFilterId;
@@ -10,6 +10,9 @@ export interface FilmFilterPreset {
   cssFilter: string;
   dateStamp: boolean;
   lightLeak: boolean;
+  vignette?: boolean;
+  matteWash?: boolean;
+  grain?: boolean;
 }
 
 export const FILM_FILTERS: FilmFilterPreset[] = [
@@ -20,6 +23,17 @@ export const FILM_FILTERS: FilmFilterPreset[] = [
     cssFilter: 'none',
     dateStamp: false,
     lightLeak: false
+  },
+  {
+    id: 'vintage',
+    labelEn: 'Insta Vintage',
+    labelNe: 'भिन्टेज',
+    cssFilter: 'contrast(0.92) brightness(1.06) saturate(0.86) sepia(0.28) hue-rotate(-6deg)',
+    dateStamp: false,
+    lightLeak: true,
+    vignette: true,
+    matteWash: true,
+    grain: true
   },
   {
     id: 'kodak98',
@@ -135,6 +149,15 @@ export function applyCanvasEffects(
   ctx.drawImage(sourceCanvas, pad, pad, sw, sh);
   ctx.restore();
 
+  // Faded matte dusty-rose film wash (classic Instagram Instant / 1977 lifted blacks)
+  if (preset.matteWash) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.fillStyle = 'rgba(243, 184, 152, 0.14)';
+    ctx.fillRect(pad, pad, sw, sh);
+    ctx.restore();
+  }
+
   // Warm Huji/Kodak analog corner light-leak glow
   if (preset.lightLeak) {
     const grad = ctx.createRadialGradient(
@@ -145,11 +168,52 @@ export function applyCanvasEffects(
       pad + sh * 0.2,
       Math.max(sw, sh) * 0.45
     );
-    grad.addColorStop(0, 'rgba(255, 115, 35, 0.28)');
-    grad.addColorStop(0.5, 'rgba(255, 165, 50, 0.10)');
+    grad.addColorStop(0, 'rgba(255, 115, 35, 0.24)');
+    grad.addColorStop(0.5, 'rgba(255, 165, 50, 0.08)');
     grad.addColorStop(1, 'rgba(255, 115, 35, 0)');
     ctx.fillStyle = grad;
     ctx.fillRect(pad, pad, sw, sh);
+  }
+
+  // Soft vintage instant lens vignette
+  if (preset.vignette) {
+    const cx = pad + sw / 2;
+    const cy = pad + sh / 2;
+    const vig = ctx.createRadialGradient(cx, cy, Math.min(sw, sh) * 0.28, cx, cy, Math.max(sw, sh) * 0.72);
+    vig.addColorStop(0, 'rgba(18, 12, 8, 0)');
+    vig.addColorStop(0.7, 'rgba(18, 12, 8, 0.14)');
+    vig.addColorStop(1, 'rgba(18, 12, 8, 0.46)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(pad, pad, sw, sh);
+  }
+
+  // Subtle tiled 35mm analog film grain (<5ms fast tile pattern)
+  if (preset.grain) {
+    const gSize = 96;
+    const gCanvas = document.createElement('canvas');
+    gCanvas.width = gSize;
+    gCanvas.height = gSize;
+    const gCtx = gCanvas.getContext('2d');
+    if (gCtx) {
+      const imgData = gCtx.createImageData(gSize, gSize);
+      const d = imgData.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const v = (Math.random() * 255) | 0;
+        d[i] = v;
+        d[i + 1] = v;
+        d[i + 2] = v;
+        d[i + 3] = 18;
+      }
+      gCtx.putImageData(imgData, 0, 0);
+      const pattern = ctx.createPattern(gCanvas, 'repeat');
+      if (pattern) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'overlay';
+        ctx.fillStyle = pattern;
+        ctx.fillRect(pad, pad, sw, sh);
+        ctx.restore();
+      }
+    }
   }
 
   // Retro '98 glowing orange LCD date stamp in bottom-right of image

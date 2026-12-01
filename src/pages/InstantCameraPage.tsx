@@ -340,9 +340,21 @@ export const InstantCameraPage: React.FC = () => {
             data-testid="camera-viewfinder"
           />
 
-          {/* Live Huji/Kodak Warm Light Leak & Retro '98 Orange Date Stamp Preview */}
+          {/* Live Insta Vintage Matte Wash, Vignette, Light Leak & Retro Date Stamp Preview */}
+          {currentFilterObj.matteWash && (
+            <div className="pointer-events-none absolute inset-0 bg-[#F3B898]/15 mix-blend-screen" />
+          )}
           {currentFilterObj.lightLeak && (
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-orange-500/25 via-transparent to-amber-400/10" />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-orange-500/22 via-transparent to-amber-400/10" />
+          )}
+          {currentFilterObj.vignette && (
+            <div
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background:
+                  'radial-gradient(circle, rgba(18,12,8,0) 48%, rgba(18,12,8,0.18) 76%, rgba(18,12,8,0.48) 100%)'
+              }}
+            />
           )}
           {currentFilterObj.dateStamp && (
             <div
