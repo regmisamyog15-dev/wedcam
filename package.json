@@ -12,6 +12,7 @@
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
     "db:migrate": "CI=true wrangler d1 migrations apply DB --local",
+    "tts:generate": "node scripts/generate-tts.mjs",
     "verify": "npm run db:migrate && npm run typecheck && npm run lint && npm run test:unit && npm run build && npm run test:e2e"
   },
   "dependencies": {

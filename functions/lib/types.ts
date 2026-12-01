@@ -3,6 +3,8 @@ export interface Env {
   BUCKET: R2Bucket;
   ADMIN_KEY?: string;
   APP_SECRET?: string;
+  ELEVENLABS_API_KEY?: string;
+  ELEVENLABS_VOICE_ID?: string;
 }
 
 export type PagesContext = EventContext<Env, string, Record<string, unknown>>;

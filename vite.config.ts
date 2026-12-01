@@ -12,11 +12,19 @@ export default defineConfig({
       injectRegister: 'auto',
       manifest: false, // We serve dynamic per-event manifests at /api/events/:id/manifest.webmanifest
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,bin,json}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,bin,json,mp3}'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
         maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
         runtimeCaching: [
+          {
+            urlPattern: /^\/api\/tts/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'voice-guides',
+              expiration: { maxEntries: 6, maxAgeSeconds: 86400 * 30 }
+            }
+          },
           {
             urlPattern: /^\/api\/events\/[^/]+\/manifest\.webmanifest/,
             handler: 'NetworkFirst',

@@ -1,6 +1,6 @@
 // Zero-Friction Elder / Auntie / Non-Tech-Savvy Helper:
 // - 1-tap kinship chips so aunties/elders never have to type on a phone keyboard.
-// - Web Speech API voice guide (English & Nepali) that reads instructions out loud.
+// - ElevenLabs eleven_v3 Nepali & English voice guide (R2-cached / static MP3) with smart fallback.
 // - 1-tap traditional wedding blessings so anyone can sign the guestbook without typing.
 
 export interface KinshipChip {
@@ -43,20 +43,115 @@ export const ONE_TAP_BLESSINGS: Array<{ emoji: string; en: string; ne: string }>
   }
 ];
 
-export function speakVoiceGuide(lang: 'en' | 'ne', customText?: string): void {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+let activeAudio: HTMLAudioElement | null = null;
+const cachedObjectUrls: Partial<Record<'en' | 'ne', string>> = {};
+
+export function stopVoiceGuide(): void {
+  if (activeAudio) {
+    activeAudio.pause();
+    activeAudio.currentTime = 0;
+    activeAudio = null;
+  }
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // Ignore
+    }
+  }
+}
+
+async function fetchPlayableAudioUrl(lang: 'en' | 'ne'): Promise<string | null> {
+  if (cachedObjectUrls[lang]) return cachedObjectUrls[lang]!;
+  // 1. Check pre-generated static offline MP3, then R2-cached ElevenLabs eleven_v3 endpoint
+  for (const candidate of [`/audio/guide-${lang}.mp3`, `/api/tts?lang=${lang}`]) {
+    try {
+      const res = await fetch(candidate);
+      const ct = res.headers.get('Content-Type') || '';
+      if (res.ok && ct.includes('audio')) {
+        const blob = await res.blob();
+        if (blob.size > 100) {
+          const url = URL.createObjectURL(blob);
+          cachedObjectUrls[lang] = url;
+          return url;
+        }
+      }
+    } catch {
+      // Try next source
+    }
+  }
+  return null;
+}
+
+export async function speakVoiceGuide(
+  lang: 'en' | 'ne',
+  onEnd?: () => void
+): Promise<'elevenlabs' | 'fallback' | 'unavailable'> {
+  stopVoiceGuide();
+  if (typeof window === 'undefined') {
+    onEnd?.();
+    return 'unavailable';
+  }
+
+  // 1. Prefer ElevenLabs eleven_v3 audio (static precache or R2-cached /api/tts)
+  const audioUrl = await fetchPlayableAudioUrl(lang);
+  if (audioUrl) {
+    return new Promise((resolve) => {
+      const audio = new Audio(audioUrl);
+      activeAudio = audio;
+      audio.onended = () => {
+        activeAudio = null;
+        onEnd?.();
+      };
+      audio.onerror = () => {
+        activeAudio = null;
+        onEnd?.();
+      };
+      audio
+        .play()
+        .then(() => resolve('elevenlabs'))
+        .catch(() => {
+          activeAudio = null;
+          onEnd?.();
+          resolve('unavailable');
+        });
+    });
+  }
+
+  // 2. Fallback to browser Web Speech API — pick a real Devanagari voice (ne or hi-IN) so Nepali isn't silent!
+  if (!('speechSynthesis' in window)) {
+    onEnd?.();
+    return 'unavailable';
+  }
   try {
-    window.speechSynthesis.cancel();
     const text =
-      customText ||
-      (lang === 'ne'
-        ? 'नमस्ते! विवाह क्यामेरामा स्वागत छ। नाम लेख्न गाह्रो भए तलको बटनमा एक पटक थिच्नुहोस् र सिधै क्यामेरा वा फोटो छान्ने हरियो बटन थिच्नुहोस्।'
-        : 'Welcome to the wedding camera! You do not need to type anything. Just tap one of the family buttons below, then tap the big button to take photos or share photos from your phone.');
+      lang === 'ne'
+        ? 'नमस्ते! विवाह क्यामेरामा स्वागत छ। नाम लेख्न गाह्रो भए तलको परिवारको बटनमा एक पटक थिच्नुहोस् र सिधै क्यामेरा वा फोटो पठाउने हरियो बटन थिच्नुहोस्।'
+        : 'Welcome to the wedding camera! You do not need to type anything. Just tap one of the family badges below, then tap the blue button to take photos or the green button to send photos from your gallery.';
     const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = lang === 'ne' ? 'ne-NP' : 'en-US';
-    utter.rate = 0.95;
+    const voices = window.speechSynthesis.getVoices();
+    if (lang === 'ne') {
+      const neVoice =
+        voices.find((v) => v.lang.toLowerCase().startsWith('ne')) ||
+        voices.find((v) => v.lang.toLowerCase().startsWith('hi'));
+      if (neVoice) {
+        utter.voice = neVoice;
+        utter.lang = neVoice.lang;
+      } else {
+        utter.lang = 'hi-IN';
+      }
+    } else {
+      const enVoice = voices.find((v) => v.lang.toLowerCase().startsWith('en'));
+      if (enVoice) utter.voice = enVoice;
+      utter.lang = 'en-US';
+    }
+    utter.rate = 0.94;
+    utter.onend = () => onEnd?.();
+    utter.onerror = () => onEnd?.();
     window.speechSynthesis.speak(utter);
+    return 'fallback';
   } catch {
-    // Fallback silent if speechSynthesis blocked
+    onEnd?.();
+    return 'unavailable';
   }
 }

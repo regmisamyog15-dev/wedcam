@@ -13,7 +13,8 @@
    - Drop real wedding/family photos into `tests/private/` (gitignored, never uploaded) and run the local accuracy benchmark to validate recall across lighting, sunglasses, and traditional bridal attire.
 4. **Real Cloudflare Deploy & R2 Card Setup**:
    - Run `npx wrangler login` and ensure R2 is enabled on your Cloudflare account.
-   - Create production D1 (`npx wrangler d1 create wedding-camera-db`) and R2 (`npx wrangler r2 bucket create wedding-camera-r2`), apply migrations (`npx wrangler d1 migrations apply wedding-camera-db --remote`), and set production secrets (`npx wrangler pages secret put ADMIN_KEY`, `npx wrangler pages secret put APP_SECRET`).
+   - Create production D1 (`npx wrangler d1 create wedding-camera-db`) and R2 (`npx wrangler r2 bucket create wedding-camera-r2`), apply migrations (`npx wrangler d1 migrations apply wedding-camera-db --remote`), and set production secrets (`npx wrangler pages secret put ADMIN_KEY`, `npx wrangler pages secret put APP_SECRET`, `npx wrangler pages secret put ELEVENLABS_API_KEY`).
+   - **ElevenLabs Nepali Voice Guide (`eleven_v3`)**: Add `ELEVENLABS_API_KEY=<your-key>` (and optional `ELEVENLABS_VOICE_ID=<voice-id>`) to `.dev.vars` locally. The first tap on **सुन्नुहोस् / Listen** calls ElevenLabs `eleven_v3` once and caches the MP3 forever in R2 (`system/tts/guide-ne.mp3`). Or run `npm run tts:generate` once to bake `public/audio/guide-ne.mp3` & `guide-en.mp3` into the offline PWA bundle so zero ElevenLabs credits are ever used again.
    - For local physical phone testing over HTTPS, run:
      ```bash
      npm run dev:full

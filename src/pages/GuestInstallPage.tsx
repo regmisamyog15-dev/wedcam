@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Camera, Download, ChevronRight, Volume2, FolderPlus } from 'lucide-react';
+import { Camera, Download, ChevronRight, Volume2, Square, FolderPlus } from 'lucide-react';
 import { GlassBar, GlassCard, PrimaryButton, LanguageToggle, StateBanner, AppleBackButton } from '../design/components';
 import { useI18n } from '../lib/i18n';
 import { IosInstallGuideCard } from '../components/IosInstallGuideCard';
 import { GuestFaqCard } from '../components/GuestFaqCard';
-import { ELDER_KINSHIP_CHIPS, speakVoiceGuide } from '../lib/elderHelper';
+import { ELDER_KINSHIP_CHIPS, speakVoiceGuide, stopVoiceGuide } from '../lib/elderHelper';
 import { importGalleryFilesToQueue } from '../lib/cameraCapture';
 import {
   absorbUrlTokens,
@@ -42,6 +42,23 @@ export const GuestInstallPage: React.FC = () => {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showIosGuide, setShowIosGuide] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
+  const [voiceState, setVoiceState] = useState<'idle' | 'loading' | 'playing'>('idle');
+
+  useEffect(() => {
+    return () => stopVoiceGuide();
+  }, [lang]);
+
+  const handleToggleVoice = async () => {
+    if (voiceState !== 'idle') {
+      stopVoiceGuide();
+      setVoiceState('idle');
+      return;
+    }
+    setVoiceState('loading');
+    const mode = await speakVoiceGuide(lang, () => setVoiceState('idle'));
+    if (mode === 'unavailable') setVoiceState('idle');
+    else setVoiceState('playing');
+  };
 
   useEffect(() => {
     const handler = (e: Event) => {
@@ -160,13 +177,31 @@ export const GuestInstallPage: React.FC = () => {
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={() => speakVoiceGuide(lang)}
+            onClick={handleToggleVoice}
             data-testid="voice-guide-btn"
-            className="min-h-[32px] px-2.5 rounded-full bg-[#0071E3]/12 text-[#0071E3] dark:text-[#2997FF] text-[12px] font-semibold flex items-center gap-1 cursor-pointer"
-            title="Listen to audio instructions"
+            className={`min-h-[32px] px-2.5 rounded-full text-[12px] font-semibold flex items-center gap-1 cursor-pointer transition ${
+              voiceState === 'playing'
+                ? 'bg-[#0071E3] text-white'
+                : 'bg-[#0071E3]/12 text-[#0071E3] dark:text-[#2997FF]'
+            }`}
+            title="Listen to audio instructions (ElevenLabs Nepali/English)"
           >
-            <Volume2 className="w-3.5 h-3.5" />
-            <span>{lang === 'ne' ? 'सुन्नुहोस्' : 'Listen'}</span>
+            {voiceState === 'playing' ? (
+              <Square className="w-3 h-3 fill-current" />
+            ) : (
+              <Volume2 className={`w-3.5 h-3.5 ${voiceState === 'loading' ? 'animate-pulse' : ''}`} />
+            )}
+            <span>
+              {voiceState === 'loading'
+                ? '...'
+                : voiceState === 'playing'
+                  ? lang === 'ne'
+                    ? 'रोक्नुहोस्'
+                    : 'Stop'
+                  : lang === 'ne'
+                    ? 'सुन्नुहोस्'
+                    : 'Listen'}
+            </span>
           </button>
           <LanguageToggle />
         </div>
