@@ -112,9 +112,16 @@ export async function persistCameraShotInBackground(params: {
       thumbDataUrl: processed.thumbDataUrl
     });
     await onUpdated();
-    triggerUploadDrain(eventId);
+    void triggerUploadDrain(eventId);
   } catch {
-    // Keep saved record intact
+    // Even if canvas downscaling fails on an unusual browser/format, still queue the original shot so it uploads!
+    await saveLocalPhotoRecord({
+      ...initialRec,
+      state: 'queued',
+      tier1Size: fullBlob.size
+    });
+    await onUpdated();
+    void triggerUploadDrain(eventId);
   }
 }
 

@@ -52,6 +52,7 @@ export const InstantCameraPage: React.FC = () => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const burstTimerRef = useRef<number | null>(null);
+  const burstDelayRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
@@ -526,8 +527,25 @@ export const InstantCameraPage: React.FC = () => {
           data-testid="shutter-btn"
           aria-label="Take Photo"
           onClick={handleShutterTap}
-          onPointerDown={() => { burstTimerRef.current = window.setInterval(handleShutterTap, 250); }}
-          onPointerUp={() => { if (burstTimerRef.current) clearInterval(burstTimerRef.current); }}
+          onPointerDown={() => {
+            if (burstDelayRef.current) clearTimeout(burstDelayRef.current);
+            if (burstTimerRef.current) clearInterval(burstTimerRef.current);
+            burstDelayRef.current = window.setTimeout(() => {
+              burstTimerRef.current = window.setInterval(handleShutterTap, 280);
+            }, 450);
+          }}
+          onPointerUp={() => {
+            if (burstDelayRef.current) clearTimeout(burstDelayRef.current);
+            if (burstTimerRef.current) clearInterval(burstTimerRef.current);
+          }}
+          onPointerLeave={() => {
+            if (burstDelayRef.current) clearTimeout(burstDelayRef.current);
+            if (burstTimerRef.current) clearInterval(burstTimerRef.current);
+          }}
+          onPointerCancel={() => {
+            if (burstDelayRef.current) clearTimeout(burstDelayRef.current);
+            if (burstTimerRef.current) clearInterval(burstTimerRef.current);
+          }}
           className="w-20 h-20 rounded-full p-1.5 border-[4px] border-white flex items-center justify-center active:scale-90 transition-transform cursor-pointer shrink-0"
         >
           <span className="w-full h-full rounded-full bg-[#FE2C55] block shadow-inner" />

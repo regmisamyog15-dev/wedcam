@@ -118,7 +118,11 @@ export async function processCapturedPhotoInBackground(originalBlob: Blob): Prom
   await new Promise((r) => setTimeout(r, 16));
 
   const { canvas: tier1Canvas, origWidth, origHeight } = await decodeToCanvas(originalBlob, 2000);
-  const tier1Blob = await canvasToBlob(tier1Canvas, 0.8);
+  let tier1Blob = await canvasToBlob(tier1Canvas, 0.8);
+  // Keep Tier-1 uploads nimble (<1.2 MB) so rapid bursts upload cleanly on venue cellular/Wi-Fi
+  if (tier1Blob.size > 1_200_000) {
+    tier1Blob = await canvasToBlob(tier1Canvas, 0.65);
+  }
 
   const { canvas: thumbCanvas, width: tw, height: th } = await decodeToCanvas(tier1Blob, 400);
   const thumbCtx = thumbCanvas.getContext('2d');

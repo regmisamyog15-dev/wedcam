@@ -5,7 +5,7 @@ import { GlassBar, LanguageToggle, StateBanner, AppleBackButton } from '../desig
 import { useI18n } from '../lib/i18n';
 import { absorbUrlTokens, getStoredSession, saveStoredSession } from '../lib/session';
 import { LocalPhotoRecord, getLocalPhotosForEvent, deleteLocalPhotoRecord } from '../lib/storage';
-import { subscribeUploadQueue } from '../lib/uploadEngine';
+import { subscribeUploadQueue, triggerUploadDrain } from '../lib/uploadEngine';
 import {
   FaceRecord,
   FamilyProfile,
@@ -66,9 +66,9 @@ export const GuestGalleryPage: React.FC = () => {
   const [newPersonLabel, setNewPersonLabel] = useState('');
   const [faceBusy, setFaceBusy] = useState(false);
 
-  const loadGallery = useCallback(async () => {
+  const loadGallery = useCallback(async (silent = false) => {
     if (!eventId) return;
-    setLoading(true);
+    if (!silent) setLoading(true);
     const { token: urlToken, restoredName } = absorbUrlTokens(eventId);
     const stored = getStoredSession(eventId);
     const activeToken = urlToken || stored?.token || '';
@@ -100,14 +100,30 @@ export const GuestGalleryPage: React.FC = () => {
 
   const refreshLocalPhotos = useCallback(async () => {
     if (!eventId) return;
-    setLocalPhotos(await getLocalPhotosForEvent(eventId));
+    const list = await getLocalPhotosForEvent(eventId);
+    setLocalPhotos(list);
+    return list;
   }, [eventId]);
 
+  const uploadedLocalCountRef = React.useRef<number>(0);
+
   useEffect(() => {
-    refreshLocalPhotos();
+    refreshLocalPhotos().then((list) => {
+      uploadedLocalCountRef.current = (list || []).filter((p) => p.state === 'uploaded').length;
+    });
     if (!eventId) return;
-    return subscribeUploadQueue(() => refreshLocalPhotos());
-  }, [eventId, refreshLocalPhotos]);
+    // Drain any in-flight or queued camera shots as soon as guest enters Gallery!
+    void triggerUploadDrain(eventId, { includeFailed: true });
+    return subscribeUploadQueue(() => {
+      refreshLocalPhotos().then((list) => {
+        const doneCount = (list || []).filter((p) => p.state === 'uploaded').length;
+        if (doneCount > uploadedLocalCountRef.current) {
+          uploadedLocalCountRef.current = doneCount;
+          void loadGallery(true);
+        }
+      });
+    });
+  }, [eventId, refreshLocalPhotos, loadGallery]);
 
   const handleHeartPhoto = async (photoId: string, e?: React.MouseEvent) => {
     e?.stopPropagation();

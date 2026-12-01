@@ -1,7 +1,8 @@
 // Client-side Upload Engine:
-// - Drains queued Tier-1 (2000px) photos with concurrency 2-3 and exponential backoff.
-// - Supports Tier-2 HD original uploads over Wi-Fi or on explicit user tap with progress callbacks.
-// - Automatically resumes on `online`, `visibilitychange`, and app launch.
+// - Drains queued Tier-1 (2000px) photos with concurrency 3, re-draining automatically
+//   whenever new shots arrive mid-upload (zero starvation on rapid multi-shot captures).
+// - Supports Tier-2 HD original uploads over Wi-Fi or on explicit user tap.
+// - Automatically resumes on `online`, `visibilitychange`, camera launch, and gallery launch.
 
 import {
   LocalPhotoRecord,
@@ -16,6 +17,7 @@ import { getStoredSession } from './session';
 type QueueListener = () => void;
 const listeners = new Set<QueueListener>();
 const activeEvents = new Set<string>();
+const pendingRedrain = new Set<string>();
 
 export function subscribeUploadQueue(fn: QueueListener): () => void {
   listeners.add(fn);
@@ -43,7 +45,8 @@ async function uploadSingleTier1(eventId: string, rec: LocalPhotoRecord): Promis
   if (isClientPhotoDeleted(rec.clientId)) return false;
   const session = getStoredSession(eventId);
   const token = session?.token || '';
-  const blob = (await readBinaryFile(`tier1_${rec.clientId}`)) || (await readBinaryFile(`orig_${rec.clientId}`));
+  const blob =
+    (await readBinaryFile(`tier1_${rec.clientId}`)) || (await readBinaryFile(`orig_${rec.clientId}`));
   if (!blob) {
     if (!isClientPhotoDeleted(rec.clientId)) {
       await saveLocalPhotoRecord({ ...rec, state: 'failed' });
@@ -59,6 +62,7 @@ async function uploadSingleTier1(eventId: string, rec: LocalPhotoRecord): Promis
   try {
     const res = await fetch(`/api/events/${eventId}/upload`, {
       method: 'POST',
+      credentials: 'same-origin',
       headers: {
         'Content-Type': blob.type || 'image/jpeg',
         'X-Guest-Token': token,
@@ -85,8 +89,12 @@ async function uploadSingleTier1(eventId: string, rec: LocalPhotoRecord): Promis
       if (data.photo?.id) {
         await fetch(`/api/events/${eventId}/photos`, {
           method: 'DELETE',
+          credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json', 'X-Guest-Token': token },
-          body: JSON.stringify({ photo_id: data.photo.id, uploader_name: rec.uploaderName || session?.displayName || '' })
+          body: JSON.stringify({
+            photo_id: data.photo.id,
+            uploader_name: rec.uploaderName || session?.displayName || ''
+          })
         }).catch(() => {});
       }
       notifyListeners();
@@ -119,7 +127,11 @@ export async function triggerUploadDrain(
 ): Promise<void> {
   if (!eventId || !navigator.onLine) return;
   if (options.wifiOnly && isDataSaverActive()) return;
-  if (activeEvents.has(eventId)) return;
+  if (activeEvents.has(eventId)) {
+    // Remember to drain again right after the current pass finishes!
+    pendingRedrain.add(eventId);
+    return;
+  }
 
   activeEvents.add(eventId);
   try {
@@ -135,26 +147,53 @@ export async function triggerUploadDrain(
       // Fallback to foreground queue
     }
 
-    const all = await getLocalPhotosForEvent(eventId);
-    const candidates = all.filter(
-      (p) => p.state === 'queued' || p.state === 'saved' || (options.includeFailed && p.state === 'failed')
-    );
+    // Loop until no queued items remain (including shots captured mid-upload or retrying)
+    let pass = 0;
+    while (navigator.onLine && pass < 8) {
+      pass++;
+      pendingRedrain.delete(eventId);
 
-    const CONCURRENCY = 3;
-    let idx = 0;
-    const workers = Array.from({ length: Math.min(CONCURRENCY, candidates.length) }, async () => {
-      while (idx < candidates.length && navigator.onLine) {
-        const current = candidates[idx++];
-        const delayMs = current.retryCount > 0 ? Math.min(2000, 150 * Math.pow(2, current.retryCount)) : 0;
-        if (delayMs > 0) await new Promise((r) => setTimeout(r, delayMs));
-        await uploadSingleTier1(eventId, current);
+      const all = await getLocalPhotosForEvent(eventId);
+      const now = Date.now();
+      const candidates = all.filter((p) => {
+        if (p.state === 'queued') return true;
+        if (options.includeFailed && pass === 1 && p.state === 'failed') return true;
+        // Recover stuck 'uploading' or stale 'saved' records older than 6s
+        const ageMs = now - Date.parse(p.capturedAt || '');
+        if ((p.state === 'saved' || p.state === 'uploading') && ageMs > 6000) return true;
+        return false;
+      });
+
+      if (candidates.length === 0) {
+        if (!pendingRedrain.has(eventId)) break;
+        await new Promise((r) => setTimeout(r, 120));
+        continue;
       }
-    });
 
-    await Promise.all(workers);
+      const CONCURRENCY = 3;
+      let idx = 0;
+      const workers = Array.from({ length: Math.min(CONCURRENCY, candidates.length) }, async () => {
+        while (idx < candidates.length && navigator.onLine) {
+          const current = candidates[idx++];
+          const delayMs =
+            current.retryCount > 0 ? Math.min(1800, 150 * Math.pow(2, current.retryCount)) : 0;
+          if (delayMs > 0) await new Promise((r) => setTimeout(r, delayMs));
+          await uploadSingleTier1(eventId, current);
+        }
+      });
+
+      await Promise.all(workers);
+
+      // Check immediately if more shots arrived or need retry
+      const remaining = (await getLocalPhotosForEvent(eventId)).some((p) => p.state === 'queued');
+      if (!remaining && !pendingRedrain.has(eventId)) break;
+    }
   } finally {
     activeEvents.delete(eventId);
     notifyListeners();
+    if (pendingRedrain.delete(eventId) && navigator.onLine) {
+      void triggerUploadDrain(eventId, options);
+    }
   }
 }
 
@@ -163,7 +202,6 @@ export async function uploadHdOriginalsForEvent(
   onProgress?: (done: number, total: number) => void
 ): Promise<{ uploaded: number; failed: number }> {
   if (!navigator.onLine) return { uploaded: 0, failed: 0 };
-  // First ensure any Tier-1 pending items are uploaded
   await triggerUploadDrain(eventId, { includeFailed: true });
 
   const session = getStoredSession(eventId);
@@ -191,6 +229,7 @@ export async function uploadHdOriginalsForEvent(
     try {
       const res = await fetch(`/api/events/${eventId}/upload-hd`, {
         method: 'POST',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': origBlob.type || 'image/jpeg',
           'X-Guest-Token': token,
@@ -201,7 +240,6 @@ export async function uploadHdOriginalsForEvent(
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
       await saveLocalPhotoRecord({ ...rec, hdState: 'done' });
-      // Free local HD cache once safely stored in R2
       await deleteBinaryFile(`orig_${rec.clientId}`);
       uploaded++;
     } catch {
