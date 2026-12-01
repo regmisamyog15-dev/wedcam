@@ -43,8 +43,10 @@ export const ONE_TAP_BLESSINGS: Array<{ emoji: string; en: string; ne: string }>
   }
 ];
 
+export type VoiceTopic = 'guide' | 'install' | 'gallery' | 'camera';
+
 let activeAudio: HTMLAudioElement | null = null;
-const cachedObjectUrls: Partial<Record<'en' | 'ne', string>> = {};
+const cachedObjectUrls: Record<string, string> = {};
 
 export function stopVoiceGuide(): void {
   if (activeAudio) {
@@ -61,10 +63,14 @@ export function stopVoiceGuide(): void {
   }
 }
 
-async function fetchPlayableAudioUrl(lang: 'en' | 'ne'): Promise<string | null> {
-  if (cachedObjectUrls[lang]) return cachedObjectUrls[lang]!;
-  // 1. Check pre-generated static offline MP3, then R2-cached ElevenLabs eleven_v3 endpoint
-  for (const candidate of [`/audio/guide-${lang}.mp3`, `/api/tts?lang=${lang}`]) {
+async function fetchPlayableAudioUrl(lang: 'en' | 'ne', topic: VoiceTopic): Promise<string | null> {
+  const cacheKey = `${topic}:${lang}`;
+  if (cachedObjectUrls[cacheKey]) return cachedObjectUrls[cacheKey];
+  const candidates =
+    topic === 'guide'
+      ? [`/audio/${topic}-${lang}.mp3`, `/api/tts?lang=${lang}`]
+      : [`/audio/${topic}-${lang}.mp3`];
+  for (const candidate of candidates) {
     try {
       const res = await fetch(candidate);
       const ct = res.headers.get('Content-Type') || '';
@@ -72,7 +78,7 @@ async function fetchPlayableAudioUrl(lang: 'en' | 'ne'): Promise<string | null> 
         const blob = await res.blob();
         if (blob.size > 100) {
           const url = URL.createObjectURL(blob);
-          cachedObjectUrls[lang] = url;
+          cachedObjectUrls[cacheKey] = url;
           return url;
         }
       }
@@ -85,7 +91,8 @@ async function fetchPlayableAudioUrl(lang: 'en' | 'ne'): Promise<string | null> 
 
 export async function speakVoiceGuide(
   lang: 'en' | 'ne',
-  onEnd?: () => void
+  onEnd?: () => void,
+  topic: VoiceTopic = 'guide'
 ): Promise<'elevenlabs' | 'fallback' | 'unavailable'> {
   stopVoiceGuide();
   if (typeof window === 'undefined') {
@@ -93,8 +100,8 @@ export async function speakVoiceGuide(
     return 'unavailable';
   }
 
-  // 1. Prefer ElevenLabs eleven_v3 audio (static precache or R2-cached /api/tts)
-  const audioUrl = await fetchPlayableAudioUrl(lang);
+  // 1. Prefer pre-generated native Nepali / English static MP3 (offline-cached & instant)
+  const audioUrl = await fetchPlayableAudioUrl(lang, topic);
   if (audioUrl) {
     return new Promise((resolve) => {
       const audio = new Audio(audioUrl);

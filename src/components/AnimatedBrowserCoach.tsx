@@ -3,6 +3,7 @@ import { Share, PlusSquare, MoreVertical, Compass, Check } from 'lucide-react';
 import { GlassCard } from '../design/components';
 import { useI18n } from '../lib/i18n';
 import { DetectedEnv } from './GuestFaqCard';
+import { VoiceGuidePill } from './VoiceGuidePill';
 
 export const AnimatedBrowserCoach: React.FC<{
   env: DetectedEnv;
@@ -115,11 +116,14 @@ export const AnimatedBrowserCoach: React.FC<{
             {currentCaptions[step]}
           </h3>
         </div>
-        {sessionReady && (
-          <span className="px-2.5 py-1 rounded-full bg-[#34C759]/15 text-[#248A3D] dark:text-[#30D158] text-[11px] font-semibold shrink-0">
-            ✓ Name Linked
-          </span>
-        )}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <VoiceGuidePill topic="install" />
+          {sessionReady && (
+            <span className="px-2.5 py-1 rounded-full bg-[#34C759]/15 text-[#248A3D] dark:text-[#30D158] text-[11px] font-semibold">
+              ✓ Name Linked
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Interactive Phone Screen Mockup */}

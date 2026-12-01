@@ -34,6 +34,7 @@ import { SendHdModalSheet, FallbackNameSheet } from '../components/CameraSheets'
 import { InstantStoryViewer, StorySlide } from '../components/InstantStoryViewer';
 import { isHandheldDevice } from '../lib/deviceDetect';
 import { HandheldCameraGate } from '../components/HandheldCameraGate';
+import { VoiceGuidePill } from '../components/VoiceGuidePill';
 
 export const InstantCameraPage: React.FC = () => {
   const { eventId = '' } = useParams<{ eventId: string }>();
@@ -420,16 +421,19 @@ export const InstantCameraPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Optional "I Spy" Fun Prompt */}
-              <button
-                type="button"
-                onClick={() => setIspyIndex((i) => i + 1)}
-                data-testid="ispy-mission-pill"
-                className="w-full px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-[11px] font-medium text-white/90 flex items-center justify-between gap-1.5 cursor-pointer"
-              >
-                <span className="truncate">{lang === 'ne' ? currentMission.ne : currentMission.en}</span>
-                <ChevronRight className="w-3.5 h-3.5 text-white/60 shrink-0" />
-              </button>
+              {/* Optional "I Spy" Fun Prompt + Voice Guide */}
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setIspyIndex((i) => i + 1)}
+                  data-testid="ispy-mission-pill"
+                  className="flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-[11px] font-medium text-white/90 flex items-center justify-between gap-1.5 cursor-pointer"
+                >
+                  <span className="truncate">{lang === 'ne' ? currentMission.ne : currentMission.en}</span>
+                  <ChevronRight className="w-3.5 h-3.5 text-white/60 shrink-0" />
+                </button>
+                <VoiceGuidePill topic="camera" dark />
+              </div>
             </div>
           )}
 

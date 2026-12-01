@@ -30,6 +30,7 @@ import { GuestbookBlessingsSection } from '../components/GuestbookSection';
 import { GuestFaqCard } from '../components/GuestFaqCard';
 import { InstantStoryViewer, StorySlide } from '../components/InstantStoryViewer';
 import { RecentStoriesStrip } from '../components/RecentStoriesStrip';
+import { VoiceGuidePill } from '../components/VoiceGuidePill';
 
 export const GuestGalleryPage: React.FC = () => {
   const { eventId = '' } = useParams<{ eventId: string }>();
@@ -389,7 +390,8 @@ export const GuestGalleryPage: React.FC = () => {
               )
             )}
             <div className="pt-4 space-y-3">
-              <div className="flex items-center justify-center gap-4 text-[12px]">
+              <div className="flex flex-wrap items-center justify-center gap-3 text-[12px]">
+                <VoiceGuidePill topic="gallery" labelEn="Audio Guide" labelNe="गाइड सुन्नुहोस्" />
                 <button
                   type="button"
                   onClick={() => setShowHelp((s) => !s)}
