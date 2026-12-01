@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   RefreshCw,
@@ -14,7 +14,12 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { absorbUrlTokens, getStoredSession } from '../lib/session';
-import { LocalPhotoRecord, getLocalPhotosForEvent, requestPersistentStorage } from '../lib/storage';
+import {
+  LocalPhotoRecord,
+  getLocalPhotosForEvent,
+  deleteLocalPhotoRecord,
+  requestPersistentStorage
+} from '../lib/storage';
 import { triggerUploadDrain, subscribeUploadQueue } from '../lib/uploadEngine';
 import { persistCameraShotInBackground, importGalleryFilesToQueue } from '../lib/cameraCapture';
 import { capturePhotoBoothStrip } from '../lib/photoBooth';
@@ -25,6 +30,7 @@ import {
   playMechanicalShutterSound
 } from '../lib/cameraEffects';
 import { SendHdModalSheet, FallbackNameSheet } from '../components/CameraSheets';
+import { InstantStoryViewer, StorySlide } from '../components/InstantStoryViewer';
 
 export const InstantCameraPage: React.FC = () => {
   const { eventId = '' } = useParams<{ eventId: string }>();
@@ -52,6 +58,7 @@ export const InstantCameraPage: React.FC = () => {
   const [guestName, setGuestName] = useState('');
   const [needsNamePrompt, setNeedsNamePrompt] = useState(false);
   const [showHdSheet, setShowHdSheet] = useState(false);
+  const [storyOpen, setStoryOpen] = useState(false);
 
   // New Camera Aesthetics: Moment, Mode, Film LUT Filter, Polaroid Border, & "I Spy" Mission
   const [activeMoment, setActiveMoment] = useState<'Mehendi' | 'Swayamvar' | 'Reception'>('Reception');
@@ -65,7 +72,7 @@ export const InstantCameraPage: React.FC = () => {
     if (!eventId) return;
     const list = await getLocalPhotosForEvent(eventId);
     setPhotos(list);
-    if (list[0]?.thumbDataUrl) setLastThumb(list[0].thumbDataUrl);
+    setLastThumb(list[0]?.thumbDataUrl || null);
   }, [eventId]);
 
   useEffect(() => {
@@ -212,6 +219,43 @@ export const InstantCameraPage: React.FC = () => {
 
   const currentFilterObj = FILM_FILTERS.find((f) => f.id === activeFilter) || FILM_FILTERS[0];
   const currentMission = ISPY_MISSIONS[ispyIndex % ISPY_MISSIONS.length];
+  const cameraStorySlides = useMemo<StorySlide[]>(
+    () =>
+      photos.map((p) => ({
+        id: p.clientId,
+        clientId: p.clientId,
+        serverPhotoId: p.serverPhotoId,
+        thumbDataUrl: p.thumbDataUrl,
+        uploaderName: p.uploaderName || guestName || 'You',
+        moment: p.moment,
+        capturedAt: p.capturedAt,
+        statusLabel:
+          p.state === 'uploaded'
+            ? 'uploaded'
+            : p.state === 'uploading'
+              ? 'uploading'
+              : p.state === 'failed'
+                ? 'failed'
+                : 'offline',
+        hdDone: p.hdState === 'done',
+        isMine: true
+      })),
+    [photos, guestName]
+  );
+
+  const handleDeleteStorySlide = async (slide: StorySlide) => {
+    if (slide.serverPhotoId) {
+      const stored = getStoredSession(eventId);
+      await fetch(`/api/events/${eventId}/photos`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json', 'X-Guest-Token': stored?.token || '' },
+        body: JSON.stringify({ photo_id: slide.serverPhotoId, uploader_name: guestName })
+      }).catch(() => {});
+    }
+    if (slide.clientId) await deleteLocalPhotoRecord(slide.clientId).catch(() => {});
+    await refreshQueueList();
+  };
+
   const pendingCount = photos.filter((p) => p.state !== 'uploaded').length;
   const failedCount = photos.filter((p) => p.state === 'failed').length;
   const uploadingCount = photos.filter((p) => p.state === 'uploading').length;
@@ -370,11 +414,27 @@ export const InstantCameraPage: React.FC = () => {
 
       {/* Bottom Shutter Deck */}
       <div className="relative z-20 px-5 pt-3 pb-7 bg-black/95 backdrop-blur-xl flex items-center justify-between">
-        <button type="button" onClick={() => navigate(`/e/${eventId}/gallery`)} className="h-14 px-3 rounded-2xl bg-white/15 border border-white/20 flex items-center gap-2 cursor-pointer relative" data-testid="camera-thumbnail-btn" aria-label="Open Gallery">
-          <div className="w-9 h-9 rounded-xl overflow-hidden bg-black/40 flex items-center justify-center shrink-0">
-            {lastThumb ? <img src={lastThumb} alt="Last shot" className="w-full h-full object-cover" /> : <ImageIcon className="w-5 h-5 text-white/80" />}
+        <button
+          type="button"
+          onClick={() => (photos.length > 0 ? setStoryOpen(true) : navigate(`/e/${eventId}/gallery`))}
+          className="h-14 px-2.5 rounded-2xl bg-white/15 border border-white/20 flex items-center gap-2 cursor-pointer relative"
+          data-testid="camera-thumbnail-btn"
+          aria-label={photos.length > 0 ? 'View Instant Story' : 'Open Gallery'}
+        >
+          <div
+            className={`w-10 h-10 rounded-full p-[2px] flex items-center justify-center shrink-0 ${
+              photos.length > 0
+                ? 'bg-gradient-to-tr from-[#FF9500] via-[#FF2D55] to-[#AF52DE]'
+                : 'bg-white/15'
+            }`}
+          >
+            <div className="w-full h-full rounded-full overflow-hidden bg-black/60 border border-black flex items-center justify-center">
+              {lastThumb ? <img src={lastThumb} alt="Last shot" className="w-full h-full object-cover" /> : <ImageIcon className="w-4 h-4 text-white/80" />}
+            </div>
           </div>
-          <span className="text-[12px] font-semibold text-white/90 pr-1">Album</span>
+          <span className="text-[12px] font-semibold text-white/95 pr-1">
+            {photos.length > 0 ? (lang === 'ne' ? 'स्टोरी' : 'Story') : 'Album'}
+          </span>
           {photos.length > 0 && <span className="absolute -top-1.5 -right-1.5 bg-[#0071E3] text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full" data-testid="captured-count-badge">{photos.length}</span>}
         </button>
 
@@ -389,6 +449,18 @@ export const InstantCameraPage: React.FC = () => {
         </div>
       </div>
 
+      {storyOpen && cameraStorySlides.length > 0 && (
+        <InstantStoryViewer
+          slides={cameraStorySlides}
+          initialIndex={0}
+          onClose={() => setStoryOpen(false)}
+          onDeleteSlide={handleDeleteStorySlide}
+          onOpenFullAlbum={() => {
+            setStoryOpen(false);
+            navigate(`/e/${eventId}/gallery`);
+          }}
+        />
+      )}
       {showHdSheet && <SendHdModalSheet eventId={eventId} hdCount={hdPending.length} hdTotalMB={hdTotalMB} onClose={() => setShowHdSheet(false)} onRefresh={refreshQueueList} />}
       {needsNamePrompt && <FallbackNameSheet eventId={eventId} guestName={guestName} setGuestName={setGuestName} onSaved={() => setNeedsNamePrompt(false)} />}
     </div>

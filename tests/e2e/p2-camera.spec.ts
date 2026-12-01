@@ -27,4 +27,14 @@ test('Phase 2 capability probe page reports device matrix and Instant Camera cap
   const latencyText = await page.getByTestId('shutter-latency-ms').textContent();
   const latencyMs = parseInt(latencyText || '999', 10);
   expect(latencyMs).toBeLessThan(150);
+
+  // Tap Story ring to instantly view captured shots like Instagram Stories, then delete 1 shot
+  await page.getByTestId('camera-thumbnail-btn').click();
+  await expect(page.getByTestId('instant-story-viewer')).toBeVisible();
+  await expect(page.getByTestId('story-upload-status')).toContainText('1/5');
+  await page.getByTestId('story-delete-btn').click();
+  await page.getByTestId('story-confirm-delete-btn').click();
+  await expect(page.getByTestId('story-upload-status')).toContainText('1/4');
+  await page.getByTestId('close-story-btn').click();
+  await expect(page.getByTestId('captured-count-badge')).toHaveText('4');
 });

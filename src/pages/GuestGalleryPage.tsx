@@ -4,7 +4,8 @@ import { Camera, Images, Smile, Heart, Trash2, Tv, Share2, MessageSquareHeart } 
 import { GlassBar, LanguageToggle, StateBanner, AppleBackButton } from '../design/components';
 import { useI18n } from '../lib/i18n';
 import { absorbUrlTokens, getStoredSession, saveStoredSession } from '../lib/session';
-import { deleteLocalPhotoRecord } from '../lib/storage';
+import { LocalPhotoRecord, getLocalPhotosForEvent, deleteLocalPhotoRecord } from '../lib/storage';
+import { subscribeUploadQueue } from '../lib/uploadEngine';
 import {
   FaceRecord,
   FamilyProfile,
@@ -27,6 +28,8 @@ import {
 import { GuestPhotoGrid } from '../components/GuestPhotoGrid';
 import { GuestbookBlessingsSection } from '../components/GuestbookSection';
 import { GuestFaqCard } from '../components/GuestFaqCard';
+import { InstantStoryViewer, StorySlide } from '../components/InstantStoryViewer';
+import { RecentStoriesStrip } from '../components/RecentStoriesStrip';
 
 export const GuestGalleryPage: React.FC = () => {
   const { eventId = '' } = useParams<{ eventId: string }>();
@@ -47,6 +50,8 @@ export const GuestGalleryPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const [localPhotos, setLocalPhotos] = useState<LocalPhotoRecord[]>([]);
+  const [activeStory, setActiveStory] = useState<{ kind: 'mine' | 'other'; uploaderName?: string; initialIndex: number } | null>(null);
   const [selectMode, setSelectMode] = useState(false);
   const [selectedDeleteIds, setSelectedDeleteIds] = useState<Set<string>>(new Set());
   const [eventFaces, setEventFaces] = useState<FaceRecord[]>([]);
@@ -89,8 +94,19 @@ export const GuestGalleryPage: React.FC = () => {
 
   useEffect(() => { loadGallery(); }, [loadGallery]);
 
-  const handleHeartPhoto = async (photoId: string, e: React.MouseEvent) => {
-    e.stopPropagation();
+  const refreshLocalPhotos = useCallback(async () => {
+    if (!eventId) return;
+    setLocalPhotos(await getLocalPhotosForEvent(eventId));
+  }, [eventId]);
+
+  useEffect(() => {
+    refreshLocalPhotos();
+    if (!eventId) return;
+    return subscribeUploadQueue(() => refreshLocalPhotos());
+  }, [eventId, refreshLocalPhotos]);
+
+  const handleHeartPhoto = async (photoId: string, e?: React.MouseEvent) => {
+    e?.stopPropagation();
     setPhotos((prev) => prev.map((p) => (p.id === photoId ? { ...p, hearts: (p.hearts || 0) + 1 } : p)));
     await fetch(`/api/events/${eventId}/guestbook`, {
       method: 'POST',
@@ -109,7 +125,21 @@ export const GuestGalleryPage: React.FC = () => {
       if (photo.client_id) await deleteLocalPhotoRecord(photo.client_id).catch(() => {});
       setPhotos((prev) => prev.filter((x) => x.id !== photo.id));
       setViewerIndex(null);
+      await refreshLocalPhotos();
     }
+  };
+
+  const handleDeleteStorySlide = async (slide: StorySlide) => {
+    if (slide.serverPhotoId) {
+      const res = await fetch(`/api/events/${eventId}/photos`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json', 'X-Guest-Token': token },
+        body: JSON.stringify({ photo_id: slide.serverPhotoId, uploader_name: guestName })
+      });
+      if (res.ok) setPhotos((prev) => prev.filter((x) => x.id !== slide.serverPhotoId));
+    }
+    if (slide.clientId) await deleteLocalPhotoRecord(slide.clientId).catch(() => {});
+    await refreshLocalPhotos();
   };
 
   const handleBulkDeleteSelected = async () => {
@@ -127,6 +157,7 @@ export const GuestGalleryPage: React.FC = () => {
       setPhotos((prev) => prev.filter((x) => !selectedDeleteIds.has(x.id)));
       setSelectedDeleteIds(new Set());
       setSelectMode(false);
+      await refreshLocalPhotos();
     }
   };
 
@@ -172,6 +203,86 @@ export const GuestGalleryPage: React.FC = () => {
 
   const myUploadsCount = useMemo(() => photos.filter((p) => p.is_mine).length, [photos]);
 
+  const myStorySlides = useMemo<StorySlide[]>(() => {
+    const seenClient = new Set<string>();
+    const seenServer = new Set<string>();
+    const slides: StorySlide[] = [];
+    for (const lp of localPhotos) {
+      seenClient.add(lp.clientId);
+      if (lp.serverPhotoId) seenServer.add(lp.serverPhotoId);
+      const serverMatch = lp.serverPhotoId ? photos.find((x) => x.id === lp.serverPhotoId) : undefined;
+      slides.push({
+        id: lp.clientId,
+        clientId: lp.clientId,
+        serverPhotoId: lp.serverPhotoId,
+        src: lp.serverPhotoId ? `/api/photos/${lp.serverPhotoId}/file?t=${encodeURIComponent(token)}` : undefined,
+        thumbDataUrl: lp.thumbDataUrl,
+        uploaderName: lp.uploaderName || guestName || 'You',
+        moment: lp.moment || serverMatch?.moment,
+        capturedAt: lp.capturedAt,
+        statusLabel:
+          lp.state === 'uploaded'
+            ? 'uploaded'
+            : lp.state === 'uploading'
+              ? 'uploading'
+              : lp.state === 'failed'
+                ? 'failed'
+                : 'offline',
+        hdDone: lp.hdState === 'done',
+        isMine: true,
+        hearts: serverMatch?.hearts || 0
+      });
+    }
+    for (const p of photos) {
+      if (!p.is_mine) continue;
+      if (seenServer.has(p.id) || (p.client_id && seenClient.has(p.client_id))) continue;
+      slides.push({
+        id: p.id,
+        clientId: p.client_id,
+        serverPhotoId: p.id,
+        src: `/api/photos/${p.id}/file?t=${encodeURIComponent(token)}`,
+        uploaderName: p.uploader_name,
+        moment: p.moment,
+        capturedAt: p.captured_at,
+        statusLabel: 'uploaded',
+        isMine: true,
+        hearts: p.hearts || 0
+      });
+    }
+    return slides;
+  }, [localPhotos, photos, token, guestName]);
+
+  const otherStoryGroups = useMemo(() => {
+    const map = new Map<string, StorySlide[]>();
+    for (const p of photos) {
+      if (p.is_mine) continue;
+      const list = map.get(p.uploader_name) || [];
+      list.push({
+        id: p.id,
+        serverPhotoId: p.id,
+        src: `/api/photos/${p.id}/file?t=${encodeURIComponent(token)}`,
+        uploaderName: p.uploader_name,
+        moment: p.moment,
+        capturedAt: p.captured_at,
+        statusLabel: 'uploaded',
+        isMine: false,
+        hearts: p.hearts || 0
+      });
+      map.set(p.uploader_name, list);
+    }
+    return Array.from(map.entries()).map(([uploaderName, slides]) => ({
+      uploaderName,
+      coverSrc: slides[0]?.src || '',
+      slides
+    }));
+  }, [photos, token]);
+
+  const activeStorySlides = useMemo<StorySlide[]>(() => {
+    if (!activeStory) return [];
+    if (activeStory.kind === 'mine') return myStorySlides;
+    return otherStoryGroups.find((g) => g.uploaderName === activeStory.uploaderName)?.slides || [];
+  }, [activeStory, myStorySlides, otherStoryGroups]);
+
   const displayedPhotos = useMemo(() => {
     let base = photos;
     if (selectedMoment === 'MINE') base = base.filter((p) => p.is_mine);
@@ -209,6 +320,20 @@ export const GuestGalleryPage: React.FC = () => {
             <span>{t('collectingNotice')}</span>
             <span className="px-2.5 py-1 rounded-full bg-black/[0.05] dark:bg-white/[0.1] font-semibold shrink-0">Film Developing</span>
           </div>
+        )}
+
+        {tab !== 'blessings' && (
+          <RecentStoriesStrip
+            mySlides={myStorySlides}
+            otherGroups={otherStoryGroups}
+            onOpenSlides={(slides, startIndex = 0) => {
+              const first = slides[0];
+              if (!first) return;
+              if (first.isMine) setActiveStory({ kind: 'mine', initialIndex: startIndex });
+              else setActiveStory({ kind: 'other', uploaderName: first.uploaderName, initialIndex: startIndex });
+            }}
+            onOpenCamera={() => navigate(`/e/${eventId}/camera`)}
+          />
         )}
 
         {tab !== 'blessings' && (
@@ -263,11 +388,20 @@ export const GuestGalleryPage: React.FC = () => {
             )}
             <div className="pt-4"><GuestFaqCard /></div>
             <div className="pt-4 flex justify-center">
-              <button type="button" data-testid="delete-my-uploads-btn" onClick={async () => { await fetch(`/api/events/${eventId}/photos`, { method: 'DELETE', headers: { 'Content-Type': 'application/json', 'X-Guest-Token': token }, body: JSON.stringify({ delete_all_mine: true, uploader_name: guestName }) }); for (const p of photos.filter((x) => x.is_mine && x.client_id)) { await deleteLocalPhotoRecord(p.client_id!).catch(() => {}); } await clearLocalFaceCache(eventId); setMySelfieEmbeddings([]); setFamilyProfiles([]); await loadGallery(); }} className="min-h-[44px] px-4 rounded-xl text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 flex items-center gap-1.5 cursor-pointer"><Trash2 className="w-4 h-4" /> {t('deleteMyData')}</button>
+              <button type="button" data-testid="delete-my-uploads-btn" onClick={async () => { await fetch(`/api/events/${eventId}/photos`, { method: 'DELETE', headers: { 'Content-Type': 'application/json', 'X-Guest-Token': token }, body: JSON.stringify({ delete_all_mine: true, uploader_name: guestName }) }); for (const p of photos.filter((x) => x.is_mine && x.client_id)) { await deleteLocalPhotoRecord(p.client_id!).catch(() => {}); } for (const lp of localPhotos) { await deleteLocalPhotoRecord(lp.clientId).catch(() => {}); } await clearLocalFaceCache(eventId); setMySelfieEmbeddings([]); setFamilyProfiles([]); await refreshLocalPhotos(); await loadGallery(); }} className="min-h-[44px] px-4 rounded-xl text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 flex items-center gap-1.5 cursor-pointer"><Trash2 className="w-4 h-4" /> {t('deleteMyData')}</button>
             </div>
           </>
         )}
       </main>
+      {activeStory && activeStorySlides.length > 0 && (
+        <InstantStoryViewer
+          slides={activeStorySlides}
+          initialIndex={activeStory.initialIndex}
+          onClose={() => setActiveStory(null)}
+          onDeleteSlide={handleDeleteStorySlide}
+          onHeartSlide={(s) => s.serverPhotoId && handleHeartPhoto(s.serverPhotoId)}
+        />
+      )}
       {activeViewerPhoto && viewerIndex !== null && <FullscreenPhotoViewer photo={activeViewerPhoto} index={viewerIndex} total={displayedPhotos.length} token={token} faceSearchEnabled={faceSearchEnabled} onClose={() => setViewerIndex(null)} onPrev={() => setViewerIndex(viewerIndex - 1)} onNext={() => setViewerIndex(viewerIndex + 1)} onTagMom={(p) => handleLabelFaceFromViewer(p, 'Mom')} onDeletePhoto={handleDeleteSingle} />}
       <nav className="fixed bottom-0 inset-x-0 z-30 backdrop-blur-2xl bg-[#F2F2F7]/90 dark:bg-[#1C1C1E]/90 border-t border-black/[0.06] dark:border-white/[0.08] px-3 py-1.5 flex items-center justify-around" data-testid="guest-gallery-tabbar">
         <button type="button" data-testid="gallery-tab-main" onClick={() => setTab('main')} className={`min-h-[46px] px-3 rounded-2xl flex flex-col items-center justify-center text-[11px] font-semibold cursor-pointer ${tab === 'main' ? 'text-[#1C1C1E] dark:text-white' : 'text-neutral-400'}`}><Images className="w-5 h-5 mb-0.5" /><span>{t('mainGallery')}</span></button>
