@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Camera, Download, ChevronRight, Volume2, Square, FolderPlus, Lock } from 'lucide-react';
+import { Camera, Download, ChevronRight, Volume2, Square, FolderPlus, Lock, Share2 } from 'lucide-react';
 import { GlassBar, GlassCard, PrimaryButton, LanguageToggle, StateBanner, AppleBackButton } from '../design/components';
 import { useI18n } from '../lib/i18n';
 import { AddToHomeBanner, AddToHomePopup } from '../components/AddToHomePopup';
@@ -35,6 +35,7 @@ export const GuestInstallPage: React.FC = () => {
     couple_names: string;
     gallery_state: 'collecting' | 'published';
   } | null>(null);
+  const [liveStats, setLiveStats] = useState<{ active_guests: number; total_photos: number } | null>(null);
   const [lockedProfile, setLockedProfile] = useState<LockedDeviceIdentity | null>(() => getLockedDeviceIdentity());
   const [guestName, setGuestName] = useState(() => getLockedDeviceIdentity()?.displayName || '');
   const [token, setToken] = useState<string | null>(null);
@@ -92,10 +93,17 @@ export const GuestInstallPage: React.FC = () => {
         const data = (await res.json()) as {
           error?: string;
           event: { id: string; name: string; couple_names: string; gallery_state: 'collecting' | 'published' };
+          stats?: { active_guests: number; total_photos: number };
           session?: { token?: string; name?: string };
         };
         if (!res.ok) throw new Error(data.error || 'Could not load wedding event');
         setEventInfo(data.event);
+        if (data.stats) setLiveStats(data.stats);
+        // Set iOS Home Screen icon title to the couple's actual name!
+        const metaTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+        if (metaTitle && data.event.couple_names) {
+          metaTitle.setAttribute('content', data.event.couple_names.slice(0, 24));
+        }
         if (data.session?.token) {
           setToken(data.session.token);
           updateManifestLink(eventId, data.session.token);
@@ -196,6 +204,25 @@ export const GuestInstallPage: React.FC = () => {
     navigate(`/w/${eventId}/album`);
   };
 
+  const handleInviteTable = async () => {
+    const activeToken = token || getStoredSession(eventId)?.token || '';
+    const shareUrl = `${window.location.origin}/w/${eventId}${activeToken ? `?t=${encodeURIComponent(activeToken)}` : ''}`;
+    const couple = eventInfo?.couple_names || 'our wedding';
+    const text =
+      lang === 'ne'
+        ? `📸 ${couple} को विवाह क्यामेरामा जोडिनुहोस्! एप डाउनलोड पर्दैन — सिधै फोटो र ४-स्ट्रिप बुथ खिच्नुहोस्:`
+        : `📸 Snap candid photos & 4-Strip Photo Booth shots at ${couple}'s wedding — no app or login needed!`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: `${couple} Wedding Camera`, text, url: shareUrl });
+        return;
+      } catch {
+        // User cancelled or share failed; fall through to WhatsApp
+      }
+    }
+    window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${shareUrl}`)}`, '_blank', 'noopener,noreferrer');
+  };
+
   return (
     <div className="min-h-dvh flex flex-col bg-[#F5F5F7] dark:bg-[#000000] text-[#1D1D1F] dark:text-[#F5F5F7] pb-24">
       <GlassBar className="px-4 py-2.5 flex items-center justify-between sticky top-0 z-20">
@@ -244,9 +271,29 @@ export const GuestInstallPage: React.FC = () => {
           <GlassCard className="space-y-6 p-6">
             <div className="text-center space-y-2">
               <div className="w-[72px] h-[72px] mx-auto rounded-[20px] overflow-hidden shadow-md border border-black/[0.08] dark:border-white/[0.12]">
-                <img src="/icons/icon-512.png?v=2" alt="WedCam App Icon" className="w-full h-full object-cover" />
+                <img src="/icons/icon-192.png?v=2" alt="WedCam App Icon" className="w-full h-full object-cover" />
               </div>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#0071E3] dark:text-[#2997FF] pt-1">
+
+              {/* Live Social Proof Pill (Herd Effect: drives higher guest activation!) */}
+              {liveStats && (
+                <div className="pt-1 flex justify-center">
+                  <span
+                    data-testid="live-social-proof-pill"
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 text-[11px] font-semibold"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    {liveStats.total_photos > 0
+                      ? lang === 'ne'
+                        ? `${Math.max(1, liveStats.active_guests)} पाहुना · ${liveStats.total_photos} फोटो लाइभ`
+                        : `${Math.max(1, liveStats.active_guests)} ${liveStats.active_guests === 1 ? 'guest' : 'guests'} · ${liveStats.total_photos} ${liveStats.total_photos === 1 ? 'photo' : 'photos'} live`
+                      : lang === 'ne'
+                        ? 'आजको पहिलो फोटोग्राफर बन्नुहोस् ✨'
+                        : 'Be the first photographer tonight ✨'}
+                  </span>
+                </div>
+              )}
+
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#0071E3] dark:text-[#2997FF] pt-0.5">
                 {eventInfo?.name}
               </p>
               <h1 className="text-[23px] font-bold tracking-[-0.02em]" data-testid="install-title">
@@ -258,8 +305,8 @@ export const GuestInstallPage: React.FC = () => {
                     ? 'यो डिभाइसमा तपाईंको नाम सुरक्षित रूपमा लक भएको छ'
                     : 'Your identity is permanently locked to this device'
                   : lang === 'ne'
-                    ? 'आफ्नो नाम लेख्नुहोस् वा समूह छान्नुहोस्'
-                    : 'Enter your name or choose your group'}
+                    ? 'नाम लेख्नुहोस् वा समूह छानी फोटो खिच्नुहोस्'
+                    : 'Enter your name or tap a group — zero login'}
               </p>
             </div>
 
@@ -346,6 +393,11 @@ export const GuestInstallPage: React.FC = () => {
                 <Camera className="w-5 h-5" />
                 <span>{lang === 'ne' ? 'फोटो खिच्न सुरु गर्नुहोस्' : 'Start Taking Photos'}</span>
               </PrimaryButton>
+              <p className="text-center text-[11px] text-[#86868B] font-medium">
+                {lang === 'ne'
+                  ? '✓ एप डाउनलोड पर्दैन · ✓ लगइन पर्दैन · २ सेकेन्डमा सुरु'
+                  : '✓ No app store · ✓ No login · Starts in 2 seconds'}
+              </p>
 
               {!isInstalled && (
                 <button
@@ -408,6 +460,21 @@ export const GuestInstallPage: React.FC = () => {
                   <ChevronRight className="w-4 h-4 shrink-0" />
                 </button>
               </div>
+
+              {/* Viral Table Multiplier: 1 guest shares with their whole wedding table! */}
+              <button
+                type="button"
+                onClick={() => void handleInviteTable()}
+                data-testid="invite-table-btn"
+                className="w-full min-h-[40px] px-3 rounded-[14px] border border-dashed border-[#25D366]/45 bg-[#25D366]/8 hover:bg-[#25D366]/14 text-[#15803D] dark:text-[#4ADE80] text-[12.5px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition"
+              >
+                <Share2 className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {lang === 'ne'
+                    ? 'टेबलका साथी र परिवारलाई लिंक पठाउनुहोस्'
+                    : 'Share Camera Link with Your Table'}
+                </span>
+              </button>
             </div>
           </GlassCard>
         )}

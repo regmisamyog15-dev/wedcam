@@ -146,42 +146,102 @@ export const OwnerUploadersTab: React.FC<{
 export const OwnerQrPrintTab: React.FC<{
   coupleNames: string;
   qrUrl: string;
+  guestShareUrl?: string;
   unlocked: boolean;
-}> = ({ coupleNames, qrUrl, unlocked }) => (
-  <div className="space-y-4" data-testid="printable-qr-section">
-    <div className="flex items-center justify-between print:hidden">
-      <p className="text-sm text-neutral-600 dark:text-neutral-400">
-        Print these A4 table cards so guests can scan and install the Wedding Camera at their tables.
-      </p>
-      <PrimaryButton type="button" disabled={!unlocked} onClick={() => window.print()}>
-        <Printer className="w-4 h-4" /> Print A4 Table Cards
-      </PrimaryButton>
-    </div>
-    {!unlocked ? (
-      <StateBanner
-        type="error"
-        title="Payment Confirmation Required"
-        subtitle="Printable A4 QR cards unlock once payment_confirmed or test_mode is enabled."
-      />
-    ) : (
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 bg-white text-black p-8 rounded-3xl border border-black/15 shadow-sm">
-        {[1, 2, 3, 4].map((tableNum) => (
-          <div
-            key={tableNum}
-            className="border-2 border-[#C97A63]/40 rounded-3xl p-6 flex flex-col items-center text-center space-y-3"
-          >
-            <span className="text-xs font-semibold uppercase tracking-widest text-[#C97A63]">
-              Every Guest Is a Photographer • प्रत्येक पाहुना फोटोग्राफर
-            </span>
-            <h3 className="text-2xl font-bold">{coupleNames}</h3>
-            {qrUrl && <img src={qrUrl} alt="Table QR" className="w-44 h-44" />}
-            <p className="text-sm font-medium">Scan to Install Our Wedding Camera &amp; Snap Photos All Night!</p>
-            <p className="text-xs text-neutral-600">
-              स्क्यान गरी विवाह क्यामेरा होम स्क्रिनमा राख्नुहोस् र फोटो खिच्नुहोस्!
-            </p>
-          </div>
-        ))}
+}> = ({ coupleNames, qrUrl, guestShareUrl, unlocked }) => {
+  const placementCards = [
+    {
+      spot: 'Table Tent · टेबल कार्ड',
+      headlineEn: 'Catch Us From Your POV!',
+      headlineNe: 'आफ्नो आँखाबाट विवाह कैद गर्नुहोस्!',
+      subEn: 'Scan to snap candids & 4-Strip Photo Booth shots — No App · No Login · 2 Seconds',
+      subNe: 'एप डाउनलोड पर्दैन · सिधै स्क्यान गरी फोटो र ४-स्ट्रिप बुथ खिच्नुहोस्!'
+    },
+    {
+      spot: 'Dining & Drinks · खानपिन काउन्टर',
+      headlineEn: 'Waiting? Snap Your Table!',
+      headlineNe: 'पर्खिँदै हुनुहुन्छ? साथीहरूसँग फोटो खिच्नुहोस्!',
+      subEn: 'Point your phone camera here. Every photo goes straight to the wedding album.',
+      subNe: 'फोनको क्यामेरा यहाँ देखाउनुहोस् — फोटो सिधै विवाहको एल्बममा पुग्छ।'
+    },
+    {
+      spot: 'Mirror Selfie · ऐना स्टिकर',
+      headlineEn: 'Looking Stunning Tonight!',
+      headlineNe: 'आज धेरै राम्रो देखिनुभएको छ!',
+      subEn: 'Scan for Vintage 35mm & Dog filters — share your outfit look with the couple.',
+      subNe: 'भिन्टेज र रमाइला फिल्टरमा सेल्फी खिची जोडीलाई उपहार दिनुहोस्।'
+    },
+    {
+      spot: 'Dance Floor · नाचगान क्षेत्र',
+      headlineEn: 'Capture the Dance Chaos!',
+      headlineNe: 'नाचगानका रमाइला पल नछुटाउनुहोस्!',
+      subEn: 'Snap candid dance moves our photographer might miss. Instant upload, no app needed!',
+      subNe: 'एप चाहिँदैन — स्क्यान गरी तुरुन्तै रमाइला पलहरू खिच्नुहोस्!'
+    }
+  ];
+
+  const handleWhatsAppBlast = () => {
+    if (!guestShareUrl) return;
+    const text = `📸 You're invited to ${coupleNames}'s Wedding Camera!\nTap to snap candid photos, 4-Strip Photo Booth shots & sign their Eternal Blessings — no app or login needed:\n${guestShareUrl}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+  };
+
+  return (
+    <div className="space-y-4" data-testid="printable-qr-section">
+      <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
+        <p className="text-sm text-neutral-600 dark:text-neutral-400">
+          High-conversion table, bar, mirror &amp; dance-floor QR cards — designed for maximum guest scans.
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          {guestShareUrl && (
+            <button
+              type="button"
+              onClick={handleWhatsAppBlast}
+              data-testid="owner-whatsapp-blast-btn"
+              className="min-h-[42px] px-4 rounded-2xl bg-[#25D366] hover:bg-[#1FB858] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition"
+            >
+              <span>Share in Family WhatsApp</span>
+            </button>
+          )}
+          <PrimaryButton type="button" disabled={!unlocked} onClick={() => window.print()}>
+            <Printer className="w-4 h-4" /> Print A4 QR Pack
+          </PrimaryButton>
+        </div>
       </div>
-    )}
-  </div>
-);
+      {!unlocked ? (
+        <StateBanner
+          type="error"
+          title="Payment Confirmation Required"
+          subtitle="Printable A4 QR cards unlock once payment_confirmed or test_mode is enabled."
+        />
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 bg-white text-black p-8 rounded-3xl border border-black/15 shadow-sm">
+          {placementCards.map((card, idx) => (
+            <div
+              key={idx}
+              className="border-2 border-[#C97A63]/45 rounded-3xl p-6 flex flex-col items-center text-center space-y-2.5"
+            >
+              <span className="px-3 py-0.5 rounded-full bg-[#FAF3ED] text-[10px] font-bold uppercase tracking-widest text-[#B5654D]">
+                {card.spot}
+              </span>
+              <h3 className="text-xl font-bold tracking-tight">{coupleNames}</h3>
+              <p className="text-[14px] font-bold text-[#1D1D1F]">{card.headlineEn}</p>
+              {qrUrl && (
+                <div className="p-2 bg-white rounded-2xl border border-black/10">
+                  <img src={qrUrl} alt={`QR Card ${idx + 1}`} className="w-44 h-44" />
+                </div>
+              )}
+              <p className="text-[12px] font-semibold text-[#1D1D1F] leading-snug max-w-[260px]">{card.subEn}</p>
+              <p className="text-[11px] text-neutral-600 leading-snug max-w-[260px]">
+                {card.headlineNe} — {card.subNe}
+              </p>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                ✓ Point Phone Camera · No App Store · No Login
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};

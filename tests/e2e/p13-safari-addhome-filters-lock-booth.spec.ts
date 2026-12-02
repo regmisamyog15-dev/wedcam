@@ -39,9 +39,11 @@ test('Phase 13: Safari Add-to-Home navbar button, permanent device identity lock
   const slug = created.event.slug || created.event.id;
   const guestToken = created.guest_token;
 
-  // 3. Enter name once -> proceed -> verify PERMANENT device lock across reload & QR re-entry
+  // 3. Enter name once -> proceed -> verify live social proof, table share button, and PERMANENT device lock
   await page.goto(`/w/${slug}?t=${encodeURIComponent(guestToken)}`);
   await expect(page.getByTestId('install-title')).toBeVisible();
+  await expect(page.getByTestId('live-social-proof-pill')).toContainText(/first photographer/i);
+  await expect(page.getByTestId('invite-table-btn')).toBeVisible();
   await page.getByTestId('guest-name-input').fill('Aarav Sharma');
   await page.getByTestId('continue-camera-btn').click();
   await expect(page.getByTestId('shutter-btn')).toBeVisible();
@@ -105,4 +107,10 @@ test('Phase 13: Safari Add-to-Home navbar button, permanent device identity lock
   // Wait for all 4 countdown shots + 4 studio flashes to finish!
   await expect(page.getByTestId('captured-count-badge')).toHaveText('4', { timeout: 18000 });
   await expect(page.getByTestId('instant-camera-root')).toHaveAttribute('data-booth-flashes', '4');
+
+  // 6. Verify live social proof now reflects active guest + uploaded photos on GuestInstallPage
+  await page.goto(`/w/${slug}?t=${encodeURIComponent(guestToken)}`);
+  await expect(page.getByTestId('live-social-proof-pill')).toContainText(/guest/i);
+  await expect(page.getByTestId('device-locked-badge')).toBeVisible();
+  await page.screenshot({ path: path.join(screenshotsDir, '14-device-locked-guest-390x844.png') });
 });

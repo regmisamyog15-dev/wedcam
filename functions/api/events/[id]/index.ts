@@ -45,6 +45,14 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         )
       : null;
 
+  // Lightweight live social proof counts (active guests & shared moments)
+  const statsRow = await env.DB.prepare(
+    `SELECT COUNT(*) AS photo_count, COUNT(DISTINCT uploader_name) AS guest_count
+     FROM photos WHERE event_id = ? AND status != 'deleted'`
+  )
+    .bind(eventId)
+    .first<{ photo_count: number; guest_count: number }>();
+
   return jsonResponse({
     event: {
       id: event.id,
@@ -60,6 +68,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       payment_confirmed: !!event.payment_confirmed,
       test_mode: !!event.test_mode,
       expires_at: event.expires_at
+    },
+    stats: {
+      active_guests: Number(statsRow?.guest_count || 0),
+      total_photos: Number(statsRow?.photo_count || 0)
     },
     session: verifiedPayload
       ? {

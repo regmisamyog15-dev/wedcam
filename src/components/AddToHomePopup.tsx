@@ -144,6 +144,14 @@ export const AddToHomePopup: React.FC<{
               </p>
             </div>
           ))}
+          {isBottomShare && (
+            <div className="pt-1 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between text-[11px] text-[#6E6E73] dark:text-[#A1A1A6]">
+              <span>{isNe ? '"Open as Web App" अन राख्नुहोस्' : 'Keep "Open as Web App" ON'}</span>
+              <span className="px-1.5 py-0.5 rounded-full bg-[#34C759]/15 text-[#248A3D] dark:text-[#30D158] font-bold text-[10px]">
+                ON
+              </span>
+            </div>
+          )}
         </div>
 
         {onStartPhotos ? (

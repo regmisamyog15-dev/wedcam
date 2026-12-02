@@ -13,10 +13,14 @@ import {
   ChevronRight,
   Sparkles,
   Heart,
-  X
+  X,
+  Download,
+  Share2
 } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
-import { absorbUrlTokens, getLockedDeviceIdentity, getStoredSession } from '../lib/session';
+import { absorbUrlTokens, getLockedDeviceIdentity, getStoredSession, isStandaloneMode } from '../lib/session';
+import { AddToHomePopup } from '../components/AddToHomePopup';
+import { usePwaInstall } from '../lib/pwaInstall';
 import {
   LocalPhotoRecord,
   getLocalPhotosForEvent,
@@ -121,7 +125,35 @@ export const InstantCameraPage: React.FC = () => {
   const [dogModelReady, setDogModelReady] = useState(false);
   const [dogFaceDetected, setDogFaceDetected] = useState(false);
   const [showSeeLikesHook, setShowSeeLikesHook] = useState(false);
+  const [showCameraAddHome, setShowCameraAddHome] = useState(false);
   const prevUploadedRef = useRef<number>(0);
+  const { canOneClickInstall, isInstalled, triggerInstall } = usePwaInstall();
+
+  const handlePinFromCamera = async () => {
+    if (canOneClickInstall) {
+      const outcome = await triggerInstall();
+      if (outcome !== 'unavailable') return;
+    }
+    setShowCameraAddHome(true);
+  };
+
+  const handleShareTableFromCamera = async () => {
+    const stored = getStoredSession(eventId);
+    const shareUrl = `${window.location.origin}/w/${eventId}${stored?.token ? `?t=${encodeURIComponent(stored.token)}` : ''}`;
+    const text =
+      lang === 'ne'
+        ? '📸 हाम्रो विवाह क्यामेरामा जोडिनुहोस् — एप डाउनलोड पर्दैन, सिधै फोटो र ४-स्ट्रिप बुथ खिच्नुहोस्!'
+        : '📸 Snap candid photos & 4-Strip Photo Booth shots at this wedding — no app or login needed!';
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'WedCam Wedding Camera', text, url: shareUrl });
+        return;
+      } catch {
+        // Fall back to WhatsApp
+      }
+    }
+    window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${shareUrl}`)}`, '_blank', 'noopener,noreferrer');
+  };
 
   const clearBurstTimers = useCallback(() => {
     if (burstDelayRef.current) {
@@ -851,13 +883,13 @@ export const InstantCameraPage: React.FC = () => {
           </div>
         )}
 
-        {/* Post-Upload Glowing "See Likes" Hook Pill (never collides with Dog pill) */}
-        {showSeeLikesHook && activeFilter !== 'dog' && !showVintagePopup && !showToolsTray && (
+        {/* Post-Upload Glowing "Photo Live + Likes + Pin + Share Table" Hook Pill */}
+        {showSeeLikesHook && activeFilter !== 'dog' && boothStep === null && !showVintagePopup && !showToolsTray && (
           <div
             data-testid="camera-see-likes-hook"
-            className="absolute top-4 left-1/2 -translate-x-1/2 z-30 max-w-[260px]"
+            className="absolute top-4 left-1/2 -translate-x-1/2 z-30 max-w-[calc(100%-5.5rem)]"
           >
-            <div className="rounded-full bg-black/80 backdrop-blur-xl border border-rose-400/45 pl-1.5 pr-2 py-1 shadow-2xl flex items-center gap-1.5">
+            <div className="rounded-full bg-black/82 backdrop-blur-xl border border-rose-400/45 pl-1.5 pr-1.5 py-1 shadow-2xl flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => navigate(`/w/${eventId}/album?view=my-likes`)}
@@ -866,9 +898,29 @@ export const InstantCameraPage: React.FC = () => {
                 <span className="w-6 h-6 rounded-full bg-gradient-to-tr from-[#FE2C55] to-[#FF9500] flex items-center justify-center shrink-0 shadow-[0_0_10px_rgba(254,44,85,0.8)] animate-pulse">
                   <Heart className="w-3 h-3 fill-white text-white" />
                 </span>
-                <span className="text-[11px] font-bold text-white leading-tight truncate">
-                  {lang === 'ne' ? 'लाइकहरू हेर्नुहोस् →' : 'See your likes →'}
+                <span className="text-[11px] font-bold text-white leading-tight whitespace-nowrap">
+                  {lang === 'ne' ? 'लाइक हेर्नुहोस्' : 'Saved! Likes'}
                 </span>
+              </button>
+              {!isInstalled && !isStandaloneMode() && (
+                <button
+                  type="button"
+                  data-testid="camera-pin-home-btn"
+                  onClick={() => void handlePinFromCamera()}
+                  className="px-2 py-0.5 rounded-full bg-[#0071E3] text-white text-[10px] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer active:scale-95 transition"
+                >
+                  <Download className="w-2.5 h-2.5" />
+                  <span>{lang === 'ne' ? 'पिन' : 'Pin'}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                data-testid="camera-invite-table-btn"
+                onClick={() => void handleShareTableFromCamera()}
+                aria-label="Share with table"
+                className="w-6 h-6 rounded-full bg-[#25D366]/25 text-[#4ADE80] flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition"
+              >
+                <Share2 className="w-3 h-3" />
               </button>
               <button
                 type="button"
@@ -1254,6 +1306,13 @@ export const InstantCameraPage: React.FC = () => {
           guestName={guestName}
           setGuestName={setGuestName}
           onSaved={() => setNeedsNamePrompt(false)}
+        />
+      )}
+      {showCameraAddHome && (
+        <AddToHomePopup
+          coupleNames="Wedding Camera"
+          fullScreenBackdrop
+          onClose={() => setShowCameraAddHome(false)}
         />
       )}
     </div>

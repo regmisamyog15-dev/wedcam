@@ -244,7 +244,14 @@ export const OwnerDashboardPage: React.FC = () => {
         )}
 
         {activeTab === 'uploaders' && <OwnerUploadersTab uploaders={uploaders} renameTarget={renameTarget} setRenameTarget={setRenameTarget} onMutate={mutateOwner} />}
-        {activeTab === 'qr' && <OwnerQrPrintTab coupleNames={event.couple_names} qrUrl={qrUrl} unlocked={event.payment_confirmed || event.test_mode} />}
+        {activeTab === 'qr' && (
+          <OwnerQrPrintTab
+            coupleNames={event.couple_names}
+            qrUrl={qrUrl}
+            guestShareUrl={`${window.location.origin}${data.guest_url}`}
+            unlocked={event.payment_confirmed || event.test_mode}
+          />
+        )}
         {activeTab === 'covers' && <ThumbnailStudioCard ceremonyScope={event.id} showDirectoryGroup />}
       </main>
     </div>
