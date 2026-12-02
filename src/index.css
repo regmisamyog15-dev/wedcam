@@ -21,6 +21,10 @@
 }
 
 /* Apple iOS 18 Material & Specular Border Utilities */
+.editorial-serif {
+  font-family: "Iowan Old Style", "New York", "Palatino Linotype", Palatino, Georgia, "Noto Serif Devanagari", serif;
+}
+
 .apple-glass-nav {
   backdrop-filter: saturate(180%) blur(24px);
   -webkit-backdrop-filter: saturate(180%) blur(24px);
