@@ -1,23 +1,22 @@
 import { verifyGuestToken, sha256Hex, timingSafeEqualHex } from '../../../lib/crypto';
+import { findEventByIdOrSlug } from '../../../lib/eventLookup';
 import {
   jsonResponse,
   errorResponse,
   detectImageMagicBytes,
   parseCookies
 } from '../../../lib/security';
-import { Env, EventRow, PhotoRow } from '../../../lib/types';
+import { Env, PhotoRow } from '../../../lib/types';
 import { putBlob } from '../../../lib/blobStore';
 
 const MAX_HD_BYTES = 35 * 1024 * 1024; // 35 MB ceiling for HD original
 
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { env, params, request } = context;
-  const eventId = String(params.id || '');
-  const event = await env.DB.prepare('SELECT * FROM events WHERE id = ?')
-    .bind(eventId)
-    .first<EventRow>();
+  const event = await findEventByIdOrSlug(env, String(params.id || ''));
 
   if (!event) return errorResponse('Event not found', 404);
+  const eventId = event.id;
   if (!event.hd_enabled) {
     return errorResponse('HD uploads are disabled for this event', 403, 'HD_DISABLED');
   }
@@ -76,7 +75,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const updated = await env.DB.prepare('SELECT * FROM photos WHERE id = ?')
       .bind(photo.id)
       .first<PhotoRow>();
-    return jsonResponse({ photo: updated, duplicate: false, note: 'stored_tier1_free_tier' });
+    return jsonResponse({ photo: updated, duplicate: false, note: 'stored_tier1_copy' });
   }
 
   await putBlob(env, hdKey, buffer, mime);

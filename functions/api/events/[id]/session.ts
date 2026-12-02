@@ -1,16 +1,16 @@
 import { GuestSessionSchema } from '../../../lib/schemas';
 import { generateId128, sha256Hex, signGuestToken, verifyGuestToken } from '../../../lib/crypto';
+import { findEventByIdOrSlug } from '../../../lib/eventLookup';
 import { jsonResponse, errorResponse } from '../../../lib/security';
-import { Env, EventRow } from '../../../lib/types';
+import { Env } from '../../../lib/types';
 
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { env, params, request } = context;
-  const eventId = String(params.id || '');
-  const event = await env.DB.prepare('SELECT * FROM events WHERE id = ?')
-    .bind(eventId)
-    .first<EventRow>();
+  const rawId = String(params.id || '');
+  const event = await findEventByIdOrSlug(env, rawId);
 
   if (!event) return errorResponse('Event not found', 404, 'NOT_FOUND');
+  const eventId = event.id;
 
   let body: unknown;
   try {
@@ -63,6 +63,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     display_name: cleanName,
     consent_face: !!consent_face,
     install_token: installToken,
-    manifest_url: `/api/events/${eventId}/manifest.webmanifest?it=${encodeURIComponent(installToken)}`
+    manifest_url: `/api/events/${rawId}/manifest.webmanifest?it=${encodeURIComponent(installToken)}`
   });
 };

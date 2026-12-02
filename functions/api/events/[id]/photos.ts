@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { verifyGuestToken, sha256Hex, timingSafeEqualHex } from '../../../lib/crypto';
+import { findEventByIdOrSlug } from '../../../lib/eventLookup';
 import { jsonResponse, errorResponse, parseCookies } from '../../../lib/security';
-import { Env, EventRow, PhotoRow } from '../../../lib/types';
+import { Env, PhotoRow } from '../../../lib/types';
 import { deleteBlob } from '../../../lib/blobStore';
 
 const DeletePhotosSchema = z.object({
@@ -11,21 +12,25 @@ const DeletePhotosSchema = z.object({
   uploader_name: z.string().max(60).optional()
 });
 
+function normalizeGuestName(name: string): string {
+  return name.replace(/&amp;/g, '&').trim();
+}
+
 function isPhotoOwnedByGuest(p: PhotoRow, guestSid: string, guestName: string): boolean {
+  const normGuest = normalizeGuestName(guestName);
+  const normUploader = normalizeGuestName(p.uploader_name || '');
   return Boolean(
     (guestSid && p.session_id && p.session_id === guestSid) ||
-      (guestName && p.uploader_name === guestName)
+      (normGuest && normUploader === normGuest)
   );
 }
 
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, params, request } = context;
-  const eventId = String(params.id || '');
-  const event = await env.DB.prepare('SELECT * FROM events WHERE id = ?')
-    .bind(eventId)
-    .first<EventRow>();
+  const event = await findEventByIdOrSlug(env, String(params.id || ''));
 
   if (!event) return errorResponse('Event not found', 404);
+  const eventId = event.id;
 
   const url = new URL(request.url);
   const token = url.searchParams.get('t') || request.headers.get('X-Guest-Token') || '';
@@ -48,7 +53,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   }
 
   const uploaderFilter = url.searchParams.get('uploader') || '';
-  const guestName = verifiedGuest?.name || url.searchParams.get('guest_name') || '';
+  const guestName = normalizeGuestName(verifiedGuest?.name || url.searchParams.get('guest_name') || '');
   const guestSid = verifiedGuest?.sid || '';
 
   let photos: PhotoRow[] = [];
@@ -79,7 +84,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
        WHERE event_id = ? AND status != 'deleted'
          AND (
            (? != '' AND session_id = ?)
-           OR (? != '' AND uploader_name = ?)
+           OR (? != '' AND TRIM(REPLACE(uploader_name, '&amp;', '&')) = ?)
          )
        ORDER BY captured_at DESC LIMIT 200`
     )
@@ -98,6 +103,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   });
 
   return jsonResponse({
+    event_id: event.id,
+    slug: event.slug || null,
     gallery_state: event.gallery_state,
     face_search_enabled: !!event.face_search_enabled,
     hd_enabled: !!event.hd_enabled,
@@ -117,12 +124,10 @@ async function purgePhotoRow(env: Env, p: PhotoRow): Promise<void> {
 
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
   const { env, params, request } = context;
-  const eventId = String(params.id || '');
-  const event = await env.DB.prepare('SELECT * FROM events WHERE id = ?')
-    .bind(eventId)
-    .first<EventRow>();
+  const event = await findEventByIdOrSlug(env, String(params.id || ''));
 
   if (!event) return errorResponse('Event not found', 404);
+  const eventId = event.id;
 
   const token = request.headers.get('X-Guest-Token') || '';
   const verifiedGuest = token ? await verifyGuestToken(token, event.token_secret, eventId) : null;
@@ -133,7 +138,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
   if (!parsed.success) return errorResponse('Invalid delete payload', 400);
 
   const body = parsed.data;
-  const guestName = verifiedGuest.name || body.uploader_name || '';
+  const guestName = normalizeGuestName(verifiedGuest.name || body.uploader_name || '');
   const guestSid = verifiedGuest.sid || '';
 
   if (body.photo_id) {
@@ -168,7 +173,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
   if (body.delete_all_mine) {
     const mine = await env.DB.prepare(
       `SELECT * FROM photos WHERE event_id = ? AND status != 'deleted'
-       AND ((? != '' AND session_id = ?) OR (? != '' AND uploader_name = ?))`
+       AND ((? != '' AND session_id = ?) OR (? != '' AND TRIM(REPLACE(uploader_name, '&amp;', '&')) = ?))`
     )
       .bind(eventId, guestSid, guestSid, guestName, guestName)
       .all<PhotoRow>();

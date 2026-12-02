@@ -1,15 +1,14 @@
 import { sha256Hex, timingSafeEqualHex } from '../../../lib/crypto';
+import { findEventByIdOrSlug } from '../../../lib/eventLookup';
 import { jsonResponse, errorResponse, parseCookies } from '../../../lib/security';
-import { Env, EventRow } from '../../../lib/types';
+import { Env } from '../../../lib/types';
 
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { env, params, request } = context;
-  const eventId = String(params.id || '');
-  const event = await env.DB.prepare('SELECT * FROM events WHERE id = ?')
-    .bind(eventId)
-    .first<EventRow>();
+  const event = await findEventByIdOrSlug(env, String(params.id || ''));
 
   if (!event) return errorResponse('Event not found', 404);
+  const eventId = event.id;
 
   let body: { key?: string } = {};
   try {

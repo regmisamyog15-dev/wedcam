@@ -11,6 +11,7 @@ import {
   CalendarHeart
 } from 'lucide-react';
 import { SiteNavbar } from '../components/SiteNavbar';
+import { SiteFooter } from '../components/SiteFooter';
 import { GlassCard } from '../design/components';
 import { useI18n } from '../lib/i18n';
 import {
@@ -379,26 +380,7 @@ export const AskAiPage: React.FC = () => {
         </div>
       </main>
 
-      {/* Discreet Footer (Admin stays strictly in footer) */}
-      <footer className="py-6 px-4 text-center text-[11px] text-[#86868B] border-t border-black/[0.05] dark:border-white/[0.07]">
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          <Link to="/" className="hover:text-[#1D1D1F] dark:hover:text-white transition no-underline">
-            Home
-          </Link>
-          <span>•</span>
-          <Link to="/why" className="hover:text-[#1D1D1F] dark:hover:text-white transition no-underline">
-            Why WedCam
-          </Link>
-          <span>•</span>
-          <Link to="/admin" className="hover:text-[#1D1D1F] dark:hover:text-white transition no-underline">
-            Admin
-          </Link>
-          <span>•</span>
-          <Link to="/debug/capabilities" className="hover:text-[#1D1D1F] dark:hover:text-white transition no-underline">
-            Device Check
-          </Link>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 };

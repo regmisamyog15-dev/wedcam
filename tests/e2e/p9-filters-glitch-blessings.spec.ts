@@ -26,6 +26,7 @@ test('Glitch regression: private collecting gallery + Story ring render guest up
 
   // 2. Upload 3 photos using the shared event token (reproduces session_id: null!)
   const jpegBuf = Buffer.from(TINY_JPEG_BASE64, 'base64');
+  const uploadedPhotoIds: string[] = [];
   for (let i = 1; i <= 3; i++) {
     const up = await request.post(`/api/events/${eventId}/upload`, {
       headers: {
@@ -43,7 +44,15 @@ test('Glitch regression: private collecting gallery + Story ring render guest up
       data: jpegBuf
     });
     expect(up.status()).toBe(201);
+    const upJson = await up.json();
+    uploadedPhotoIds.push(upJson.photo.id);
   }
+
+  // Verify legacy HTML-escaped guest_name ("Auntie &amp; Family") normalizes to "Auntie & Family" -> 200 OK
+  const ampFileRes = await request.get(
+    `/api/photos/${uploadedPhotoIds[0]}/file?t=${encodeURIComponent(sharedGuestToken)}&guest_name=${encodeURIComponent('Auntie &amp; Family')}`
+  );
+  expect(ampFileRes.status()).toBe(200);
 
   // 3. Seed local guest session with displayName = 'Auntie & Family' & shared token (no sid)
   await page.goto(`/e/${eventId}?t=${encodeURIComponent(sharedGuestToken)}`);

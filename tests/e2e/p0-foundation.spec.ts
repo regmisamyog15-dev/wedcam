@@ -23,7 +23,7 @@ test('Phase 1 event creation, dynamic PWA manifest with signed install token, an
 
   await expect(page.getByTestId('event-created-card')).toBeVisible();
   const ownerUrlText = await page.getByTestId('owner-url').textContent();
-  expect(ownerUrlText).toContain('/owner?key=');
+  expect(ownerUrlText).toMatch(/\/w\/rohan-maya[^/]*\/manage\?key=/);
 
   // Navigate to Guest QR Landing
   await page.getByTestId('open-guest-flow-btn').click();
@@ -56,7 +56,7 @@ test('Phase 1 event creation, dynamic PWA manifest with signed install token, an
   expect(manifest.short_name.length).toBeLessThanOrEqual(12);
   expect(manifest.display).toBe('standalone');
   expect(manifest.orientation).toBe('portrait');
-  expect(manifest.scope).toMatch(/^\/e\/[0-9a-f]{32}\/$/);
+  expect(manifest.scope).toMatch(/^\/w\/rohan-maya[^/]*\/$/);
   expect(manifest.start_url).toContain('/camera?it=');
   expect(manifest.icons.length).toBeGreaterThanOrEqual(3);
 });

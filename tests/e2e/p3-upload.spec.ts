@@ -31,7 +31,7 @@ test('Phase 3 Upload Engine: auto-uploads Tier 1, enforces idempotency on duplic
   });
 
   // Verify idempotency directly against /api/events/:id/upload with same client_id
-  const eventId = page.url().split('/e/')[1]?.split('/')[0];
+  const eventId = page.url().match(/\/[ew]\/([^/?#]+)/)?.[1];
   expect(eventId).toBeTruthy();
 
   const storedSession = await page.evaluate((id) => {

@@ -1,15 +1,17 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import QRCode from 'qrcode';
-import { Check, EyeOff, Trash2, Download, HardDrive, ExternalLink, ScanFace, Tv, SlidersHorizontal } from 'lucide-react';
+import { Check, EyeOff, Trash2, Download, HardDrive, ExternalLink, ScanFace, Tv, SlidersHorizontal, Image as ImageIcon } from 'lucide-react';
 import { GlassBar, GlassCard, PrimaryButton, StateBanner, AppleBackButton, AppleSwitch } from '../design/components';
 import { downloadEventZipInBrowser } from '../lib/zipExport';
 import { rescanMissingFacesForOwner } from '../lib/faceEngine';
 import { OwnerPhoto, OwnerPhotoGrid, OwnerUploadersTab, OwnerQrPrintTab } from '../components/OwnerSections';
+import { ThumbnailStudioCard } from '../components/ThumbnailStudioCard';
 
 interface OwnerDashboardData {
   event: {
     id: string;
+    slug?: string | null;
     name: string;
     couple_names: string;
     event_date: string;
@@ -37,7 +39,7 @@ export const OwnerDashboardPage: React.FC = () => {
   const [data, setData] = useState<OwnerDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'pending' | 'published' | 'rejected_blur' | 'hidden' | 'uploaders' | 'qr'>('pending');
+  const [activeTab, setActiveTab] = useState<'pending' | 'published' | 'rejected_blur' | 'hidden' | 'uploaders' | 'qr' | 'covers'>('pending');
   const [selectedUploader, setSelectedUploader] = useState<string>('ALL');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [qrUrl, setQrUrl] = useState<string>('');
@@ -56,7 +58,7 @@ export const OwnerDashboardPage: React.FC = () => {
           body: JSON.stringify({ key: keyFromUrl })
         });
         if (!authRes.ok) throw new Error('Invalid owner key');
-        window.history.replaceState({}, '', `/e/${eventId}/owner`);
+        window.history.replaceState({}, '', `/w/${eventId}/manage`);
       }
       const res = await fetch(`/api/events/${eventId}/owner`);
       const json = (await res.json()) as OwnerDashboardData & { error?: string };
@@ -115,10 +117,10 @@ export const OwnerDashboardPage: React.FC = () => {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <PrimaryButton type="button" variant="secondary" onClick={() => navigate(`/e/${eventId}/live?t=${encodeURIComponent(data.guest_token)}`)} data-testid="owner-live-wall-btn">
+          <PrimaryButton type="button" variant="secondary" onClick={() => navigate(`/w/${eventId}/live?t=${encodeURIComponent(data.guest_token)}`)} data-testid="owner-live-wall-btn">
             <Tv className="w-4 h-4" /> Live Wall
           </PrimaryButton>
-          <PrimaryButton type="button" variant="secondary" onClick={() => navigate(`/e/${eventId}/gallery?t=${encodeURIComponent(data.guest_token)}`)} data-testid="owner-preview-gallery-btn">
+          <PrimaryButton type="button" variant="secondary" onClick={() => navigate(`/w/${eventId}/album?t=${encodeURIComponent(data.guest_token)}`)} data-testid="owner-preview-gallery-btn">
             <ExternalLink className="w-4 h-4" /> Guest Album
           </PrimaryButton>
           <PrimaryButton type="button" variant="accent" data-testid="publish-gallery-btn" onClick={() => mutateOwner({ action: 'settings', gallery_state: 'published', approve_all_pending: true })}>
@@ -210,9 +212,13 @@ export const OwnerDashboardPage: React.FC = () => {
               ['rejected_blur', `Rejected Blur (${photos.filter((p) => p.status === 'rejected_blur').length})`],
               ['hidden', `Hidden (${photos.filter((p) => p.status === 'hidden').length})`],
               ['uploaders', `Uploaders (${uploaders.length})`],
-              ['qr', 'Printable A4 QR Cards']
+              ['qr', 'Printable A4 QR Cards'],
+              ['covers', 'Cover Thumbnails']
             ] as const).map(([k, l]) => (
-              <button key={k} type="button" data-testid={`tab-${k}`} onClick={() => setActiveTab(k)} className={`min-h-[34px] px-3.5 rounded-xl text-[13px] font-semibold transition cursor-pointer ${activeTab === k ? 'bg-white dark:bg-[#2C2C2E] text-[#1D1D1F] dark:text-white shadow-xs' : 'text-[#86868B] hover:text-[#1D1D1F] dark:hover:text-white'}`}>{l}</button>
+              <button key={k} type="button" data-testid={`tab-${k}`} onClick={() => setActiveTab(k)} className={`min-h-[34px] px-3.5 rounded-xl text-[13px] font-semibold transition cursor-pointer inline-flex items-center gap-1.5 ${activeTab === k ? 'bg-white dark:bg-[#2C2C2E] text-[#1D1D1F] dark:text-white shadow-xs' : 'text-[#86868B] hover:text-[#1D1D1F] dark:hover:text-white'}`}>
+                {k === 'covers' && <ImageIcon className="w-3.5 h-3.5" />}
+                <span>{l}</span>
+              </button>
             ))}
           </div>
           <select value={selectedUploader} onChange={(e) => setSelectedUploader(e.target.value)} aria-label="Filter by uploader" className="min-h-[38px] px-3.5 rounded-xl bg-white dark:bg-[#1C1C1E] border border-black/[0.08] dark:border-white/[0.1] text-[13px] font-medium">
@@ -239,6 +245,7 @@ export const OwnerDashboardPage: React.FC = () => {
 
         {activeTab === 'uploaders' && <OwnerUploadersTab uploaders={uploaders} renameTarget={renameTarget} setRenameTarget={setRenameTarget} onMutate={mutateOwner} />}
         {activeTab === 'qr' && <OwnerQrPrintTab coupleNames={event.couple_names} qrUrl={qrUrl} unlocked={event.payment_confirmed || event.test_mode} />}
+        {activeTab === 'covers' && <ThumbnailStudioCard ceremonyScope={event.id} showDirectoryGroup />}
       </main>
     </div>
   );

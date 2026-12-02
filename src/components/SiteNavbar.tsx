@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Sparkles, MessageCircle, PlayCircle } from 'lucide-react';
+import { Sparkles, MessageCircle, PlayCircle, MapPin } from 'lucide-react';
 import { LanguageToggle } from '../design/components';
 import { useI18n } from '../lib/i18n';
 import { WHATSAPP_NUMBER, getWhatsAppUrl } from '../lib/conciergeData';
@@ -11,6 +11,10 @@ export const SiteNavbar: React.FC = () => {
   const isNe = lang === 'ne';
 
   const isWhy = location.pathname === '/why';
+  const isVenues =
+    location.pathname.startsWith('/party-palace') ||
+    location.pathname.startsWith('/wedding-venues') ||
+    location.pathname.startsWith('/wedding-photographers');
   const isAsk = location.pathname === '/ask';
   const waHref = getWhatsAppUrl(undefined, lang);
 
@@ -52,12 +56,12 @@ export const SiteNavbar: React.FC = () => {
         {/* Single Responsive Nav Strip (inline center on desktop, sleek centered row on mobile) */}
         <nav
           aria-label="Primary navigation"
-          className="order-3 sm:order-2 w-full sm:w-auto flex items-center justify-center gap-1.5 pt-1.5 sm:pt-0 border-t border-black/[0.05] dark:border-white/[0.07] sm:border-t-0"
+          className="order-3 sm:order-2 w-full sm:w-auto flex items-center justify-center gap-1 sm:gap-1.5 pt-1.5 sm:pt-0 border-t border-black/[0.05] dark:border-white/[0.07] sm:border-t-0"
         >
           <Link
             to="/why"
             data-testid="nav-why-link"
-            className={`min-h-[32px] sm:min-h-[34px] px-3.5 rounded-full text-[12px] sm:text-[13px] font-semibold inline-flex items-center gap-1.5 no-underline transition whitespace-nowrap ${
+            className={`min-h-[32px] sm:min-h-[34px] px-3 sm:px-3.5 rounded-full text-[12px] sm:text-[13px] font-semibold inline-flex items-center gap-1.5 no-underline transition whitespace-nowrap ${
               isWhy
                 ? 'bg-[#1D1D1F] dark:bg-white text-white dark:text-[#1D1D1F]'
                 : 'bg-black/[0.04] sm:bg-transparent dark:bg-white/[0.08] sm:dark:bg-transparent text-[#424245] dark:text-[#D1D1D6] hover:bg-black/[0.06] dark:hover:bg-white/[0.1]'
@@ -67,9 +71,21 @@ export const SiteNavbar: React.FC = () => {
             <span>{isNe ? 'किन WedCam?' : 'Why WedCam'}</span>
           </Link>
           <Link
+            to="/party-palace-near-me"
+            data-testid="nav-venues-link"
+            className={`min-h-[32px] sm:min-h-[34px] px-3 sm:px-3.5 rounded-full text-[12px] sm:text-[13px] font-semibold inline-flex items-center gap-1.5 no-underline transition whitespace-nowrap ${
+              isVenues
+                ? 'bg-[#1D1D1F] dark:bg-white text-white dark:text-[#1D1D1F]'
+                : 'bg-black/[0.04] sm:bg-transparent dark:bg-white/[0.08] sm:dark:bg-transparent text-[#424245] dark:text-[#D1D1D6] hover:bg-black/[0.06] dark:hover:bg-white/[0.1]'
+            }`}
+          >
+            <MapPin className="w-3.5 h-3.5 shrink-0" />
+            <span>{isNe ? 'पार्टी प्यालेस' : 'Venues'}</span>
+          </Link>
+          <Link
             to="/ask"
             data-testid="nav-ask-link"
-            className={`min-h-[32px] sm:min-h-[34px] px-3.5 rounded-full text-[12px] sm:text-[13px] font-semibold inline-flex items-center gap-1.5 no-underline transition whitespace-nowrap ${
+            className={`min-h-[32px] sm:min-h-[34px] px-3 sm:px-3.5 rounded-full text-[12px] sm:text-[13px] font-semibold inline-flex items-center gap-1.5 no-underline transition whitespace-nowrap ${
               isAsk
                 ? 'bg-[#1D1D1F] dark:bg-white text-white dark:text-[#1D1D1F]'
                 : 'bg-black/[0.04] sm:bg-transparent dark:bg-white/[0.08] sm:dark:bg-transparent text-[#424245] dark:text-[#D1D1D6] hover:bg-black/[0.06] dark:hover:bg-white/[0.1]'

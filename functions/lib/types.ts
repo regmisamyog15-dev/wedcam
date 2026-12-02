@@ -11,6 +11,7 @@ export type PagesContext = EventContext<Env, string, Record<string, unknown>>;
 
 export interface EventRow {
   id: string;
+  slug?: string | null;
   name: string;
   couple_names: string;
   event_date: string;
@@ -61,4 +62,13 @@ export interface GuestbookRow {
   tag?: string;
   hearts?: number;
   created_at: string;
+}
+
+export interface MediaThumbnailRow {
+  id: string;
+  scope: string;
+  slug_key: string;
+  title: string;
+  image_data: string;
+  updated_at: string;
 }

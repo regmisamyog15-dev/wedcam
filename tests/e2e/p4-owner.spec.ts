@@ -10,7 +10,7 @@ test('Phase 4 Owner Dashboard: authenticates via private key, filters blurry pho
 
   const ownerUrlText = (await page.getByTestId('owner-url').textContent()) || '';
   const ownerPath = new URL(ownerUrlText.trim()).pathname + new URL(ownerUrlText.trim()).search;
-  const eventId = ownerPath.split('/e/')[1]?.split('/')[0];
+  const eventId = ownerPath.match(/\/[ew]\/([^/?#]+)/)?.[1];
 
   // Authenticate owner in browser -> sets HttpOnly cookie & strips ?key=
   await page.goto(ownerPath);

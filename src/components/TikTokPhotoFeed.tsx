@@ -114,7 +114,9 @@ export const TikTokPhotoFeed: React.FC<{
           </div>
         ) : (
           photos.map((photo, idx) => {
-            const imgSrc = buildPhotoFileUrl(photo.id, token, { guestName });
+            const imgSrc = buildPhotoFileUrl(photo.id, token, {
+              guestName: guestName || (photo.is_mine ? photo.uploader_name : undefined)
+            });
             const isConfirming = confirmDeleteId === photo.id;
             return (
               <section

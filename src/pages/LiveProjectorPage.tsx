@@ -33,7 +33,7 @@ export const LiveProjectorPage: React.FC = () => {
     setToken(activeToken);
     setGuestName(activeName);
 
-    const guestLanding = `${window.location.origin}/e/${eventId}${activeToken ? `?t=${encodeURIComponent(activeToken)}` : ''}`;
+    const guestLanding = `${window.location.origin}/w/${eventId}${activeToken ? `?t=${encodeURIComponent(activeToken)}` : ''}`;
     QRCode.toDataURL(guestLanding, { width: 180, margin: 1 }).then(setQrDataUrl).catch(() => {});
 
     try {
@@ -74,7 +74,7 @@ export const LiveProjectorPage: React.FC = () => {
       {/* Top Bar */}
       <div className="relative z-20 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <AppleBackButton to={`/e/${eventId}/gallery`} label="Gallery" dark />
+          <AppleBackButton to={`/w/${eventId}/album`} label="Gallery" dark />
           <div>
             <h1 className="text-xl font-bold tracking-tight">{coupleNames}</h1>
             <p className="text-xs text-white/60">Live Venue Photo Wall • Auto-updating</p>

@@ -1,7 +1,8 @@
 import { SaveFacesSchema } from '../../../lib/schemas';
 import { generateId128, verifyGuestToken, sha256Hex, timingSafeEqualHex } from '../../../lib/crypto';
+import { findEventByIdOrSlug } from '../../../lib/eventLookup';
 import { jsonResponse, errorResponse, parseCookies } from '../../../lib/security';
-import { Env, EventRow } from '../../../lib/types';
+import { Env } from '../../../lib/types';
 
 interface FaceRow {
   id: string;
@@ -13,12 +14,10 @@ interface FaceRow {
 
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, params, request } = context;
-  const eventId = String(params.id || '');
-  const event = await env.DB.prepare('SELECT * FROM events WHERE id = ?')
-    .bind(eventId)
-    .first<EventRow>();
+  const event = await findEventByIdOrSlug(env, String(params.id || ''));
 
   if (!event) return errorResponse('Event not found', 404);
+  const eventId = event.id;
   if (!event.face_search_enabled) {
     return jsonResponse({ faces: [], face_search_enabled: false });
   }
@@ -73,12 +72,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { env, params, request } = context;
-  const eventId = String(params.id || '');
-  const event = await env.DB.prepare('SELECT * FROM events WHERE id = ?')
-    .bind(eventId)
-    .first<EventRow>();
+  const event = await findEventByIdOrSlug(env, String(params.id || ''));
 
   if (!event) return errorResponse('Event not found', 404);
+  const eventId = event.id;
 
   const token = request.headers.get('X-Guest-Token') || '';
   const cookies = parseCookies(request.headers.get('Cookie'));

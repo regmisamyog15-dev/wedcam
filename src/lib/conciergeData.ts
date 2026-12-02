@@ -21,7 +21,7 @@ export interface ConciergeTopic {
 export const CONCIERGE_TOPICS: ConciergeTopic[] = [
   { id: 'all', emoji: '✨', labelEn: 'All Topics', labelNe: 'सबै विषय' },
   { id: 'how', emoji: '📸', labelEn: 'How It Works', labelNe: 'कसरी चल्छ' },
-  { id: 'elders', emoji: '🙏', labelEn: 'Elders & Aunties', labelNe: 'आन्टी र हजुरबुबा' },
+  { id: 'elders', emoji: '🙏', labelEn: 'Guests of All Ages', labelNe: 'सबै उमेरका पाहुना' },
   { id: 'offline', emoji: '📶', labelEn: 'Offline Banquet Halls', labelNe: 'अफलाइन पार्टी प्यालेस' },
   { id: 'privacy', emoji: '🔒', labelEn: 'Privacy & Security', labelNe: 'गोपनीयता र सुरक्षा' },
   { id: 'booking', emoji: '💍', labelEn: 'Booking & Pricing', labelNe: 'बुकिङ र प्याकेज' }
@@ -71,13 +71,13 @@ export const CONCIERGE_QA: ConciergeQA[] = [
     topic: 'elders',
     emoji: '🙏',
     featured: true,
-    qEn: 'Can aunties & grandparents use it easily?',
-    qNe: 'आन्टी र हजुरबुबा हजुरआमाले सजिलै चलाउन सक्नुहुन्छ?',
+    qEn: 'Can guests of every generation use it easily?',
+    qNe: 'सबै उमेरका पाहुना र परिवारले सजिलै चलाउन सक्नुहुन्छ?',
     aEn: 'Yes — WedCam is built specifically for multi-generational weddings.\n\n• 1-tap family badges (no typing needed)\n• Friendly Nepali & English voice guidance\n• Big familiar shutter button + TikTok-style swipeable photo reel',
     aNe: 'हो! WedCam विशेषगरी सम्पूर्ण परिवारको लागि बनाइएको छ।\n\n• नाम टाइप नगरी एकै ट्यापमा परिवार छान्ने सुविधा\n• नेपाली र अंग्रेजी आवाजको सरल मार्गदर्शन\n• ठूलो क्यामेरा बटन र टिकटक जस्तै स्वाइप गरेर फोटो हेर्ने रील',
-    keywords: ['elder', 'auntie', 'aunty', 'grandparent', 'parents', 'easy', 'nepali', 'voice', 'आन्टी', 'हजुरबुबा', 'हजुरआमा', 'सजिलो'],
+    keywords: ['elder', 'family', 'grandparent', 'parents', 'generation', 'easy', 'nepali', 'voice', 'परिवार', 'ज्येष्ठ', 'हजुरबुबा', 'हजुरआमा', 'सजिलो'],
     cta: {
-      labelEn: 'See the Auntie-Friendly Experience',
+      labelEn: 'See the Family-Friendly Experience',
       labelNe: 'परिवार-मैत्री अनुभव हेर्नुहोस्',
       route: '/why'
     }

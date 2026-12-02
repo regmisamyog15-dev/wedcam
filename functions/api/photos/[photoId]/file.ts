@@ -3,6 +3,10 @@ import { errorResponse, parseCookies, SECURITY_HEADERS } from '../../../lib/secu
 import { Env, EventRow, PhotoRow } from '../../../lib/types';
 import { getBlob } from '../../../lib/blobStore';
 
+function normalizeGuestName(name: string): string {
+  return name.replace(/&amp;/g, '&').trim();
+}
+
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, params, request } = context;
   const photoId = String(params.photoId || '');
@@ -42,10 +46,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
   // Enforce photo visibility: guests can only view published photos (or their own uploads)
   if (!isOwner) {
-    const guestName = verifiedGuest?.name || url.searchParams.get('guest_name') || '';
+    const guestName = normalizeGuestName(verifiedGuest?.name || url.searchParams.get('guest_name') || '');
+    const uploaderName = normalizeGuestName(photo.uploader_name || '');
     const isOwnUpload = Boolean(
       (verifiedGuest?.sid && photo.session_id && photo.session_id === verifiedGuest.sid) ||
-        (guestName && photo.uploader_name === guestName)
+        (guestName && uploaderName === guestName)
     );
     const isPublished = event.gallery_state === 'published' && photo.status === 'published';
     if (!isPublished && !isOwnUpload) {

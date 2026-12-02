@@ -42,7 +42,7 @@ test('Phase 8 Hardening: 20 rapid shutter taps in <10s, offline capture + reconn
 
   const ownerUrlText = (await page.getByTestId('owner-url').textContent()) || '';
   const ownerUrl = new URL(ownerUrlText.trim());
-  const eventId = ownerUrl.pathname.split('/e/')[1]?.split('/')[0];
+  const eventId = ownerUrl.pathname.match(/\/[ew]\/([^/?#]+)/)?.[1];
   const ownerKey = ownerUrl.searchParams.get('key') || '';
 
   // 2. Guest Install Flow (English + Nepali screenshots)

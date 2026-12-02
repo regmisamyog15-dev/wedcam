@@ -44,7 +44,9 @@ export const GuestPhotoGrid: React.FC<{
       {photos.map((p, idx) => {
         const isSelected = selectedIds.has(p.id);
         const canSelect = selectMode && p.is_mine;
-        const primaryUrl = buildPhotoFileUrl(p.id, token, { guestName });
+        const primaryUrl = buildPhotoFileUrl(p.id, token, {
+          guestName: guestName || (p.is_mine ? p.uploader_name : undefined)
+        });
         const fallbackThumb = (p.client_id && localThumbs?.[p.client_id]) || localThumbs?.[p.id];
         const imgSrc = failedMap[p.id] && fallbackThumb ? fallbackThumb : primaryUrl;
         const isLoaded = !!loadedMap[p.id];

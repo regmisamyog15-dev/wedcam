@@ -21,6 +21,7 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import { SiteNavbar } from '../components/SiteNavbar';
+import { SiteFooter } from '../components/SiteFooter';
 import { WedCamConcierge } from '../components/WedCamConcierge';
 import { GlassCard } from '../design/components';
 import { useI18n } from '../lib/i18n';
@@ -62,21 +63,21 @@ const SCENES: ExplainerScene[] = [
     startEn: 7.5,
     endEn: 14.3,
     startNe: 8.7,
-    endNe: 16.5,
-    titleEn: '1-Tap Auntie Camera & Filters',
+    endNe: 16.3,
+    titleEn: '1-Tap Camera & Filters for Everyone',
     titleNe: 'भिन्टेज र रमाइलो फिल्टर',
     badgeEn: '02 · Loved by All Ages',
     badgeNe: '०२ · सबै उमेरमैत्री',
-    captionEn: 'Even grandparents snap in one tap, enjoying warm 35mm vintage film and playful dog filters everyone loves.',
-    captionNe: 'आन्टी र हजुरबुबा हजुरआमाले पनि एकै ट्यापमा भिन्टेज फिल्म र रमाइलो डग फिल्टरमा तस्बिर खिच्न सक्नुहुन्छ।',
+    captionEn: 'Guests of every generation snap in one tap, enjoying warm 35mm vintage film and playful dog filters everyone loves.',
+    captionNe: 'परिवार र हरेक उमेरका पाहुनाले एकै ट्यापमा भिन्टेज फिल्म र रमाइलो डग फिल्टरमा तस्बिर खिच्न सक्नुहुन्छ।',
     accent: '#C97A63'
   },
   {
     id: 'offline-sync',
     startEn: 14.3,
     endEn: 22.4,
-    startNe: 16.5,
-    endNe: 23.9,
+    startNe: 16.3,
+    endNe: 23.7,
     titleEn: 'Offline Banquet Hall Sync',
     titleNe: 'अफलाइन पार्टी प्यालेस सिंक',
     badgeEn: '03 · Zero Signal Proof',
@@ -89,8 +90,8 @@ const SCENES: ExplainerScene[] = [
     id: 'face-search',
     startEn: 22.4,
     endEn: 28.4,
-    startNe: 23.9,
-    endNe: 30.0,
+    startNe: 23.7,
+    endNe: 29.9,
     titleEn: 'Private AI Face Search',
     titleNe: 'निजी AI फेस सर्च',
     badgeEn: '04 · One Selfie',
@@ -103,8 +104,8 @@ const SCENES: ExplainerScene[] = [
     id: 'blessings',
     startEn: 28.4,
     endEn: 33.0,
-    startNe: 30.0,
-    endNe: 34.4,
+    startNe: 29.9,
+    endNe: 34.2,
     titleEn: 'Eternal Blessings Keepsake',
     titleNe: 'अनन्त आशीर्वाद पुस्तक',
     badgeEn: '05 · Heartfelt Wishes',
@@ -117,7 +118,7 @@ const SCENES: ExplainerScene[] = [
     id: 'projector-wall',
     startEn: 33.0,
     endEn: 42.0,
-    startNe: 34.4,
+    startNe: 34.2,
     endNe: 44.0,
     titleEn: 'Live Reception Projector Wall',
     titleNe: 'लाइभ प्रोजेक्टर स्क्रिन',
@@ -197,7 +198,7 @@ const SceneVisualStage: React.FC<{ sceneIndex: number; isNe: boolean; isPlaying:
             </div>
             <div className="flex items-end justify-between">
               <span className="px-2 py-0.5 rounded-full bg-white/20 backdrop-blur-xs text-[9px] font-semibold text-white">
-                🙏 {isNe ? 'आन्टी र परिवार' : 'Auntie & Family'}
+                💛 {isNe ? 'परिवार र प्रियजन' : 'Family & Loved Ones'}
               </span>
               <span className="font-mono text-[10px] font-bold text-[#FF9F0A] tracking-widest">
                 &apos;26 12 01
@@ -213,11 +214,11 @@ const SceneVisualStage: React.FC<{ sceneIndex: number; isNe: boolean; isPlaying:
           </div>
         </div>
 
-        {/* 1-Tap Kinship Chips Stack */}
+        {/* 1-Tap Guest Group Chips Stack */}
         <div className="hidden xs:flex sm:flex flex-col gap-2">
           {[
-            isNe ? '🙏 आन्टी / अंकल' : '🙏 Auntie & Uncle',
-            isNe ? '🌺 हजुरबुबा / हजुरआमा' : '🌺 Grandparents',
+            isNe ? '💛 परिवार र आफन्तजन' : '💛 Family & Relatives',
+            isNe ? '🙏 अभिभावक र ज्येष्ठ' : '🙏 Parents & Elders',
             isNe ? '🐶 डग AR फिल्टर' : '🐶 Playful Dog AR'
           ].map((chip, i) => (
             <div
@@ -538,7 +539,7 @@ export const WhyWedCamPage: React.FC = () => {
           wedcam: 'तुरुन्तै त्यही रात लाइभ स्क्रिनमा र भोलिपल्टै एल्बममा'
         },
         {
-          aspect: 'आन्टी र परिवारको सहभागिता',
+          aspect: 'परिवार र पाहुनाको सहभागिता',
           pro: 'सीमित ग्रुप फोटो मात्र',
           wedcam: '१-ट्याप क्यामेरा, नेपाली आवाज गाइड र टिकटक जस्तै फोटो रील'
         },
@@ -1006,26 +1007,7 @@ export const WhyWedCamPage: React.FC = () => {
         </section>
       </main>
 
-      {/* Discreet Footer (Admin stays strictly in footer) */}
-      <footer className="py-6 px-4 text-center text-[11px] text-[#86868B] border-t border-black/[0.05] dark:border-white/[0.07]">
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          <Link to="/" className="hover:text-[#1D1D1F] dark:hover:text-white transition no-underline">
-            Home
-          </Link>
-          <span>•</span>
-          <Link to="/ask" className="hover:text-[#1D1D1F] dark:hover:text-white transition no-underline">
-            Ask AI
-          </Link>
-          <span>•</span>
-          <Link to="/admin" className="hover:text-[#1D1D1F] dark:hover:text-white transition no-underline">
-            Admin
-          </Link>
-          <span>•</span>
-          <Link to="/debug/capabilities" className="hover:text-[#1D1D1F] dark:hover:text-white transition no-underline">
-            Device Check
-          </Link>
-        </div>
-      </footer>
+      <SiteFooter />
 
       <WedCamConcierge />
     </div>

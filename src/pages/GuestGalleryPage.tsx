@@ -33,6 +33,7 @@ import { InstantStoryViewer, StorySlide } from '../components/InstantStoryViewer
 import { RecentStoriesStrip } from '../components/RecentStoriesStrip';
 import { VoiceGuidePill } from '../components/VoiceGuidePill';
 import { TikTokPhotoFeed } from '../components/TikTokPhotoFeed';
+import { MediaThumbnail } from '../components/ThumbnailStudioCard';
 
 export const GuestGalleryPage: React.FC = () => {
   const { eventId = '' } = useParams<{ eventId: string }>();
@@ -46,7 +47,8 @@ export const GuestGalleryPage: React.FC = () => {
   const [photos, setPhotos] = useState<GalleryPhoto[]>([]);
   const [uploaders, setUploaders] = useState<string[]>([]);
   const [selectedUploader, setSelectedUploader] = useState('ALL');
-  const [selectedMoment, setSelectedMoment] = useState<'ALL' | 'MINE' | 'Mehendi' | 'Swayamvar' | 'Reception'>('ALL');
+  const [selectedMoment, setSelectedMoment] = useState<'ALL' | 'MINE' | 'Party' | 'Mehendi' | 'Swayamvar' | 'Reception'>('ALL');
+  const [ceremonyThumbs, setCeremonyThumbs] = useState<MediaThumbnail[]>([]);
   const [token, setToken] = useState('');
   const [guestName, setGuestName] = useState('');
   const [consentFace, setConsentFace] = useState(false);
@@ -113,6 +115,13 @@ export const GuestGalleryPage: React.FC = () => {
 
   useEffect(() => {
     setLikedPhotoIds(getLikedPhotoIds(eventId));
+    if (!eventId) return;
+    fetch(`/api/thumbnails?scope=${encodeURIComponent(eventId)}&include_global=1`)
+      .then((res) => (res.ok ? (res.json() as Promise<{ thumbnails?: MediaThumbnail[] }>) : null))
+      .then((data) => {
+        if (data?.thumbnails) setCeremonyThumbs(data.thumbnails);
+      })
+      .catch(() => {});
   }, [eventId]);
 
   useEffect(() => {
@@ -212,7 +221,7 @@ export const GuestGalleryPage: React.FC = () => {
   };
 
   const handleShareWhatsApp = () => {
-    const shareUrl = `${window.location.origin}/e/${eventId}${token ? `?t=${encodeURIComponent(token)}` : ''}`;
+    const shareUrl = `${window.location.origin}/w/${eventId}${token ? `?t=${encodeURIComponent(token)}` : ''}`;
     const text = `Snap & view photos from ${coupleNames || 'our'} Wedding Album: ${shareUrl}`;
     if (navigator.share) navigator.share({ title: `${coupleNames} Wedding Album`, text, url: shareUrl }).catch(() => {});
     else window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
@@ -361,6 +370,14 @@ export const GuestGalleryPage: React.FC = () => {
   }, [tab, photos, selectedMoment, selectedUploader, mySelfieEmbeddings, eventFaces, excludedMyPhotoIds, familyProfiles, activeProfileId]);
 
   const activeViewerPhoto = viewerIndex !== null ? displayedPhotos[viewerIndex] || null : null;
+  const ceremonyThumbMap = useMemo(() => {
+    const map: Record<string, MediaThumbnail> = {};
+    for (const item of ceremonyThumbs) {
+      if (!map[item.slug_key]) map[item.slug_key] = item;
+    }
+    return map;
+  }, [ceremonyThumbs]);
+  const uniqueCeremonyCovers = useMemo(() => Object.values(ceremonyThumbMap), [ceremonyThumbMap]);
   const reelLeadPhoto = displayedPhotos[0] || null;
   const reelLeadThumbSrc = reelLeadPhoto
     ? (reelLeadPhoto.client_id && localThumbMap[reelLeadPhoto.client_id]) ||
@@ -392,7 +409,7 @@ export const GuestGalleryPage: React.FC = () => {
             <span>{lang === 'ne' ? 'रील हेर्नुहोस्' : 'Watch Reel'}</span>
           </button>
           <button type="button" onClick={handleShareWhatsApp} className="w-8 h-8 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.1] text-[#6E6E73] dark:text-[#A1A1A6] flex items-center justify-center cursor-pointer" data-testid="whatsapp-share-btn" title="Share Album"><Share2 className="w-4 h-4" /></button>
-          <button type="button" onClick={() => navigate(`/e/${eventId}/live`)} className="w-8 h-8 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.1] text-[#6E6E73] dark:text-[#A1A1A6] flex items-center justify-center cursor-pointer" data-testid="open-live-wall-btn" title="Live Projector Wall"><Tv className="w-4 h-4" /></button>
+          <button type="button" onClick={() => navigate(`/w/${eventId}/live`)} className="w-8 h-8 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.1] text-[#6E6E73] dark:text-[#A1A1A6] flex items-center justify-center cursor-pointer" data-testid="open-live-wall-btn" title="Live Projector Wall"><Tv className="w-4 h-4" /></button>
           <LanguageToggle />
         </div>
       </GlassBar>
@@ -415,33 +432,84 @@ export const GuestGalleryPage: React.FC = () => {
               if (first.isMine) setActiveStory({ kind: 'mine', initialIndex: startIndex });
               else setActiveStory({ kind: 'other', uploaderName: first.uploaderName, initialIndex: startIndex });
             }}
-            onOpenCamera={() => navigate(`/e/${eventId}/camera`)}
+            onOpenCamera={() => navigate(`/w/${eventId}/camera`)}
           />
         )}
 
         {tab !== 'blessings' && (
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-              {(['ALL', 'MINE', 'Mehendi', 'Swayamvar', 'Reception'] as const).map((m) => (
-                <button key={m} type="button" onClick={() => setSelectedMoment(m)} data-testid={`filter-moment-${m}`} className={`min-h-[32px] px-3 rounded-full text-[12px] font-semibold transition cursor-pointer shrink-0 ${selectedMoment === m ? 'bg-[#1C1C1E] dark:bg-white text-white dark:text-[#1C1C1E]' : 'bg-white dark:bg-[#1C1C1E] text-[#6E6E73] dark:text-[#A1A1A6]'}`}>
-                  {m === 'ALL' ? 'All' : m === 'MINE' ? (lang === 'ne' ? `मेरा (${myUploadsCount})` : `Mine (${myUploadsCount})`) : m}
-                </button>
-              ))}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                {(['ALL', 'MINE', 'Party', 'Mehendi', 'Swayamvar', 'Reception'] as const).map((m) => {
+                  const thumb = ceremonyThumbMap[m.toLowerCase()];
+                  return (
+                    <button key={m} type="button" onClick={() => setSelectedMoment(m)} data-testid={`filter-moment-${m}`} className={`min-h-[32px] px-3 rounded-full text-[12px] font-semibold transition cursor-pointer shrink-0 inline-flex items-center gap-1.5 ${selectedMoment === m ? 'bg-[#1C1C1E] dark:bg-white text-white dark:text-[#1C1C1E]' : 'bg-white dark:bg-[#1C1C1E] text-[#6E6E73] dark:text-[#A1A1A6]'}`}>
+                      {thumb && (
+                        <img
+                          src={thumb.image_data}
+                          alt={m}
+                          className="w-4 h-4 rounded-full object-cover shrink-0 ring-1 ring-black/15"
+                        />
+                      )}
+                      <span>{m === 'ALL' ? 'All' : m === 'MINE' ? (lang === 'ne' ? `मेरा (${myUploadsCount})` : `Mine (${myUploadsCount})`) : m}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {myUploadsCount > 0 && (
+                  <button type="button" data-testid="toggle-select-delete-btn" onClick={() => { setSelectMode(!selectMode); setSelectedDeleteIds(new Set()); }} className={`min-h-[32px] px-2.5 rounded-full text-[12px] font-semibold flex items-center gap-1 cursor-pointer transition ${selectMode ? 'bg-[#FF3B30] text-white' : 'bg-white dark:bg-[#1C1C1E] text-[#6E6E73] dark:text-[#A1A1A6]'}`}>
+                    <CheckSquare className="w-3.5 h-3.5" />
+                    <span>{selectMode ? (lang === 'ne' ? 'रद्द' : 'Cancel') : (lang === 'ne' ? 'छान्नुहोस्' : 'Select')}</span>
+                  </button>
+                )}
+                {tab === 'main' && uploaders.length > 1 && (
+                  <select value={selectedUploader} onChange={(e) => setSelectedUploader(e.target.value)} data-testid="guest-uploader-filter" className="min-h-[32px] px-2.5 rounded-full bg-white dark:bg-[#1C1C1E] border border-black/[0.08] dark:border-white/[0.1] text-[12px] font-medium">
+                    <option value="ALL">All ({photos.length})</option>
+                    {uploaders.map((u) => <option key={u} value={u}>{u}</option>)}
+                  </select>
+                )}
+              </div>
             </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              {myUploadsCount > 0 && (
-                <button type="button" data-testid="toggle-select-delete-btn" onClick={() => { setSelectMode(!selectMode); setSelectedDeleteIds(new Set()); }} className={`min-h-[32px] px-2.5 rounded-full text-[12px] font-semibold flex items-center gap-1 cursor-pointer transition ${selectMode ? 'bg-[#FF3B30] text-white' : 'bg-white dark:bg-[#1C1C1E] text-[#6E6E73] dark:text-[#A1A1A6]'}`}>
-                  <CheckSquare className="w-3.5 h-3.5" />
-                  <span>{selectMode ? (lang === 'ne' ? 'रद्द' : 'Cancel') : (lang === 'ne' ? 'छान्नुहोस्' : 'Select')}</span>
-                </button>
-              )}
-              {tab === 'main' && uploaders.length > 1 && (
-                <select value={selectedUploader} onChange={(e) => setSelectedUploader(e.target.value)} data-testid="guest-uploader-filter" className="min-h-[32px] px-2.5 rounded-full bg-white dark:bg-[#1C1C1E] border border-black/[0.08] dark:border-white/[0.1] text-[12px] font-medium">
-                  <option value="ALL">All ({photos.length})</option>
-                  {uploaders.map((u) => <option key={u} value={u}>{u}</option>)}
-                </select>
-              )}
-            </div>
+
+            {uniqueCeremonyCovers.length > 0 && (
+              <div className="flex items-center gap-2.5 overflow-x-auto pb-1" data-testid="ceremony-thumbnails-strip">
+                {uniqueCeremonyCovers.map((cover) => {
+                  const matchedMoment = (['Party', 'Mehendi', 'Swayamvar', 'Reception'] as const).find(
+                    (m) => m.toLowerCase() === cover.slug_key
+                  );
+                  const isActive = matchedMoment ? selectedMoment === matchedMoment : false;
+                  return (
+                    <button
+                      key={cover.slug_key}
+                      type="button"
+                      data-testid={`ceremony-thumb-${cover.slug_key}`}
+                      onClick={() => {
+                        if (matchedMoment) {
+                          setSelectedMoment(selectedMoment === matchedMoment ? 'ALL' : matchedMoment);
+                        } else {
+                          setSelectedMoment('ALL');
+                        }
+                      }}
+                      className={`relative w-28 h-16 rounded-2xl overflow-hidden shrink-0 cursor-pointer transition active:scale-95 ${
+                        isActive ? 'ring-2 ring-[#C97A63]' : 'ring-1 ring-black/10 dark:ring-white/15'
+                      }`}
+                    >
+                      <img
+                        src={cover.image_data}
+                        alt={cover.title}
+                        className="w-full h-full object-cover"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent flex items-end p-2">
+                        <span className="text-[11px] font-bold text-white truncate drop-shadow">
+                          {cover.title}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 
@@ -468,7 +536,7 @@ export const GuestGalleryPage: React.FC = () => {
             {(tab === 'main' || consentFace) && (
               displayedPhotos.length === 0 ? <StateBanner type="empty" title={t('emptyGallery')} /> : (
                 <>
-                  {/* Sleek TikTok-Style Reel Quick Launch Card for Aunties */}
+                  {/* Sleek TikTok-Style Reel Quick Launch Card for Guests */}
                   <button
                     type="button"
                     onClick={() => setReelMode(true)}
@@ -580,7 +648,7 @@ export const GuestGalleryPage: React.FC = () => {
           coupleNames={coupleNames || t('mainGallery')}
           likedIds={likedPhotoIds}
           onSwitchToGrid={() => setReelMode(false)}
-          onOpenCamera={() => navigate(`/e/${eventId}/camera`)}
+          onOpenCamera={() => navigate(`/w/${eventId}/camera`)}
           onHeart={(id) => handleHeartPhoto(id)}
           onLikeOnly={(id) => handleHeartPhoto(id, undefined, { onlyLike: true })}
           onShare={handleShareWhatsApp}
@@ -606,7 +674,7 @@ export const GuestGalleryPage: React.FC = () => {
         )}
         <button
           type="button"
-          onClick={() => navigate(`/e/${eventId}/camera`)}
+          onClick={() => navigate(`/w/${eventId}/camera`)}
           data-testid="back-to-camera-btn"
           aria-label="Open Wedding Camera"
           className="w-12 h-8 rounded-xl bg-[#1C1C1E] dark:bg-white text-white dark:text-black flex items-center justify-center active:scale-95 transition cursor-pointer shrink-0"

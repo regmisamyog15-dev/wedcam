@@ -89,7 +89,7 @@ export const InstantCameraPage: React.FC = () => {
   const [storyOpen, setStoryOpen] = useState(false);
 
   // Curated 4 Filters (Vintage + Time, Viral Dog, Vivid, B&W) + Normal, swipeable like Instants
-  const [activeMoment, setActiveMoment] = useState<'Mehendi' | 'Swayamvar' | 'Reception'>('Reception');
+  const [activeMoment, setActiveMoment] = useState<'Party' | 'Mehendi' | 'Swayamvar' | 'Reception'>('Reception');
   const [cameraMode, setCameraMode] = useState<'photo' | 'booth'>('photo');
   const [activeFilter, setActiveFilter] = useState<FilmFilterId>('natural');
   const [polaroidFrame, setPolaroidFrame] = useState(false);
@@ -546,7 +546,7 @@ export const InstantCameraPage: React.FC = () => {
       <div className="relative z-20 px-4 pt-3 pb-2 flex items-center justify-between bg-gradient-to-b from-black/75 to-transparent">
         <button
           type="button"
-          onClick={() => navigate(`/e/${eventId}`)}
+          onClick={() => navigate(`/w/${eventId}`)}
           className="w-9 h-9 rounded-full bg-black/45 backdrop-blur-md flex items-center justify-center cursor-pointer active:scale-90 transition"
           data-testid="camera-back-btn"
           aria-label="Back"
@@ -828,7 +828,7 @@ export const InstantCameraPage: React.FC = () => {
               {/* Ceremony Moments + Polaroid & Grid Toggles */}
               <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <div className="flex items-center gap-1">
-                  {(['Mehendi', 'Swayamvar', 'Reception'] as const).map((m) => (
+                  {(['Party', 'Mehendi', 'Swayamvar', 'Reception'] as const).map((m) => (
                     <button
                       key={m}
                       type="button"
@@ -960,7 +960,7 @@ export const InstantCameraPage: React.FC = () => {
       <div className="relative z-20 px-7 pt-3 pb-7 bg-black/95 backdrop-blur-xl flex items-center justify-between">
         <button
           type="button"
-          onClick={() => (photos.length > 0 ? setStoryOpen(true) : navigate(`/e/${eventId}/gallery`))}
+          onClick={() => (photos.length > 0 ? setStoryOpen(true) : navigate(`/w/${eventId}/album`))}
           className="flex flex-col items-center gap-1 cursor-pointer relative"
           data-testid="camera-thumbnail-btn"
           aria-label={photos.length > 0 ? 'View Instant Story' : 'Open Gallery'}
@@ -1056,7 +1056,7 @@ export const InstantCameraPage: React.FC = () => {
           onDeleteSlide={handleDeleteStorySlide}
           onOpenFullAlbum={() => {
             setStoryOpen(false);
-            navigate(`/e/${eventId}/gallery`);
+            navigate(`/w/${eventId}/album`);
           }}
         />
       )}

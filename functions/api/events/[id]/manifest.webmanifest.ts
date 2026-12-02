@@ -1,17 +1,19 @@
 import { errorResponse, SECURITY_HEADERS } from '../../../lib/security';
 import { verifyGuestToken } from '../../../lib/crypto';
-import { Env, EventRow } from '../../../lib/types';
+import { findEventByIdOrSlug, getEventRouteKey } from '../../../lib/eventLookup';
+import { Env } from '../../../lib/types';
 
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, params, request } = context;
-  const eventId = String(params.id || '');
-  const event = await env.DB.prepare('SELECT * FROM events WHERE id = ?')
-    .bind(eventId)
-    .first<EventRow>();
+  const rawId = String(params.id || '');
+  const event = await findEventByIdOrSlug(env, rawId);
 
   if (!event) {
     return errorResponse('Event not found', 404);
   }
+  const eventId = event.id;
+  const isLegacyPath = rawId === event.id;
+  const routePrefix = isLegacyPath ? `/e/${event.id}` : `/w/${getEventRouteKey(event)}`;
 
   const url = new URL(request.url);
   const installToken = url.searchParams.get('it') || '';
@@ -27,15 +29,15 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   const shortBase = event.couple_names.replace(/[&<>"]/g, '').trim();
   const shortName = (shortBase.slice(0, 12) || 'WedCam').trim();
   const startUrl = validInstallToken
-    ? `/e/${eventId}/camera?it=${encodeURIComponent(validInstallToken)}`
-    : `/e/${eventId}/camera`;
+    ? `${routePrefix}/camera?it=${encodeURIComponent(validInstallToken)}`
+    : `${routePrefix}/camera`;
 
   const manifest = {
-    id: `/e/${eventId}/`,
+    id: `${routePrefix}/`,
     name: `${event.couple_names} Wedding Camera`,
     short_name: shortName,
     description: `Instant Wedding Camera & Shared Gallery for ${event.couple_names}`,
-    scope: `/e/${eventId}/`,
+    scope: `${routePrefix}/`,
     start_url: startUrl,
     display: 'standalone',
     orientation: 'portrait',

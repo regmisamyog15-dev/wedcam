@@ -1,8 +1,15 @@
+import { z } from 'zod';
 import { AdminToggleEventSchema } from '../../lib/schemas';
 import { timingSafeEqualHex, sha256Hex, signGuestToken } from '../../lib/crypto';
+import { getEventRouteKey } from '../../lib/eventLookup';
 import { jsonResponse, errorResponse, parseCookies } from '../../lib/security';
 import { Env, EventRow } from '../../lib/types';
 import { deleteBlobPrefix } from '../../lib/blobStore';
+
+const CoupleStudioPatchSchema = AdminToggleEventSchema.extend({
+  gallery_state: z.enum(['collecting', 'published']).optional(),
+  auto_publish: z.boolean().optional()
+});
 
 async function verifyAdminKey(request: Request, env: Env): Promise<{ valid: boolean; keyUsed: string }> {
   const cookies = parseCookies(request.headers.get('Cookie'));
@@ -81,13 +88,16 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     const expMs = Date.parse(ev.expires_at) || Date.now() + 30 * 86400 * 1000;
     const guestToken = await signGuestToken({ eventId: ev.id, exp: expMs }, ev.token_secret);
+    const routeKey = getEventRouteKey(ev);
 
     enriched.push({
       id: ev.id,
+      slug: ev.slug || null,
       name: ev.name,
       couple_names: ev.couple_names,
       event_date: ev.event_date,
       gallery_state: ev.gallery_state,
+      auto_publish: !!ev.auto_publish,
       guest_count_expected: ev.guest_count_expected,
       participants_active: participants,
       price_per_guest: ev.price_per_guest,
@@ -107,10 +117,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       hearts_count: countRow?.total_hearts || 0,
       created_at: ev.created_at,
       expires_at: ev.expires_at,
-      guest_url: `/e/${ev.id}?t=${encodeURIComponent(guestToken)}`,
-      gallery_url: `/e/${ev.id}/gallery?t=${encodeURIComponent(guestToken)}`,
-      live_url: `/e/${ev.id}/live?t=${encodeURIComponent(guestToken)}`,
-      owner_url: `/e/${ev.id}/owner`
+      guest_url: `/w/${routeKey}?t=${encodeURIComponent(guestToken)}`,
+      camera_url: `/w/${routeKey}/camera?t=${encodeURIComponent(guestToken)}`,
+      gallery_url: `/w/${routeKey}/album?t=${encodeURIComponent(guestToken)}`,
+      live_url: `/w/${routeKey}/live?t=${encodeURIComponent(guestToken)}`,
+      owner_url: `/w/${routeKey}/manage`
     });
   }
 
@@ -138,7 +149,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     {
       events: enriched,
       telemetry: {
-        r2_free_tier_gb: 10,
+        package_quota_gb: 10,
         moments: momentRows.results || [],
         total_blessings: blessingRow?.cnt || 0
       }
@@ -156,12 +167,12 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
   }
 
   const body = await request.json().catch(() => null);
-  const parsed = AdminToggleEventSchema.safeParse(body);
+  const parsed = CoupleStudioPatchSchema.safeParse(body);
   if (!parsed.success) {
-    return errorResponse('Invalid admin toggle payload', 400);
+    return errorResponse('Invalid studio update payload', 400);
   }
 
-  const { event_id, payment_confirmed, test_mode } = parsed.data;
+  const { event_id, payment_confirmed, test_mode, gallery_state, auto_publish } = parsed.data;
   const ev = await env.DB.prepare('SELECT * FROM events WHERE id = ?')
     .bind(event_id)
     .first<EventRow>();
@@ -170,15 +181,21 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
   const nextPayment =
     payment_confirmed !== undefined ? (payment_confirmed ? 1 : 0) : ev.payment_confirmed;
   const nextTest = test_mode !== undefined ? (test_mode ? 1 : 0) : ev.test_mode;
+  const nextGalleryState = gallery_state ?? ev.gallery_state;
+  const nextAutoPublish = auto_publish !== undefined ? (auto_publish ? 1 : 0) : ev.auto_publish;
 
-  await env.DB.prepare('UPDATE events SET payment_confirmed = ?, test_mode = ? WHERE id = ?')
-    .bind(nextPayment, nextTest, event_id)
+  await env.DB.prepare(
+    'UPDATE events SET payment_confirmed = ?, test_mode = ?, gallery_state = ?, auto_publish = ? WHERE id = ?'
+  )
+    .bind(nextPayment, nextTest, nextGalleryState, nextAutoPublish, event_id)
     .run();
 
   return jsonResponse({
     event_id,
     payment_confirmed: !!nextPayment,
-    test_mode: !!nextTest
+    test_mode: !!nextTest,
+    gallery_state: nextGalleryState,
+    auto_publish: !!nextAutoPublish
   });
 };
 

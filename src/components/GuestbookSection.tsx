@@ -295,7 +295,7 @@ export const GuestbookBlessingsSection: React.FC<{
           'X-Guest-Token': token
         },
         body: JSON.stringify({
-          author_name: author.trim() || (isNe ? 'आन्टी र परिवार' : 'Family Guest'),
+          author_name: author.trim() || (isNe ? 'परिवार र साथीभाइ' : 'Family & Friends'),
           message: msgText.trim(),
           theme: selectedTheme,
           tag: selectedTag
@@ -501,7 +501,7 @@ export const GuestbookBlessingsSection: React.FC<{
                 type="text"
                 value={author}
                 onChange={(e) => setAuthor(e.target.value)}
-                placeholder={isNe ? 'तपाईंको नाम (जस्तै: काकी र परिवार)' : 'Signed by (e.g. Auntie Maya & Family)'}
+                placeholder={isNe ? 'तपाईंको नाम (जस्तै: माया र परिवार)' : 'Signed by (e.g. Maya & Family)'}
                 data-testid="guestbook-author-input"
                 className="flex-1 bg-transparent text-[13px] font-semibold italic placeholder:not-italic placeholder:opacity-55 focus:outline-none"
               />

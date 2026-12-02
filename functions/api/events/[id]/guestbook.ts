@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { GuestbookPostSchema, PhotoHeartSchema } from '../../../lib/schemas';
 import { generateId128, verifyGuestToken, sha256Hex, timingSafeEqualHex } from '../../../lib/crypto';
+import { findEventByIdOrSlug } from '../../../lib/eventLookup';
 import { jsonResponse, errorResponse, parseCookies } from '../../../lib/security';
 import { Env, EventRow, GuestbookRow } from '../../../lib/types';
 
@@ -33,11 +34,9 @@ async function isAuthorized(request: Request, event: EventRow): Promise<boolean>
 
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, params, request } = context;
-  const eventId = String(params.id || '');
-  const event = await env.DB.prepare('SELECT * FROM events WHERE id = ?')
-    .bind(eventId)
-    .first<EventRow>();
+  const event = await findEventByIdOrSlug(env, String(params.id || ''));
   if (!event) return errorResponse('Event not found', 404);
+  const eventId = event.id;
   if (!(await isAuthorized(request, event))) return errorResponse('Unauthorized', 401);
 
   const notes = await env.DB.prepare(
@@ -51,11 +50,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { env, params, request } = context;
-  const eventId = String(params.id || '');
-  const event = await env.DB.prepare('SELECT * FROM events WHERE id = ?')
-    .bind(eventId)
-    .first<EventRow>();
+  const event = await findEventByIdOrSlug(env, String(params.id || ''));
   if (!event) return errorResponse('Event not found', 404);
+  const eventId = event.id;
   if (!(await isAuthorized(request, event))) return errorResponse('Unauthorized', 401);
 
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;

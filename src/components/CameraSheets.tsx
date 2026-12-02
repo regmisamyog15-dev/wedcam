@@ -133,7 +133,7 @@ export const FallbackNameSheet: React.FC<{
           </button>
         </div>
 
-        {/* 1-Tap Kinship Chips so Aunties never get stuck on a keyboard */}
+        {/* 1-Tap Guest Group Chips so guests of all ages can tap instead of typing */}
         <div className="flex flex-wrap gap-1.5">
           {ELDER_KINSHIP_CHIPS.map((c) => {
             const val = lang === 'ne' ? c.valueNe : c.valueEn;

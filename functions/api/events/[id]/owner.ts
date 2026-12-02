@@ -4,6 +4,7 @@ import {
   RenameUploaderSchema
 } from '../../../lib/schemas';
 import { sha256Hex, timingSafeEqualHex, signGuestToken } from '../../../lib/crypto';
+import { findEventByIdOrSlug, getEventRouteKey } from '../../../lib/eventLookup';
 import { jsonResponse, errorResponse, parseCookies } from '../../../lib/security';
 import { Env, EventRow, PhotoRow } from '../../../lib/types';
 
@@ -26,12 +27,10 @@ async function verifyOwner(request: Request, event: EventRow, env: Env): Promise
 
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, params, request } = context;
-  const eventId = String(params.id || '');
-  const event = await env.DB.prepare('SELECT * FROM events WHERE id = ?')
-    .bind(eventId)
-    .first<EventRow>();
+  const event = await findEventByIdOrSlug(env, String(params.id || ''));
 
   if (!event) return errorResponse('Event not found', 404);
+  const eventId = event.id;
   if (!(await verifyOwner(request, event, env))) {
     return errorResponse('Owner authentication required', 401);
   }
@@ -66,9 +65,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     event.token_secret
   );
 
+  const routeKey = getEventRouteKey(event);
+
   return jsonResponse({
     event: {
       id: event.id,
+      slug: event.slug || null,
       name: event.name,
       couple_names: event.couple_names,
       event_date: event.event_date,
@@ -84,7 +86,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       expires_at: event.expires_at
     },
     guest_token: guestToken,
-    guest_url: `/e/${eventId}?t=${guestToken}`,
+    guest_url: `/w/${routeKey}?t=${guestToken}`,
+    camera_url: `/w/${routeKey}/camera`,
+    album_url: `/w/${routeKey}/album?t=${guestToken}`,
+    live_url: `/w/${routeKey}/live?t=${guestToken}`,
     photos,
     uploaders: Object.entries(uploaderStats).map(([name, s]) => ({
       name,
@@ -100,12 +105,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 export const onRequestPatch: PagesFunction<Env> = async (context) => {
   const { env, params, request } = context;
-  const eventId = String(params.id || '');
-  const event = await env.DB.prepare('SELECT * FROM events WHERE id = ?')
-    .bind(eventId)
-    .first<EventRow>();
+  const event = await findEventByIdOrSlug(env, String(params.id || ''));
 
   if (!event) return errorResponse('Event not found', 404);
+  const eventId = event.id;
   if (!(await verifyOwner(request, event, env))) {
     return errorResponse('Owner authentication required', 401);
   }

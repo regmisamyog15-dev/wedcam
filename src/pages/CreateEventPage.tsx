@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import QRCode from 'qrcode';
 import {
   Camera,
@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { GlassCard, PrimaryButton } from '../design/components';
 import { SiteNavbar } from '../components/SiteNavbar';
+import { SiteFooter } from '../components/SiteFooter';
 import { WedCamConcierge } from '../components/WedCamConcierge';
 import { GuestFaqCard } from '../components/GuestFaqCard';
 import { HostPitchDeckCard } from '../components/HostPitchDeckCard';
@@ -21,6 +22,7 @@ import { HostPitchDeckCard } from '../components/HostPitchDeckCard';
 interface CreatedEventResponse {
   event: {
     id: string;
+    slug?: string | null;
     name: string;
     couple_names: string;
     event_date: string;
@@ -35,6 +37,18 @@ interface CreatedEventResponse {
 }
 
 const RECENT_EVENTS_KEY = 'wc_recent_created_events';
+
+function getCleanGuestUrl(item: CreatedEventResponse): string {
+  if (item.guest_url?.startsWith('/w/')) return item.guest_url;
+  const slugOrId = item.event.slug || item.event.id;
+  return `/w/${slugOrId}?t=${encodeURIComponent(item.guest_token)}`;
+}
+
+function getCleanOwnerUrl(item: CreatedEventResponse): string {
+  if (item.owner_url?.startsWith('/w/')) return item.owner_url;
+  const slugOrId = item.event.slug || item.event.id;
+  return `/w/${slugOrId}/manage?key=${encodeURIComponent(item.owner_key)}`;
+}
 
 export const CreateEventPage: React.FC = () => {
   const navigate = useNavigate();
@@ -62,7 +76,7 @@ export const CreateEventPage: React.FC = () => {
 
   useEffect(() => {
     if (created) {
-      const fullGuestUrl = `${window.location.origin}${created.guest_url}`;
+      const fullGuestUrl = `${window.location.origin}${getCleanGuestUrl(created)}`;
       QRCode.toDataURL(fullGuestUrl, { width: 240, margin: 2 }).then(setQrDataUrl).catch(() => {});
     }
   }, [created]);
@@ -203,14 +217,14 @@ export const CreateEventPage: React.FC = () => {
                       <div className="flex items-center gap-1.5 shrink-0">
                         <button
                           type="button"
-                          onClick={() => navigate(rev.guest_url)}
+                          onClick={() => navigate(getCleanGuestUrl(rev))}
                           className="min-h-[30px] px-3 rounded-full bg-black/[0.05] dark:bg-white/[0.1] text-[12px] font-semibold cursor-pointer"
                         >
                           Guest
                         </button>
                         <button
                           type="button"
-                          onClick={() => navigate(rev.owner_url)}
+                          onClick={() => navigate(getCleanOwnerUrl(rev))}
                           className="min-h-[30px] px-3 rounded-full bg-[#0071E3] text-white text-[12px] font-semibold cursor-pointer"
                         >
                           Curate
@@ -256,15 +270,7 @@ export const CreateEventPage: React.FC = () => {
               {openDrawer === 'pitch' && <HostPitchDeckCard />}
               {openDrawer === 'faq' && <GuestFaqCard />}
 
-              <div className="flex items-center justify-center gap-3 pt-2 text-[11px] text-[#86868B]">
-                <Link to="/admin" className="hover:text-[#1D1D1F] dark:hover:text-white transition no-underline">
-                  Admin
-                </Link>
-                <span>•</span>
-                <Link to="/debug/capabilities" className="hover:text-[#1D1D1F] dark:hover:text-white transition no-underline">
-                  Device Check
-                </Link>
-              </div>
+              <SiteFooter compact />
             </div>
           </div>
         ) : (
@@ -302,12 +308,12 @@ export const CreateEventPage: React.FC = () => {
                 data-testid="owner-url"
               >
                 {window.location.origin}
-                {created.owner_url}
+                {getCleanOwnerUrl(created)}
               </div>
               <button
                 type="button"
                 onClick={() => {
-                  navigator.clipboard?.writeText(`${window.location.origin}${created.owner_url}`);
+                  navigator.clipboard?.writeText(`${window.location.origin}${getCleanOwnerUrl(created)}`);
                   setCopiedOwner(true);
                 }}
                 className="min-h-[36px] w-full rounded-xl bg-white dark:bg-[#3A3A3C] text-[12px] font-semibold flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer"
@@ -320,7 +326,7 @@ export const CreateEventPage: React.FC = () => {
               <PrimaryButton
                 type="button"
                 variant="accent"
-                onClick={() => navigate(created.guest_url)}
+                onClick={() => navigate(getCleanGuestUrl(created))}
                 className="w-full"
                 data-testid="open-guest-flow-btn"
               >
@@ -329,7 +335,7 @@ export const CreateEventPage: React.FC = () => {
               <PrimaryButton
                 type="button"
                 variant="secondary"
-                onClick={() => navigate(created.owner_url)}
+                onClick={() => navigate(getCleanOwnerUrl(created))}
                 className="w-full"
                 data-testid="open-owner-dashboard-btn"
               >

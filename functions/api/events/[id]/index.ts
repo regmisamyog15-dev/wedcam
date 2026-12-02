@@ -1,19 +1,19 @@
 import { jsonResponse, errorResponse, parseCookies } from '../../../lib/security';
 import { verifyGuestToken, sha256Hex, timingSafeEqualHex, signGuestToken } from '../../../lib/crypto';
-import { Env, EventRow } from '../../../lib/types';
+import { findEventByIdOrSlug } from '../../../lib/eventLookup';
+import { Env } from '../../../lib/types';
 
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, params, request } = context;
-  const eventId = String(params.id || '');
-  if (!eventId) return errorResponse('Missing event ID', 400);
+  const rawId = String(params.id || '');
+  if (!rawId) return errorResponse('Missing event ID', 400);
 
-  const event = await env.DB.prepare('SELECT * FROM events WHERE id = ?')
-    .bind(eventId)
-    .first<EventRow>();
+  const event = await findEventByIdOrSlug(env, rawId);
 
   if (!event) {
     return errorResponse('Event not found', 404, 'NOT_FOUND');
   }
+  const eventId = event.id;
 
   const url = new URL(request.url);
   const queryToken = url.searchParams.get('t') || request.headers.get('X-Guest-Token') || '';
@@ -48,6 +48,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   return jsonResponse({
     event: {
       id: event.id,
+      slug: event.slug || null,
       name: event.name,
       couple_names: event.couple_names,
       event_date: event.event_date,

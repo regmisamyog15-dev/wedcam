@@ -10,7 +10,7 @@ test('Phase 5 & 6 Guest Gallery + Face Search: isolates guest photos before publ
 
   const ownerUrlText = (await page.getByTestId('owner-url').textContent()) || '';
   const ownerUrl = new URL(ownerUrlText.trim());
-  const eventId = ownerUrl.pathname.split('/e/')[1]?.split('/')[0];
+  const eventId = ownerUrl.pathname.match(/\/[ew]\/([^/?#]+)/)?.[1];
   const ownerKey = ownerUrl.searchParams.get('key') || '';
 
   const ownerRes = await request.get(`/api/events/${eventId}/owner`, {
@@ -70,12 +70,12 @@ test('Phase 5 & 6 Guest Gallery + Face Search: isolates guest photos before publ
 
   await page.goto(`/e/${eventId}/gallery?t=${encodeURIComponent(anilToken)}`);
   await expect(page.getByTestId('collecting-state-banner')).toBeVisible();
+  await expect(page.getByTestId(`guest-photo-card-${photoA.id}`)).toBeVisible();
   await expect(page.getByTestId('instagram-stories-strip')).toBeVisible();
   await page.getByTestId('my-story-ring-btn').click();
   await expect(page.getByTestId('instant-story-viewer')).toBeVisible();
   await expect(page.getByTestId('story-upload-status')).toContainText('Uploaded');
   await page.getByTestId('close-story-btn').click();
-  await expect(page.getByTestId(`guest-photo-card-${photoA.id}`)).toBeVisible();
   await expect(page.getByTestId(`guest-photo-card-${photoB.id}`)).toHaveCount(0);
 
   // 2. Owner publishes gallery and approves all pending photos

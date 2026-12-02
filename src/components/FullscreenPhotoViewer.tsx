@@ -33,7 +33,7 @@ export const FullscreenPhotoViewer: React.FC<{
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const fileUrl = buildPhotoFileUrl(photo.id, token, {
-    guestName,
+    guestName: guestName || (photo.is_mine ? photo.uploader_name : undefined),
     tier: photo.hd_status === 'done' ? 'hd' : undefined
   });
 

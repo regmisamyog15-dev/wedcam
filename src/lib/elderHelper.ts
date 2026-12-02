@@ -1,5 +1,5 @@
-// Zero-Friction Elder / Auntie / Non-Tech-Savvy Helper:
-// - 1-tap kinship chips so aunties/elders never have to type on a phone keyboard.
+// Zero-Friction Inclusive Wedding Guest Helper:
+// - 1-tap guest group chips so family members, elders, and friends never have to type on a phone keyboard.
 // - Studio Nepali & English voice guide (studio-cached / static MP3) with smart fallback.
 // - 1-tap traditional wedding blessings so anyone can sign the guestbook without typing.
 
@@ -13,11 +13,13 @@ export interface KinshipChip {
 }
 
 export const ELDER_KINSHIP_CHIPS: KinshipChip[] = [
-  { id: 'bride_side', emoji: '👰‍♀️', en: 'Bride’s Family', ne: 'बेहुली पक्ष (माइती)', valueEn: 'Bride’s Family', valueNe: 'बेहुली पक्ष' },
-  { id: 'groom_side', emoji: '🤵‍♂️', en: 'Groom’s Family', ne: 'बेहुला पक्ष (घर)', valueEn: 'Groom’s Family', valueNe: 'बेहुला पक्ष' },
-  { id: 'auntie_uncle', emoji: '🙏', en: 'Auntie / Uncle', ne: 'आन्टी / अंकल', valueEn: 'Auntie & Family', valueNe: 'आन्टी र परिवार' },
-  { id: 'grandparents', emoji: '🌺', en: 'Grandparents', ne: 'हजुरबुबा / हजुरआमा', valueEn: 'Grandparents', valueNe: 'हजुरबुबा हजुरआमा' },
-  { id: 'friends', emoji: '🎉', en: 'Couple’s Friends', ne: 'साथीभाइ', valueEn: 'Wedding Friend', valueNe: 'साथीभाइ' }
+  { id: 'family', emoji: '💛', en: 'Family', ne: 'परिवार', valueEn: 'Family', valueNe: 'परिवार' },
+  { id: 'bride_side', emoji: '👰‍♀️', en: 'Bride’s Side', ne: 'बेहुली पक्ष (माइती)', valueEn: 'Bride’s Side', valueNe: 'बेहुली पक्ष' },
+  { id: 'groom_side', emoji: '🤵‍♂️', en: 'Groom’s Side', ne: 'बेहुला पक्ष (घर)', valueEn: 'Groom’s Side', valueNe: 'बेहुला पक्ष' },
+  { id: 'parents_elders', emoji: '🙏', en: 'Parents & Elders', ne: 'अभिभावक र ज्येष्ठ', valueEn: 'Parents & Elders', valueNe: 'अभिभावक र ज्येष्ठ' },
+  { id: 'relatives', emoji: '🌺', en: 'Relatives', ne: 'आफन्तजन', valueEn: 'Relatives', valueNe: 'आफन्तजन' },
+  { id: 'friends', emoji: '🎉', en: 'Friends', ne: 'साथीभाइ', valueEn: 'Friends', valueNe: 'साथीभाइ' },
+  { id: 'colleagues', emoji: '🤝', en: 'Colleagues', ne: 'सहकर्मी', valueEn: 'Colleagues', valueNe: 'सहकर्मी' }
 ];
 
 export const ONE_TAP_BLESSINGS: Array<{ emoji: string; en: string; ne: string }> = [

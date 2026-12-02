@@ -1,13 +1,16 @@
 import React from 'react';
-import { HardDrive, Users, Images, TrendingUp, ScanFace, Heart, Sparkles } from 'lucide-react';
+import { HardDrive, Users, Images, ScanFace, Heart, Sparkles, MessageCircle } from 'lucide-react';
 import { GlassCard } from '../design/components';
+import { useI18n } from '../lib/i18n';
 
 export interface AdminEventTelemetryItem {
   id: string;
+  slug?: string | null;
   name: string;
   couple_names: string;
   event_date: string;
   gallery_state: string;
+  auto_publish?: boolean;
   guest_count_expected: number;
   participants_active?: number;
   price_per_guest: number;
@@ -27,6 +30,7 @@ export interface AdminEventTelemetryItem {
   hearts_count?: number;
   expires_at: string;
   guest_url: string;
+  camera_url?: string;
   gallery_url: string;
   live_url: string;
   owner_url: string;
@@ -83,13 +87,15 @@ export const AdminExecutiveTelemetry: React.FC<{
   moments: Array<{ moment: string; cnt: number }>;
   totalBlessings: number;
 }> = ({ events, moments, totalBlessings }) => {
-  const QUOTA_GB = 10.0; // Studio Vault allocation per studio tier
+  const { lang } = useI18n();
+  const isNe = lang === 'ne';
+
+  const QUOTA_GB = 10;
   const QUOTA_MB = QUOTA_GB * 1024;
 
   const totalTier1MB = events.reduce((a, e) => a + (e.tier1_mb ?? e.photo_count * 1.5), 0);
   const totalHdMB = events.reduce((a, e) => a + (e.hd_mb ?? e.hd_count * 5.5), 0);
   const totalUsedMB = Math.round((totalTier1MB + totalHdMB) * 10) / 10;
-  const usedGB = (totalUsedMB / 1024).toFixed(2);
   const remainingGB = Math.max(0, QUOTA_GB - totalUsedMB / 1024).toFixed(2);
   const storagePct = Math.min(100, Math.round((totalUsedMB / QUOTA_MB) * 100));
   const tier1Pct = Math.min(100, (totalTier1MB / QUOTA_MB) * 100);
@@ -104,111 +110,108 @@ export const AdminExecutiveTelemetry: React.FC<{
   const totalHd = events.reduce((a, e) => a + e.hd_count, 0);
   const totalPublished = events.reduce((a, e) => a + (e.published_count || 0), 0);
   const totalPending = events.reduce((a, e) => a + (e.pending_count || 0), 0);
-  const totalBlur = events.reduce((a, e) => a + (e.blur_count || 0), 0);
   const totalFaces = events.reduce((a, e) => a + (e.faces_indexed || 0), 0);
   const totalHearts = events.reduce((a, e) => a + (e.hearts_count || 0), 0);
 
-  const confirmedRevenue = events
-    .filter((e) => e.payment_confirmed)
-    .reduce((a, e) => a + e.total_price_npr, 0);
-  const pipelineRevenue = events
-    .filter((e) => !e.payment_confirmed)
-    .reduce((a, e) => a + e.total_price_npr, 0);
-  const totalPipeline = confirmedRevenue + pipelineRevenue;
-  const revenuePct = totalPipeline > 0 ? Math.round((confirmedRevenue / totalPipeline) * 100) : 0;
+  const supportText = encodeURIComponent(
+    'Namaste WedCam! I am inside my Couple Wedding Studio and would love quick assistance with my album.'
+  );
 
   return (
     <div className="space-y-4" data-testid="ceo-executive-dashboard">
-      {/* Row 1: Studio Vault Storage Segmented Bar + Guest Participation Ring */}
+      {/* Row 1: Couple Wedding Package Space (10 GB) + Guest Turnout & Love */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Apple macOS/iCloud Style Storage Card (7 cols) */}
         <GlassCard className="lg:col-span-7 p-6 flex flex-col justify-between space-y-5">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-1">
-              <div className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wider text-[#0071E3] dark:text-[#2997FF]">
+              <div className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wider text-[#C97A63]">
                 <HardDrive className="w-4 h-4" />
-                <span>Private Vault Storage Telemetry</span>
+                <span>{isNe ? 'विवाह एल्बम स्पेस' : 'Your Wedding Album Space'}</span>
               </div>
-              <div className="flex items-baseline gap-2">
-                <span className="text-[32px] font-bold tracking-[-0.03em]" data-testid="exec-gb-used">
-                  {usedGB} GB
+              <div className="flex flex-wrap items-baseline gap-2">
+                <span className="text-[30px] font-bold tracking-[-0.03em]" data-testid="exec-gb-used">
+                  {totalUsedMB} MB
                 </span>
-                <span className="text-[14px] text-[#86868B]">
-                  used • <strong className="text-[#1D1D1F] dark:text-white">{remainingGB} GB remaining</strong> of {QUOTA_GB} GB Studio Vault
+                <span className="text-[14px] text-[#86868B]" data-testid="couple-quota-summary">
+                  {isNe
+                    ? `प्रयोग भयो — तपाईंको विवाह प्याकेजमा समावेश १० GB मध्ये (${remainingGB} GB बाँकी)`
+                    : `used of 10 GB included in your wedding package (${remainingGB} GB remaining)`}
                 </span>
               </div>
             </div>
             <RadialGauge
               pct={storagePct}
-              color={storagePct > 85 ? '#FF3B30' : '#0071E3'}
+              color={storagePct > 85 ? '#FF3B30' : '#C97A63'}
               size={84}
               stroke={8}
               label={`${storagePct}%`}
-              sublabel="Capacity"
+              sublabel={isNe ? 'प्रयोग' : 'Used'}
             />
           </div>
 
-          {/* Multi-Segment Apple iCloud Storage Bar */}
           <div className="space-y-2.5">
             <div className="w-full h-3.5 rounded-full bg-black/[0.06] dark:bg-white/[0.09] overflow-hidden flex p-0.5 gap-0.5">
               <div
-                className="h-full rounded-l-full bg-[#0071E3] transition-all duration-500"
+                className="h-full rounded-l-full bg-[#C97A63] transition-all duration-500"
                 style={{ width: `${Math.max(2, tier1Pct)}%` }}
-                title={`Tier 1 Event Copies: ${Math.round(totalTier1MB)} MB`}
+                title={`Wedding Album Photos: ${Math.round(totalTier1MB)} MB`}
               />
               {totalHdMB > 0 && (
                 <div
                   className="h-full bg-[#AF52DE] transition-all duration-500"
                   style={{ width: `${Math.max(1, hdPct)}%` }}
-                  title={`Tier 2 HD Originals: ${Math.round(totalHdMB)} MB`}
+                  title={`HD Originals: ${Math.round(totalHdMB)} MB`}
                 />
               )}
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 text-[12px]">
-              <div className="flex items-center gap-4">
+              <div className="flex flex-wrap items-center gap-4">
                 <span className="inline-flex items-center gap-1.5 font-medium">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#0071E3]" />
-                  Event Copies ({Math.round(totalTier1MB)} MB)
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#C97A63]" />
+                  {isNe ? 'एल्बम फोटो' : 'Album Photos'} ({Math.round(totalTier1MB)} MB)
                 </span>
                 <span className="inline-flex items-center gap-1.5 font-medium">
                   <span className="w-2.5 h-2.5 rounded-full bg-[#AF52DE]" />
-                  HD Originals ({Math.round(totalHdMB)} MB)
+                  {isNe ? 'HD ओरिजिनल' : 'HD Originals'} ({Math.round(totalHdMB)} MB)
                 </span>
                 <span className="inline-flex items-center gap-1.5 text-[#86868B]">
                   <span className="w-2.5 h-2.5 rounded-full bg-black/15 dark:bg-white/20" />
-                  Available ({remainingGB} GB)
+                  {isNe ? 'बाँकी स्पेस' : 'Available'} ({remainingGB} GB)
                 </span>
               </div>
-              <span className="font-mono text-[#86868B]">{totalUsedMB} MB / {QUOTA_MB} MB</span>
+              <span className="font-mono text-[#86868B]">{totalUsedMB} MB / 10 GB</span>
             </div>
           </div>
         </GlassCard>
 
-        {/* Guest Participation & Engagement Ring Card (5 cols) */}
         <GlassCard className="lg:col-span-5 p-6 flex items-center justify-between gap-5">
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wider text-[#34C759]">
               <Users className="w-4 h-4" />
-              <span>Guest Participation</span>
+              <span>{isNe ? 'पाहुना सहभागिता' : 'Family & Guests Joined'}</span>
             </div>
             <div>
               <div className="flex items-baseline gap-2">
                 <span className="text-[32px] font-bold tracking-[-0.03em]" data-testid="exec-guest-participants">
                   {totalParticipants.toLocaleString()}
                 </span>
-                <span className="text-[13px] text-[#86868B]">active guests</span>
+                <span className="text-[13px] text-[#86868B]">
+                  {isNe ? 'सक्रिय पाहुना' : 'active guests'}
+                </span>
               </div>
               <p className="text-[12px] text-[#86868B] mt-0.5">
-                Out of {totalExpectedGuests.toLocaleString()} expected attendees across {events.length} weddings
+                {isNe
+                  ? `${totalExpectedGuests.toLocaleString()} अपेक्षित पाहुनामध्ये`
+                  : `Out of ${totalExpectedGuests.toLocaleString()} invited guests across your celebration`}
               </p>
             </div>
             <div className="flex items-center gap-4 pt-1 text-[12px] font-semibold">
               <span className="inline-flex items-center gap-1 text-[#FF2D55]">
-                <Heart className="w-3.5 h-3.5 fill-[#FF2D55]" /> {totalHearts} Hearts
+                <Heart className="w-3.5 h-3.5 fill-[#FF2D55]" /> {totalHearts} {isNe ? 'माया' : 'Hearts'}
               </span>
               <span className="inline-flex items-center gap-1 text-[#AF52DE]">
-                <Sparkles className="w-3.5 h-3.5" /> {totalBlessings} Blessings
+                <Sparkles className="w-3.5 h-3.5" /> {totalBlessings} {isNe ? 'आशीर्वाद' : 'Blessings'}
               </span>
             </div>
           </div>
@@ -219,18 +222,17 @@ export const AdminExecutiveTelemetry: React.FC<{
             size={104}
             stroke={10}
             label={`${participationPct}%`}
-            sublabel="Turnout"
+            sublabel={isNe ? 'सहभागिता' : 'Joined'}
           />
         </GlassCard>
       </div>
 
-      {/* Row 2: Photo Curation Funnel + Face Index + Revenue Pipeline */}
+      {/* Row 2: Moments Captured + Ceremony Highlights + Concierge Support */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {/* Photo Volume & Curation Health */}
         <GlassCard className="p-5 space-y-3.5">
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider text-[#FF9500]">
-              <Images className="w-4 h-4" /> Photo Curation Funnel
+              <Images className="w-4 h-4" /> {isNe ? 'कैद गरिएका पलहरू' : 'Memories Captured'}
             </span>
             <span className="text-[12px] font-semibold text-[#86868B]">{totalHd} HD</span>
           </div>
@@ -239,46 +241,43 @@ export const AdminExecutiveTelemetry: React.FC<{
               {totalPhotos.toLocaleString()}
             </span>
             <span className="text-[12px] text-[#86868B]">
-              {events.length > 0 ? Math.round(totalPhotos / events.length) : 0} avg / wedding
+              {isNe ? 'कुल फोटोहरू' : 'shared photos'}
             </span>
           </div>
           <div className="space-y-1.5 text-[12px]">
             <div className="flex items-center justify-between">
-              <span className="text-[#86868B]">Published Live</span>
+              <span className="text-[#86868B]">{isNe ? 'एल्बममा लाइभ' : 'Published in Album'}</span>
               <span className="font-semibold text-[#34C759]">{totalPublished}</span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-[#86868B]">Awaiting Curation</span>
+              <span className="text-[#86868B]">{isNe ? 'समीक्षाको पर्खाइमा' : 'Awaiting Your Review'}</span>
               <span className="font-semibold text-[#FF9500]">{totalPending}</span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-[#86868B]">Laplacian Blur Auto-Caught</span>
-              <span className="font-semibold text-[#FF3B30]">{totalBlur}</span>
+              <span className="text-[#86868B]">{isNe ? 'सेल्फी खोज अनुहार' : 'Faces Ready for Selfie Search'}</span>
+              <span className="font-semibold text-[#AF52DE]">{totalFaces}</span>
             </div>
           </div>
         </GlassCard>
 
-        {/* AI Face Search & Ceremony Breakdown */}
         <GlassCard className="p-5 space-y-3.5">
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider text-[#AF52DE]">
-              <ScanFace className="w-4 h-4" /> Face Index &amp; Moments
+              <ScanFace className="w-4 h-4" /> {isNe ? 'समारोह अनुसार' : 'Ceremony Breakdown'}
             </span>
-            <span className="text-[11px] font-mono text-[#86868B]">128-d int8</span>
+            <span className="text-[11px] text-[#86868B]">{isNe ? 'लाइभ' : 'Live'}</span>
           </div>
-          <div className="flex items-baseline justify-between">
-            <span className="text-[28px] font-bold tracking-[-0.02em]">{totalFaces.toLocaleString()}</span>
-            <span className="text-[12px] text-[#86868B]">faces indexed</span>
-          </div>
-          <div className="space-y-1.5 text-[12px]">
-            {(['Reception', 'Swayamvar', 'Mehendi'] as const).map((m) => {
+          <div className="space-y-2 text-[12px]">
+            {(['Party', 'Reception', 'Swayamvar', 'Mehendi'] as const).map((m) => {
               const found = moments.find((x) => x.moment === m)?.cnt || 0;
               const pct = totalPhotos > 0 ? Math.round((found / totalPhotos) * 100) : 0;
               return (
                 <div key={m} className="space-y-0.5">
                   <div className="flex items-center justify-between">
                     <span className="text-[#86868B]">{m}</span>
-                    <span className="font-medium">{found} ({pct}%)</span>
+                    <span className="font-medium">
+                      {found} ({pct}%)
+                    </span>
                   </div>
                   <div className="w-full h-1.5 rounded-full bg-black/[0.06] dark:bg-white/[0.08] overflow-hidden">
                     <div className="h-full rounded-full bg-[#AF52DE]" style={{ width: `${Math.max(2, pct)}%` }} />
@@ -289,35 +288,31 @@ export const AdminExecutiveTelemetry: React.FC<{
           </div>
         </GlassCard>
 
-        {/* Financial & Revenue Pipeline */}
-        <GlassCard className="p-5 space-y-3.5 flex flex-col justify-between">
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider text-[#34C759]">
-                <TrendingUp className="w-4 h-4" /> Revenue Pipeline
-              </span>
-              <span className="text-[12px] font-semibold text-[#34C759]">{revenuePct}% Collected</span>
+        <GlassCard className="p-5 space-y-3.5 flex flex-col justify-between bg-gradient-to-br from-[#FFF9F4] via-white to-[#FDF2EE] dark:from-[#1F1A17] dark:via-[#1C1C1E] dark:to-[#181416] border border-[#C97A63]/25">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider text-[#25D366]">
+              <MessageCircle className="w-4 h-4" />
+              <span>{isNe ? 'तुरुन्त सहायता' : 'Need Help?'}</span>
             </div>
-            <div>
-              <span className="text-[28px] font-bold tracking-[-0.02em] text-[#34C759]">
-                NPR {confirmedRevenue.toLocaleString()}
-              </span>
-              <p className="text-[12px] text-[#86868B] mt-0.5">
-                Confirmed • NPR {pipelineRevenue.toLocaleString()} in pending/trial pipeline
-              </p>
-            </div>
+            <h4 className="text-[16px] font-bold leading-snug">
+              {isNe ? 'वेडक्याम सपोर्ट सधैँ साथमा छ' : 'WhatsApp WedCam Support'}
+            </h4>
+            <p className="text-[12px] text-[#6E6E73] dark:text-[#A1A1A6] leading-relaxed">
+              {isNe
+                ? 'QR कार्ड प्रिन्ट, प्रोजेक्टर वाल वा एल्बम सेटअपको लागि सिधै व्हाट्सएपमा म्यासेज गर्नुहोस्।'
+                : 'Need help setting up QR table cards, projector wall, or HD downloads? Message our studio concierge directly.'}
+            </p>
           </div>
-
-          <div className="space-y-1.5 pt-2 border-t border-black/[0.06] dark:border-white/[0.08] text-[12px]">
-            <div className="flex items-center justify-between">
-              <span className="text-[#86868B]">Paid Weddings</span>
-              <span className="font-semibold">{events.filter((e) => e.payment_confirmed).length}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-[#86868B]">Trial / Test Mode Active</span>
-              <span className="font-semibold text-[#0071E3]">{events.filter((e) => e.test_mode).length}</span>
-            </div>
-          </div>
+          <a
+            href={`https://wa.me/9779768530353?text=${supportText}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="couple-studio-whatsapp-support"
+            className="min-h-[40px] px-4 rounded-xl bg-[#25D366] hover:bg-[#20BD5A] text-white text-[13px] font-bold flex items-center justify-center gap-2 transition no-underline shadow-xs"
+          >
+            <MessageCircle className="w-4 h-4" />
+            <span>WhatsApp 9768530353</span>
+          </a>
         </GlassCard>
       </div>
     </div>

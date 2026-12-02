@@ -31,11 +31,11 @@ test('Navbar, Floating AI Concierge, /ask page, and /why AI Voice Visual Explain
 
   await expect(navbar.getByTestId('nav-why-link')).toHaveAttribute('href', '/why');
   await expect(navbar.getByTestId('nav-ask-link')).toHaveAttribute('href', '/ask');
-  await expect(navbar.locator('a[href="/admin"]')).toHaveCount(0);
+  await expect(navbar.locator('a[href="/admin"], a[href="/couple"]')).toHaveCount(0);
   await expect(navbar).not.toContainText(/admin/i);
 
-  // Admin stays discreetly in page footer
-  await expect(page.locator('a[href="/admin"]')).toHaveCount(1);
+  // Couple Studio stays discreetly in page footer
+  await expect(page.locator('a[href="/couple"]')).toHaveCount(1);
 
   // Zero forbidden copy on Home
   const homeText = await page.locator('body').innerText();

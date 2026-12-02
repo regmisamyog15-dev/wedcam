@@ -74,7 +74,7 @@ export const GuestInstallPage: React.FC = () => {
     if (restoredName) setGuestName(restoredName);
     updateManifestLink(eventId, urlOrStoredToken);
     if (isStandaloneMode() && restoredName) {
-      navigate(`/e/${eventId}/camera`, { replace: true });
+      navigate(`/w/${eventId}/camera`, { replace: true });
       return;
     }
 
@@ -144,7 +144,7 @@ export const GuestInstallPage: React.FC = () => {
       }
 
       if (goDirectToCamera) {
-        navigate(`/e/${eventId}/camera`);
+        navigate(`/w/${eventId}/camera`);
       } else if (deferredPrompt) {
         await deferredPrompt.prompt();
       } else {
@@ -160,11 +160,11 @@ export const GuestInstallPage: React.FC = () => {
   const handleDirectGalleryUpload = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
     setUploadingQuick(true);
-    const effectiveName = guestName.trim() || (lang === 'ne' ? 'आन्टी र परिवार' : 'Family Guest');
+    const effectiveName = guestName.trim() || (lang === 'ne' ? 'परिवार र साथीभाइ' : 'Family & Friends');
     await handleSaveNameAndProceed(false, effectiveName);
     await importGalleryFilesToQueue(eventId, effectiveName, files, async () => {});
     setUploadingQuick(false);
-    navigate(`/e/${eventId}/gallery`);
+    navigate(`/w/${eventId}/album`);
   };
 
   return (
@@ -224,7 +224,7 @@ export const GuestInstallPage: React.FC = () => {
                 {t('installTitle')}
               </h1>
               <p className="text-[13px] text-[#86868B]">
-                {lang === 'ne' ? 'आफ्नो नाम लेख्नुहोस् वा नाता छान्नुहोस्' : 'Enter your name or choose relation'}
+                {lang === 'ne' ? 'आफ्नो नाम लेख्नुहोस् वा समूह छान्नुहोस्' : 'Enter your name or choose your group'}
               </p>
             </div>
 
@@ -325,7 +325,7 @@ export const GuestInstallPage: React.FC = () => {
 
               <button
                 type="button"
-                onClick={() => navigate(`/e/${eventId}/gallery`)}
+                onClick={() => navigate(`/w/${eventId}/album`)}
                 className="w-full min-h-[38px] text-[13px] font-semibold text-[#0071E3] dark:text-[#2997FF] hover:underline flex items-center justify-center gap-1 cursor-pointer pt-0.5"
                 data-testid="view-gallery-link"
               >
@@ -356,7 +356,7 @@ export const GuestInstallPage: React.FC = () => {
           onStartPhotos={() => {
             stopVoiceGuide();
             setShowAddHomePopup(false);
-            navigate(`/e/${eventId}/camera`);
+            navigate(`/w/${eventId}/camera`);
           }}
         />
       )}

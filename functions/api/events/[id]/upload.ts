@@ -1,12 +1,13 @@
 import { z } from 'zod';
 import { generateId128, verifyGuestToken, sha256Hex, timingSafeEqualHex } from '../../../lib/crypto';
+import { findEventByIdOrSlug } from '../../../lib/eventLookup';
 import {
   jsonResponse,
   errorResponse,
   detectImageMagicBytes,
   parseCookies
 } from '../../../lib/security';
-import { Env, EventRow, PhotoRow } from '../../../lib/types';
+import { Env, PhotoRow } from '../../../lib/types';
 import { putBlob } from '../../../lib/blobStore';
 
 const UploadHeadersSchema = z.object({
@@ -18,7 +19,7 @@ const UploadHeadersSchema = z.object({
   blurScore: z.number().min(0).max(100000).default(150),
   capturedAt: z.string().min(10).max(40),
   hasHdPending: z.boolean().default(false),
-  moment: z.enum(['Mehendi', 'Swayamvar', 'Reception', 'Candid']).default('Reception'),
+  moment: z.enum(['Party', 'Mehendi', 'Swayamvar', 'Reception', 'Haldi', 'Sangeet', 'Candid']).default('Reception'),
   caption: z.string().max(140).default('')
 });
 
@@ -26,12 +27,10 @@ const MAX_TIER1_BYTES = 12 * 1024 * 1024; // 12 MB ceiling for Tier 1
 
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { env, params, request } = context;
-  const eventId = String(params.id || '');
-  const event = await env.DB.prepare('SELECT * FROM events WHERE id = ?')
-    .bind(eventId)
-    .first<EventRow>();
+  const event = await findEventByIdOrSlug(env, String(params.id || ''));
 
   if (!event) return errorResponse('Event not found', 404, 'NOT_FOUND');
+  const eventId = event.id;
 
   // Payment gate check: requires payment_confirmed OR test_mode
   if (!event.payment_confirmed && !event.test_mode) {

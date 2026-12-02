@@ -12,6 +12,9 @@ export default defineConfig({
       injectRegister: 'auto',
       manifest: false, // We serve dynamic per-event manifests at /api/events/:id/manifest.webmanifest
       workbox: {
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,bin,json,mp3}'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],

@@ -100,8 +100,8 @@ export const ISPY_MISSIONS: Array<{ en: string; ne: string }> = [
     ne: '🎯 फोटो मिसन: तीन पुस्ता (हजुरआमा, आमा र नातिनातिना) सँगै मुस्कुराएको'
   },
   {
-    en: '🎯 I Spy: Aunties & Uncles ruling the dance floor',
-    ne: '🎯 फोटो मिसन: आन्टी र अंकलहरू छमछमी नाच्दै गर्नुभएको'
+    en: '🎯 I Spy: Family & friends lighting up the dance floor',
+    ne: '🎯 फोटो मिसन: परिवार र साथीभाइ छमछमी नाच्दै गरेको पल'
   },
   {
     en: '🎯 I Spy: A candid laugh between the Bride & Groom',
