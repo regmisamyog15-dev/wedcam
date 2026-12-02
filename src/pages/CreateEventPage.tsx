@@ -12,7 +12,8 @@ import {
   Sparkles,
   HelpCircle,
   Images,
-  ShieldCheck
+  ShieldCheck,
+  Users
 } from 'lucide-react';
 import { GlassCard, PrimaryButton } from '../design/components';
 import { SiteNavbar } from '../components/SiteNavbar';
@@ -37,6 +38,7 @@ interface FeaturedWeddingEvent {
   event_date: string;
   gallery_state: 'collecting' | 'published';
   photo_count: number;
+  guest_count?: number;
   guest_token: string;
 }
 
@@ -57,7 +59,12 @@ interface CreatedEventResponse {
   guest_url: string;
 }
 
-const RECENT_EVENTS_KEY = 'wc_recent_created_events';
+const DEFAULT_BRAND_TITLE = 'WEDCAM BETA';
+
+function sanitizeDisplayCouple(raw?: string | null): string {
+  const trimmed = (raw || '').trim();
+  return trimmed || DEFAULT_BRAND_TITLE;
+}
 
 function getCleanGuestUrl(item: CreatedEventResponse): string {
   if (item.guest_url?.startsWith('/w/')) return item.guest_url;
@@ -75,7 +82,12 @@ export const CreateEventPage: React.FC = () => {
   const navigate = useNavigate();
   const { lang } = useI18n();
   const isNe = lang === 'ne';
-  const [coupleNames, setCoupleNames] = useState('Aarav & Sita');
+
+  const [featuredEvent, setFeaturedEvent] = useState<FeaturedWeddingEvent | null>(null);
+  const [loadingFeatured, setLoadingFeatured] = useState(true);
+  const [showSetupForm, setShowSetupForm] = useState(false);
+
+  const [coupleNames, setCoupleNames] = useState(DEFAULT_BRAND_TITLE);
   const [customTitle, setCustomTitle] = useState('');
   const [eventDate, setEventDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [guestCount, setGuestCount] = useState(200);
@@ -84,22 +96,13 @@ export const CreateEventPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<CreatedEventResponse | null>(null);
-  const [featuredEvent, setFeaturedEvent] = useState<FeaturedWeddingEvent | null>(null);
-  const [recentEvents, setRecentEvents] = useState<CreatedEventResponse[]>(() => {
-    try {
-      const raw = localStorage.getItem(RECENT_EVENTS_KEY);
-      return raw ? (JSON.parse(raw) as CreatedEventResponse[]) : [];
-    } catch {
-      return [];
-    }
-  });
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [copiedOwner, setCopiedOwner] = useState(false);
 
-  const effectiveEventName = customTitle.trim() || `${coupleNames.trim() || 'Wedding'} Reception`;
+  const effectiveEventName = customTitle.trim() || `${coupleNames.trim() || DEFAULT_BRAND_TITLE} Wedding`;
 
-  useEffect(() => {
-    let active = true;
+  const loadFeatured = () => {
+    setLoadingFeatured(true);
     fetch('/api/events/featured')
       .then((res) =>
         res.ok
@@ -107,16 +110,18 @@ export const CreateEventPage: React.FC = () => {
           : Promise.resolve({ event: null })
       )
       .then((data) => {
-        if (active && data.event) {
-          setFeaturedEvent(data.event);
-        }
+        setFeaturedEvent(data.event || null);
       })
       .catch(() => {
-        // Non-blocking: home page works fine even when offline
+        setFeaturedEvent(null);
+      })
+      .finally(() => {
+        setLoadingFeatured(false);
       });
-    return () => {
-      active = false;
-    };
+  };
+
+  useEffect(() => {
+    loadFeatured();
   }, []);
 
   useEffect(() => {
@@ -125,6 +130,39 @@ export const CreateEventPage: React.FC = () => {
       QRCode.toDataURL(fullGuestUrl, { width: 240, margin: 2 }).then(setQrDataUrl).catch(() => {});
     }
   }, [created]);
+
+  const activateFeaturedSession = (ev: FeaturedWeddingEvent) => {
+    const routeKey = ev.route_key || ev.slug || ev.id;
+    setActiveEventKey(routeKey);
+    const locked = getLockedDeviceIdentity();
+    const existing = getStoredSession(routeKey);
+    saveStoredSession({
+      eventId: routeKey,
+      token: ev.guest_token,
+      displayName: locked?.displayName || existing?.displayName || '',
+      sessionId: locked?.deviceId || existing?.sessionId || '',
+      consentFace: existing?.consentFace || false
+    });
+  };
+
+  const handleOpenActiveCamera = () => {
+    if (!featuredEvent) {
+      navigate('/join');
+      return;
+    }
+    activateFeaturedSession(featuredEvent);
+    const locked = getLockedDeviceIdentity();
+    navigate(locked?.displayName ? '/camera' : '/join');
+  };
+
+  const handleOpenActiveAlbum = () => {
+    if (!featuredEvent) {
+      navigate('/photos');
+      return;
+    }
+    activateFeaturedSession(featuredEvent);
+    navigate('/photos');
+  };
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -136,7 +174,7 @@ export const CreateEventPage: React.FC = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: effectiveEventName,
-          couple_names: coupleNames,
+          couple_names: coupleNames.trim() || DEFAULT_BRAND_TITLE,
           event_date: eventDate,
           guest_count_expected: Number(guestCount),
           price_per_guest: 25,
@@ -146,13 +184,8 @@ export const CreateEventPage: React.FC = () => {
       const data = (await res.json()) as CreatedEventResponse & { error?: string };
       if (!res.ok) throw new Error(data.error || 'Failed to create event');
       setCreated(data);
-      const updated = [data, ...recentEvents.filter((x) => x.event.id !== data.event.id)].slice(0, 4);
-      setRecentEvents(updated);
-      try {
-        localStorage.setItem(RECENT_EVENTS_KEY, JSON.stringify(updated));
-      } catch {
-        /* ignore */
-      }
+      setShowSetupForm(false);
+      loadFeatured();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error creating event');
     } finally {
@@ -160,111 +193,119 @@ export const CreateEventPage: React.FC = () => {
     }
   };
 
+  const heroTitle = sanitizeDisplayCouple(featuredEvent?.couple_names);
+  const photoCount = featuredEvent?.photo_count ?? 0;
+  const guestsJoined = featuredEvent?.guest_count ?? 0;
+  const shouldShowSetupForm = showSetupForm || (!loadingFeatured && !featuredEvent);
+
   return (
     <div className="min-h-dvh flex flex-col bg-[#F5F5F7] dark:bg-[#000000] text-[#1D1D1F] dark:text-[#F5F5F7] pb-24">
       <SiteNavbar />
 
-      <main className="flex-1 max-w-[440px] w-full mx-auto px-5 py-8 sm:py-10 flex flex-col justify-center space-y-6">
+      <main className="flex-1 max-w-[460px] w-full mx-auto px-5 py-8 sm:py-10 flex flex-col justify-center space-y-6">
         {!created ? (
           <div className="space-y-6">
-            <div className="text-center space-y-2.5 px-2">
-              <h1 className="text-[32px] leading-[1.08] font-bold tracking-[-0.03em]">
-                Every Guest Is a Photographer.
-              </h1>
-              <p className="text-[14px] text-[#86868B] leading-relaxed">
-                Create a private QR wedding camera in seconds. Guests scan on their phone — no app store, no login.
-              </p>
-            </div>
-
-            {featuredEvent && (
+            {/* Single-Couple Luxury Hero Card */}
+            {featuredEvent && !showSetupForm ? (
               <GlassCard
                 data-testid="active-wedding-card"
-                className="p-5 space-y-4 border-[#C97A63]/25 bg-gradient-to-b from-white to-[#FAF8F5] dark:from-[#1C1C1E] dark:to-[#161618]"
+                className="p-6 sm:p-7 space-y-6 border-[#C97A63]/20 bg-gradient-to-b from-white via-white to-[#FAF7F3] dark:from-[#1C1C1E] dark:via-[#1C1C1E] dark:to-[#141416]"
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="space-y-0.5 min-w-0">
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#C97A63]">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#34C759]" />
-                      {isNe ? 'यस साइटको सक्रिय विवाह' : 'Active Wedding on This Site'}
+                <div className="text-center space-y-3">
+                  <div className="w-16 h-16 mx-auto rounded-[18px] overflow-hidden shadow-md border border-black/[0.07] dark:border-white/[0.12]">
+                    <img
+                      src="/icons/icon-192.png?v=2"
+                      alt="WEDCAM BETA"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-center gap-2 flex-wrap">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/[0.05] dark:bg-white/[0.09] text-[11px] font-semibold tracking-[0.06em] uppercase text-[#6E6E73] dark:text-[#A1A1A6]">
+                      {DEFAULT_BRAND_TITLE}
                     </span>
-                    <h2 className="text-[20px] font-bold tracking-[-0.02em] truncate">
-                      {featuredEvent.couple_names}
-                    </h2>
-                    <p className="text-[12px] text-[#86868B]">
-                      {featuredEvent.event_date} •{' '}
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold ${
+                        featuredEvent.gallery_state === 'published'
+                          ? 'bg-[#34C759]/15 text-[#248A3D] dark:text-[#30D158]'
+                          : 'bg-[#0071E3]/12 text-[#0071E3] dark:text-[#2997FF]'
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          featuredEvent.gallery_state === 'published' ? 'bg-[#34C759]' : 'bg-[#0071E3]'
+                        }`}
+                      />
+                      {featuredEvent.gallery_state === 'published'
+                        ? isNe
+                          ? 'लाइभ एल्बम'
+                          : 'Live Album'
+                        : isNe
+                          ? 'संकलन हुँदैछ'
+                          : 'Collecting'}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <h1 className="text-[32px] sm:text-[34px] leading-[1.06] font-bold tracking-[-0.03em]">
+                      {heroTitle}
+                    </h1>
+                    <p className="text-[14px] text-[#6E6E73] dark:text-[#98989D] leading-relaxed">
                       {isNe
-                        ? `${featuredEvent.photo_count} पल सेयर गरियो`
-                        : `${featuredEvent.photo_count} ${featuredEvent.photo_count === 1 ? 'moment' : 'moments'} shared`}
+                        ? 'हरेक पाहुना फोटोग्राफर — बिना एप र बिना लगइन विवाहका पलहरू सँगाल्नुहोस्।'
+                        : 'Every guest is a photographer — snap candid moments and explore the shared wedding album.'}
                     </p>
                   </div>
-                  <span
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0 ${
-                      featuredEvent.gallery_state === 'published'
-                        ? 'bg-[#34C759]/15 text-[#248A3D] dark:text-[#30D158]'
-                        : 'bg-[#0071E3]/12 text-[#0071E3] dark:text-[#2997FF]'
-                    }`}
-                  >
-                    {featuredEvent.gallery_state === 'published'
-                      ? isNe
-                        ? 'लाइभ एल्बम'
-                        : 'Live Album'
-                      : isNe
-                        ? 'संकलन हुँदैछ'
-                        : 'Collecting'}
-                  </span>
+
+                  {/* Live Wedding Stats Strip */}
+                  <div className="inline-flex items-center justify-center gap-3 px-3.5 py-1.5 rounded-full bg-[#F5F5F7] dark:bg-[#2C2C2E] text-[12px] font-medium text-[#6E6E73] dark:text-[#A1A1A6]">
+                    <span className="inline-flex items-center gap-1">
+                      <Images className="w-3.5 h-3.5 text-[#C97A63]" />
+                      <span>
+                        {isNe
+                          ? `${photoCount} पल सेयर`
+                          : `${photoCount} ${photoCount === 1 ? 'moment' : 'moments'} shared`}
+                      </span>
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="inline-flex items-center gap-1">
+                      <Users className="w-3.5 h-3.5 text-[#0071E3] dark:text-[#2997FF]" />
+                      <span>
+                        {isNe
+                          ? `${guestsJoined} पाहुना`
+                          : `${guestsJoined} ${guestsJoined === 1 ? 'guest' : 'guests'} joined`}
+                      </span>
+                    </span>
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {/* Primary Actions: Open Camera + Open Wedding Album */}
+                <div className="space-y-2.5">
                   <PrimaryButton
                     type="button"
                     variant="accent"
-                    data-testid="join-active-album-btn"
-                    onClick={() => {
-                      const key = featuredEvent.route_key;
-                      const locked = getLockedDeviceIdentity();
-                      const existing = getStoredSession(key);
-                      setActiveEventKey(key);
-                      saveStoredSession({
-                        eventId: key,
-                        token: featuredEvent.guest_token,
-                        displayName: locked?.displayName || existing?.displayName || '',
-                        sessionId: locked?.deviceId || existing?.sessionId || '',
-                        consentFace: existing?.consentFace || false
-                      });
-                      navigate('/photos');
-                    }}
-                    className="w-full min-h-[44px] text-[14px]"
+                    data-testid="join-active-camera-btn"
+                    onClick={handleOpenActiveCamera}
+                    className="w-full min-h-[50px] text-[15px]"
                   >
-                    <Images className="w-4 h-4 shrink-0" />
-                    <span>{isNe ? 'विवाह एल्बम खोल्नुहोस्' : 'Open Wedding Album'}</span>
+                    <Camera className="w-4 h-4 shrink-0" />
+                    <span>{isNe ? 'क्यामेरा खोल्नुहोस्' : 'Open Camera'}</span>
                   </PrimaryButton>
 
                   <PrimaryButton
                     type="button"
                     variant="secondary"
-                    data-testid="join-active-camera-btn"
-                    onClick={() => {
-                      const key = featuredEvent.route_key;
-                      const locked = getLockedDeviceIdentity();
-                      const existing = getStoredSession(key);
-                      setActiveEventKey(key);
-                      saveStoredSession({
-                        eventId: key,
-                        token: featuredEvent.guest_token,
-                        displayName: locked?.displayName || existing?.displayName || '',
-                        sessionId: locked?.deviceId || existing?.sessionId || '',
-                        consentFace: existing?.consentFace || false
-                      });
-                      navigate(locked ? '/camera' : '/join');
-                    }}
-                    className="w-full min-h-[44px] text-[14px]"
+                    data-testid="join-active-album-btn"
+                    onClick={handleOpenActiveAlbum}
+                    className="w-full min-h-[48px] text-[15px]"
                   >
-                    <Camera className="w-4 h-4 shrink-0" />
-                    <span>{isNe ? 'क्यामेरा खोल्नुहोस्' : 'Open Camera'}</span>
+                    <Images className="w-4 h-4 shrink-0" />
+                    <span>{isNe ? 'विवाह एल्बम खोल्नुहोस्' : 'Open Wedding Album'}</span>
                   </PrimaryButton>
                 </div>
 
-                <div className="pt-2 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between text-[12px]">
+                {/* Discreet Couple Admin Row */}
+                <div className="pt-3 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between text-[12px]">
                   <span className="text-[#86868B]">
                     {isNe ? 'बेहुला–बेहुली हुनुहुन्छ?' : 'Are you the couple?'}
                   </span>
@@ -278,115 +319,116 @@ export const CreateEventPage: React.FC = () => {
                   </Link>
                 </div>
               </GlassCard>
-            )}
+            ) : loadingFeatured ? (
+              <GlassCard className="p-7 text-center space-y-3 animate-pulse">
+                <div className="w-14 h-14 mx-auto rounded-2xl bg-black/[0.06] dark:bg-white/[0.08]" />
+                <div className="h-7 w-44 mx-auto rounded-lg bg-black/[0.06] dark:bg-white/[0.08]" />
+                <div className="h-4 w-60 mx-auto rounded-lg bg-black/[0.05] dark:bg-white/[0.06]" />
+              </GlassCard>
+            ) : null}
 
-            {error && (
-              <div className="p-3.5 rounded-2xl bg-[#FF3B30]/10 text-[#D70015] text-sm text-center">
-                {error}
-              </div>
-            )}
+            {/* First-Run / Collapsed Setup Form (ONLY shown on empty DB or explicit footer trigger) */}
+            {shouldShowSetupForm && (
+              <div className="space-y-5">
+                <div className="text-center space-y-2 px-2">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#C97A63]/15 text-[#A55841] dark:text-[#E89B84] text-[11px] font-semibold tracking-[0.06em] uppercase">
+                    {DEFAULT_BRAND_TITLE}
+                  </span>
+                  <h1 className="text-[30px] leading-[1.08] font-bold tracking-[-0.03em]">
+                    {isNe ? 'आफ्नो विवाह स्टुडियो सुरु गर्नुहोस्' : 'Set Up Your Wedding Studio.'}
+                  </h1>
+                  <p className="text-[14px] text-[#86868B] leading-relaxed">
+                    {isNe
+                      ? 'निजी QR विवाह क्यामेरा सेकेन्डमै तयार गर्नुहोस् — बिना एप र बिना लगइन।'
+                      : 'Launch your private single-wedding camera & album in seconds — no app store, no login.'}
+                  </p>
+                </div>
 
-            <form onSubmit={handleCreate} className="space-y-3.5">
-              <div className="apple-surface-card rounded-[20px] bg-white dark:bg-[#1C1C1E] border border-black/[0.06] dark:border-white/[0.09] divide-y divide-black/[0.06] dark:divide-white/[0.08] overflow-hidden">
-                <div className="px-4 py-3.5 flex items-center justify-between gap-4">
-                  <label className="text-[14px] text-[#86868B] shrink-0">Couple</label>
-                  <input
-                    type="text"
-                    required
-                    value={coupleNames}
-                    onChange={(e) => setCoupleNames(e.target.value)}
-                    className="w-full text-right text-[15px] font-medium bg-transparent focus:outline-none"
-                    placeholder="e.g. Aarav & Sita"
-                  />
-                </div>
-                <div className="px-4 py-3.5 flex items-center justify-between gap-4">
-                  <label className="text-[14px] text-[#86868B] shrink-0">Date</label>
-                  <input
-                    type="date"
-                    required
-                    value={eventDate}
-                    onChange={(e) => setEventDate(e.target.value)}
-                    className="text-right text-[15px] font-medium bg-transparent focus:outline-none"
-                  />
-                </div>
-                {showOptions && (
-                  <>
+                {error && (
+                  <div className="p-3.5 rounded-2xl bg-[#FF3B30]/10 text-[#D70015] text-sm text-center">
+                    {error}
+                  </div>
+                )}
+
+                <form onSubmit={handleCreate} className="space-y-3.5">
+                  <div className="apple-surface-card rounded-[20px] bg-white dark:bg-[#1C1C1E] border border-black/[0.06] dark:border-white/[0.09] divide-y divide-black/[0.06] dark:divide-white/[0.08] overflow-hidden">
                     <div className="px-4 py-3.5 flex items-center justify-between gap-4">
-                      <label className="text-[14px] text-[#86868B] shrink-0">Album Title</label>
+                      <label className="text-[14px] text-[#86868B] shrink-0">Couple</label>
                       <input
                         type="text"
-                        value={customTitle}
-                        onChange={(e) => setCustomTitle(e.target.value)}
+                        required
+                        value={coupleNames}
+                        onChange={(e) => setCoupleNames(e.target.value)}
                         className="w-full text-right text-[15px] font-medium bg-transparent focus:outline-none"
-                        placeholder={effectiveEventName}
+                        placeholder="e.g. WEDCAM BETA"
                       />
                     </div>
                     <div className="px-4 py-3.5 flex items-center justify-between gap-4">
-                      <label className="text-[14px] text-[#86868B] shrink-0">Guests</label>
+                      <label className="text-[14px] text-[#86868B] shrink-0">Date</label>
                       <input
-                        type="number"
-                        min={10}
-                        max={5000}
+                        type="date"
                         required
-                        value={guestCount}
-                        onChange={(e) => setGuestCount(Number(e.target.value))}
-                        className="w-24 text-right text-[15px] font-medium bg-transparent focus:outline-none"
+                        value={eventDate}
+                        onChange={(e) => setEventDate(e.target.value)}
+                        className="text-right text-[15px] font-medium bg-transparent focus:outline-none"
                       />
                     </div>
-                  </>
-                )}
-              </div>
+                    {showOptions && (
+                      <>
+                        <div className="px-4 py-3.5 flex items-center justify-between gap-4">
+                          <label className="text-[14px] text-[#86868B] shrink-0">Album Title</label>
+                          <input
+                            type="text"
+                            value={customTitle}
+                            onChange={(e) => setCustomTitle(e.target.value)}
+                            className="w-full text-right text-[15px] font-medium bg-transparent focus:outline-none"
+                            placeholder={effectiveEventName}
+                          />
+                        </div>
+                        <div className="px-4 py-3.5 flex items-center justify-between gap-4">
+                          <label className="text-[14px] text-[#86868B] shrink-0">Guests</label>
+                          <input
+                            type="number"
+                            min={10}
+                            max={5000}
+                            required
+                            value={guestCount}
+                            onChange={(e) => setGuestCount(Number(e.target.value))}
+                            className="w-24 text-right text-[15px] font-medium bg-transparent focus:outline-none"
+                          />
+                        </div>
+                      </>
+                    )}
+                  </div>
 
-              <button
-                type="button"
-                onClick={() => setShowOptions((s) => !s)}
-                className="w-full flex items-center justify-center gap-1.5 text-[12px] font-medium text-[#86868B] hover:text-[#1D1D1F] dark:hover:text-white py-0.5 cursor-pointer"
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5" />
-                <span>{showOptions ? 'Hide extra details' : `Customize title & guests (${guestCount})`}</span>
-              </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowOptions((s) => !s)}
+                    className="w-full flex items-center justify-center gap-1.5 text-[12px] font-medium text-[#86868B] hover:text-[#1D1D1F] dark:hover:text-white py-0.5 cursor-pointer"
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                    <span>{showOptions ? 'Hide extra details' : `Customize title & guests (${guestCount})`}</span>
+                  </button>
 
-              <PrimaryButton type="submit" variant="accent" disabled={loading} className="w-full">
-                {loading ? 'Creating Album...' : 'Create Wedding Camera & QR'}
-              </PrimaryButton>
-            </form>
+                  <PrimaryButton type="submit" variant="accent" disabled={loading} className="w-full">
+                    {loading ? 'Setting Up Studio...' : 'Create Wedding Camera & QR'}
+                  </PrimaryButton>
 
-            {recentEvents.length > 0 && (
-              <div className="space-y-2 pt-1">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#86868B] px-1">
-                  Recent Albums
-                </p>
-                <div className="apple-surface-card rounded-[18px] bg-white dark:bg-[#1C1C1E] border border-black/[0.06] dark:border-white/[0.09] divide-y divide-black/[0.06] dark:divide-white/[0.08] overflow-hidden">
-                  {recentEvents.map((rev) => (
-                    <div key={rev.event.id} className="px-4 py-2.5 flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-[14px] font-semibold truncate">{rev.event.couple_names}</p>
-                        <p className="text-[11px] text-[#86868B]">{rev.event.event_date}</p>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => navigate(getCleanGuestUrl(rev))}
-                          className="min-h-[30px] px-3 rounded-full bg-black/[0.05] dark:bg-white/[0.1] text-[12px] font-semibold cursor-pointer"
-                        >
-                          Guest
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => navigate(getCleanOwnerUrl(rev))}
-                          className="min-h-[30px] px-3 rounded-full bg-[#0071E3] text-white text-[12px] font-semibold cursor-pointer"
-                        >
-                          Curate
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                  {featuredEvent && (
+                    <button
+                      type="button"
+                      onClick={() => setShowSetupForm(false)}
+                      className="w-full text-center text-[12px] font-medium text-[#86868B] hover:text-[#1D1D1F] dark:hover:text-white py-1 cursor-pointer"
+                    >
+                      {isNe ? '← सक्रिय विवाहमा फर्कनुहोस्' : '← Back to Active Wedding'}
+                    </button>
+                  )}
+                </form>
               </div>
             )}
 
-            {/* Clean Collapsible Info Drawers instead of long scrolling wall */}
-            <div className="pt-2 space-y-3">
+            {/* Clean Collapsible Info Drawers */}
+            <div className="pt-1 space-y-3">
               <div className="flex items-center justify-center gap-2">
                 <button
                   type="button"
@@ -398,8 +440,10 @@ export const CreateEventPage: React.FC = () => {
                   }`}
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>Why Couples Love It</span>
-                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${openDrawer === 'pitch' ? 'rotate-180' : ''}`} />
+                  <span>{isNe ? 'किन जोडीहरूले मन पराउँछन्' : 'Why Couples Love It'}</span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 transition-transform ${openDrawer === 'pitch' ? 'rotate-180' : ''}`}
+                  />
                 </button>
                 <button
                   type="button"
@@ -411,8 +455,10 @@ export const CreateEventPage: React.FC = () => {
                   }`}
                 >
                   <HelpCircle className="w-3.5 h-3.5" />
-                  <span>Guest Guide &amp; FAQ</span>
-                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${openDrawer === 'faq' ? 'rotate-180' : ''}`} />
+                  <span>{isNe ? 'पाहुना गाइड र FAQ' : 'Guest Guide & FAQ'}</span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 transition-transform ${openDrawer === 'faq' ? 'rotate-180' : ''}`}
+                  />
                 </button>
               </div>
 
@@ -420,6 +466,20 @@ export const CreateEventPage: React.FC = () => {
               {openDrawer === 'faq' && <GuestFaqCard />}
 
               <SiteFooter compact />
+
+              {/* Subtle Collapsed Setup Trigger in Footer (keeps single-wedding home uncluttered) */}
+              {featuredEvent && !showSetupForm && (
+                <div className="text-center pt-0.5">
+                  <button
+                    type="button"
+                    data-testid="toggle-setup-wedding-btn"
+                    onClick={() => setShowSetupForm(true)}
+                    className="text-[11px] text-[#86868B]/80 hover:text-[#1D1D1F] dark:hover:text-white transition cursor-pointer"
+                  >
+                    {isNe ? 'नयाँ विवाह सेटअप' : 'Setup New Wedding'}
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         ) : (
@@ -429,14 +489,16 @@ export const CreateEventPage: React.FC = () => {
                 <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#0071E3] dark:text-[#2997FF]">
                   Ready to Share
                 </span>
-                <h2 className="text-[22px] font-bold tracking-[-0.02em] mt-0.5">{created.event.couple_names}</h2>
+                <h2 className="text-[22px] font-bold tracking-[-0.02em] mt-0.5">
+                  {sanitizeDisplayCouple(created.event.couple_names)}
+                </h2>
               </div>
               <button
                 type="button"
                 onClick={() => setCreated(null)}
                 className="min-h-[32px] px-3 rounded-full bg-black/[0.05] dark:bg-white/[0.1] text-[12px] font-semibold flex items-center gap-1 cursor-pointer"
               >
-                <RotateCcw className="w-3.5 h-3.5" /> New
+                <RotateCcw className="w-3.5 h-3.5" /> Done
               </button>
             </div>
             {qrDataUrl && (

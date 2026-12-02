@@ -22,6 +22,50 @@ const CuratePhotosSchema = z.object({
   status: z.enum(['published', 'hidden', 'deleted'])
 });
 
+const DeleteUploaderSchema = z.object({
+  action: z.literal('delete_uploader'),
+  uploader_name: z.string().trim().min(1).max(80),
+  event_id: z.string().min(1).optional()
+});
+
+const HideUploaderSchema = z.object({
+  action: z.literal('hide_uploader'),
+  uploader_name: z.string().trim().min(1).max(80),
+  event_id: z.string().min(1).optional()
+});
+
+const RenameUploaderSchema = z.object({
+  action: z.literal('rename_uploader'),
+  old_name: z.string().trim().min(1).max(80),
+  new_name: z.string().trim().min(1).max(60),
+  event_id: z.string().min(1).optional()
+});
+
+const AssignAlbumSchema = z.object({
+  action: z.literal('assign_album'),
+  photo_ids: z.array(z.string().min(4)).min(1).max(500),
+  album_name: z.string().trim().min(1).max(40)
+});
+
+const PublishAlbumSchema = z.object({
+  action: z.literal('publish_album'),
+  album_name: z.string().trim().min(1).max(40),
+  event_id: z.string().min(1).optional()
+});
+
+const DeleteBlessingSchema = z.object({
+  action: z.literal('delete_blessing'),
+  blessing_id: z.string().trim().min(1).max(120)
+});
+
+const UpdateWeddingSchema = z.object({
+  action: z.literal('update_wedding'),
+  event_id: z.string().trim().min(1).max(120),
+  couple_names: z.string().trim().min(1).max(80),
+  name: z.string().trim().min(1).max(80).optional(),
+  event_date: z.string().trim().min(4).max(32).optional()
+});
+
 async function verifyAdminKey(request: Request, env: Env): Promise<{ valid: boolean; keyUsed: string }> {
   const cookies = parseCookies(request.headers.get('Cookie'));
   const provided =
@@ -176,6 +220,227 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     return jsonResponse(
       { updated: photo_ids.length, status },
+      200,
+      buildAdminCookieHeader(request, auth.keyUsed)
+    );
+  }
+
+  if (action === 'delete_uploader') {
+    const parsed = DeleteUploaderSchema.safeParse(body);
+    if (!parsed.success) {
+      return errorResponse('Invalid delete_uploader payload', 400);
+    }
+
+    const { uploader_name, event_id } = parsed.data;
+    const rawEventId = event_id?.trim();
+    let resolvedEventId: string | null = null;
+    if (rawEventId && rawEventId !== 'ALL') {
+      const ev = await findEventByIdOrSlug(env, rawEventId);
+      if (!ev) return errorResponse('Event not found', 404);
+      resolvedEventId = ev.id;
+    }
+
+    const targetRes = resolvedEventId
+      ? await env.DB.prepare(
+          `SELECT id, r2_key, hd_key FROM photos WHERE uploader_name = ? AND event_id = ? AND status != 'deleted'`
+        )
+          .bind(uploader_name, resolvedEventId)
+          .all<{ id: string; r2_key: string; hd_key: string | null }>()
+      : await env.DB.prepare(
+          `SELECT id, r2_key, hd_key FROM photos WHERE uploader_name = ? AND status != 'deleted'`
+        )
+          .bind(uploader_name)
+          .all<{ id: string; r2_key: string; hd_key: string | null }>();
+
+    const targets = targetRes.results || [];
+    for (const p of targets) {
+      await deleteBlob(env, p.hd_key ? [p.r2_key, p.hd_key] : p.r2_key);
+    }
+
+    if (targets.length > 0) {
+      const stmts = targets.flatMap((p) => [
+        env.DB.prepare('DELETE FROM faces WHERE photo_id = ?').bind(p.id),
+        env.DB.prepare(`UPDATE photos SET status = 'deleted' WHERE id = ?`).bind(p.id)
+      ]);
+      await env.DB.batch(stmts);
+    }
+
+    return jsonResponse(
+      { deleted: true, uploader_name, deleted_count: targets.length },
+      200,
+      buildAdminCookieHeader(request, auth.keyUsed)
+    );
+  }
+
+  if (action === 'hide_uploader') {
+    const parsed = HideUploaderSchema.safeParse(body);
+    if (!parsed.success) {
+      return errorResponse('Invalid hide_uploader payload', 400);
+    }
+
+    const { uploader_name, event_id } = parsed.data;
+    const rawEventId = event_id?.trim();
+    let resolvedEventId: string | null = null;
+    if (rawEventId && rawEventId !== 'ALL') {
+      const ev = await findEventByIdOrSlug(env, rawEventId);
+      if (!ev) return errorResponse('Event not found', 404);
+      resolvedEventId = ev.id;
+    }
+
+    const res = resolvedEventId
+      ? await env.DB.prepare(
+          `UPDATE photos SET status = 'hidden' WHERE uploader_name = ? AND event_id = ? AND status != 'deleted'`
+        )
+          .bind(uploader_name, resolvedEventId)
+          .run()
+      : await env.DB.prepare(
+          `UPDATE photos SET status = 'hidden' WHERE uploader_name = ? AND status != 'deleted'`
+        )
+          .bind(uploader_name)
+          .run();
+
+    return jsonResponse(
+      { hidden: true, uploader_name, updated_count: Number(res.meta?.changes || 0) },
+      200,
+      buildAdminCookieHeader(request, auth.keyUsed)
+    );
+  }
+
+  if (action === 'rename_uploader') {
+    const parsed = RenameUploaderSchema.safeParse(body);
+    if (!parsed.success) {
+      return errorResponse('Invalid rename_uploader payload', 400);
+    }
+
+    const { old_name, new_name, event_id } = parsed.data;
+    const rawEventId = event_id?.trim();
+    let resolvedEventId: string | null = null;
+    if (rawEventId && rawEventId !== 'ALL') {
+      const ev = await findEventByIdOrSlug(env, rawEventId);
+      if (!ev) return errorResponse('Event not found', 404);
+      resolvedEventId = ev.id;
+    }
+
+    const res = resolvedEventId
+      ? await env.DB.prepare(
+          `UPDATE photos SET uploader_name = ? WHERE uploader_name = ? AND event_id = ? AND status != 'deleted'`
+        )
+          .bind(new_name, old_name, resolvedEventId)
+          .run()
+      : await env.DB.prepare(
+          `UPDATE photos SET uploader_name = ? WHERE uploader_name = ? AND status != 'deleted'`
+        )
+          .bind(new_name, old_name)
+          .run();
+
+    return jsonResponse(
+      { renamed: true, old_name, new_name, updated_count: Number(res.meta?.changes || 0) },
+      200,
+      buildAdminCookieHeader(request, auth.keyUsed)
+    );
+  }
+
+  if (action === 'assign_album') {
+    const parsed = AssignAlbumSchema.safeParse(body);
+    if (!parsed.success) {
+      return errorResponse('Invalid assign_album payload', 400);
+    }
+
+    const { photo_ids, album_name } = parsed.data;
+    const stmts = photo_ids.map((pid) =>
+      env.DB.prepare(`UPDATE photos SET moment = ? WHERE id = ? AND status != 'deleted'`).bind(
+        album_name,
+        pid
+      )
+    );
+    await env.DB.batch(stmts);
+
+    return jsonResponse(
+      { assigned: true, album_name, updated: photo_ids.length },
+      200,
+      buildAdminCookieHeader(request, auth.keyUsed)
+    );
+  }
+
+  if (action === 'publish_album') {
+    const parsed = PublishAlbumSchema.safeParse(body);
+    if (!parsed.success) {
+      return errorResponse('Invalid publish_album payload', 400);
+    }
+
+    const { album_name, event_id } = parsed.data;
+    const rawEventId = event_id?.trim();
+    let resolvedEventId: string | null = null;
+    if (rawEventId && rawEventId !== 'ALL') {
+      const ev = await findEventByIdOrSlug(env, rawEventId);
+      if (!ev) return errorResponse('Event not found', 404);
+      resolvedEventId = ev.id;
+    }
+
+    const res = resolvedEventId
+      ? await env.DB.prepare(
+          `UPDATE photos SET status = 'published' WHERE COALESCE(moment, 'Reception') = ? AND event_id = ? AND status != 'deleted'`
+        )
+          .bind(album_name, resolvedEventId)
+          .run()
+      : await env.DB.prepare(
+          `UPDATE photos SET status = 'published' WHERE COALESCE(moment, 'Reception') = ? AND status != 'deleted'`
+        )
+          .bind(album_name)
+          .run();
+
+    return jsonResponse(
+      { published: true, album_name, updated_count: Number(res.meta?.changes || 0) },
+      200,
+      buildAdminCookieHeader(request, auth.keyUsed)
+    );
+  }
+
+  if (action === 'delete_blessing') {
+    const parsed = DeleteBlessingSchema.safeParse(body);
+    if (!parsed.success) {
+      return errorResponse('Invalid delete_blessing payload', 400);
+    }
+
+    const { blessing_id } = parsed.data;
+    const res = await env.DB.prepare('DELETE FROM guestbook WHERE id = ?').bind(blessing_id).run();
+
+    return jsonResponse(
+      { deleted: true, blessing_id, deleted_count: Number(res.meta?.changes || 0) },
+      200,
+      buildAdminCookieHeader(request, auth.keyUsed)
+    );
+  }
+
+  if (action === 'update_wedding') {
+    const parsed = UpdateWeddingSchema.safeParse(body);
+    if (!parsed.success) {
+      return errorResponse('Invalid update_wedding payload', 400);
+    }
+
+    const { event_id, couple_names, name, event_date } = parsed.data;
+    const ev = await findEventByIdOrSlug(env, event_id);
+    if (!ev) return errorResponse('Event not found', 404);
+
+    const nextName = name || couple_names;
+    const nextDate = event_date || ev.event_date;
+
+    await env.DB.prepare(
+      'UPDATE events SET couple_names = ?, name = ?, event_date = ? WHERE id = ?'
+    )
+      .bind(couple_names, nextName, nextDate, ev.id)
+      .run();
+
+    return jsonResponse(
+      {
+        updated: true,
+        event: {
+          id: ev.id,
+          couple_names,
+          name: nextName,
+          event_date: nextDate
+        }
+      },
       200,
       buildAdminCookieHeader(request, auth.keyUsed)
     );

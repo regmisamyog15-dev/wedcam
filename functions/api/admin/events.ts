@@ -76,11 +76,32 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       .bind(ev.id)
       .first<{ cnt: number }>();
 
+    const tier1BytesRow = await env.DB.prepare(
+      `SELECT COALESCE(SUM(LENGTH(b.data)), 0) AS bytes
+       FROM photos p
+       INNER JOIN photo_blobs b ON b.key = p.r2_key
+       WHERE p.event_id = ? AND p.status != 'deleted'`
+    )
+      .bind(ev.id)
+      .first<{ bytes: number }>();
+
+    const hdBytesRow = await env.DB.prepare(
+      `SELECT COALESCE(SUM(LENGTH(b.data)), 0) AS bytes
+       FROM photos p
+       INNER JOIN photo_blobs b ON b.key = p.hd_key
+       WHERE p.event_id = ? AND p.status != 'deleted' AND p.hd_key IS NOT NULL`
+    )
+      .bind(ev.id)
+      .first<{ bytes: number }>();
+
     const totalPhotos = countRow?.total || 0;
     const hdPhotos = countRow?.hd_total || 0;
-    const tier1MB = Math.round(totalPhotos * 1.5 * 10) / 10;
-    const hdMB = Math.round(hdPhotos * 5.5 * 10) / 10;
-    const estimatedMB = Math.round((tier1MB + hdMB) * 10) / 10;
+    const tier1Bytes = Number(tier1BytesRow?.bytes || 0);
+    const hdBytes = Number(hdBytesRow?.bytes || 0);
+    const totalBytes = tier1Bytes + hdBytes;
+    const tier1MB = Math.round((tier1Bytes / 1048576) * 100) / 100;
+    const hdMB = Math.round((hdBytes / 1048576) * 100) / 100;
+    const estimatedMB = Math.round((totalBytes / 1048576) * 100) / 100;
     const participants = Math.max(
       countRow?.unique_uploaders || 0,
       sessionRow?.cnt || 0
@@ -106,6 +127,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       test_mode: !!ev.test_mode,
       photo_count: totalPhotos,
       hd_count: hdPhotos,
+      tier1_bytes: tier1Bytes,
+      hd_bytes: hdBytes,
+      total_bytes: totalBytes,
       tier1_mb: tier1MB,
       hd_mb: hdMB,
       estimated_mb: estimatedMB,
@@ -125,15 +149,79 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     });
   }
 
-  // Global ceremony & blessings telemetry
+  // Global storage, ceremony, guests, albums & blessings telemetry
+  const globalTier1BytesRow = await env.DB.prepare(
+    `SELECT COALESCE(SUM(LENGTH(b.data)), 0) AS bytes
+     FROM photos p
+     INNER JOIN photo_blobs b ON b.key = p.r2_key
+     WHERE p.status != 'deleted'`
+  ).first<{ bytes: number }>();
+
+  const globalHdBytesRow = await env.DB.prepare(
+    `SELECT COALESCE(SUM(LENGTH(b.data)), 0) AS bytes
+     FROM photos p
+     INNER JOIN photo_blobs b ON b.key = p.hd_key
+     WHERE p.status != 'deleted' AND p.hd_key IS NOT NULL`
+  ).first<{ bytes: number }>();
+
+  const globalTier1Bytes = Number(globalTier1BytesRow?.bytes || 0);
+  const globalHdBytes = Number(globalHdBytesRow?.bytes || 0);
+  const globalTotalBytes = globalTier1Bytes + globalHdBytes;
+
   const momentRows = await env.DB.prepare(
     `SELECT COALESCE(moment, 'Reception') as moment, COUNT(*) as cnt
      FROM photos WHERE status != 'deleted' GROUP BY COALESCE(moment, 'Reception')`
   ).all<{ moment: string; cnt: number }>();
 
+  const albumRows = await env.DB.prepare(
+    `SELECT COALESCE(moment, 'Reception') AS name,
+            COUNT(*) AS photo_count,
+            SUM(CASE WHEN status = 'published' THEN 1 ELSE 0 END) AS published_count
+     FROM photos
+     WHERE status != 'deleted'
+     GROUP BY COALESCE(moment, 'Reception')
+     ORDER BY photo_count DESC`
+  ).all<{ name: string; photo_count: number; published_count: number }>();
+
+  const guestRows = await env.DB.prepare(
+    `SELECT uploader_name AS name,
+            COUNT(*) AS photo_count,
+            SUM(CASE WHEN status = 'published' THEN 1 ELSE 0 END) AS published_count,
+            SUM(CASE WHEN status = 'hidden' THEN 1 ELSE 0 END) AS hidden_count,
+            SUM(COALESCE(hearts, 0)) AS hearts_count,
+            MAX(created_at) AS last_upload_at
+     FROM photos
+     WHERE status != 'deleted'
+     GROUP BY uploader_name
+     ORDER BY photo_count DESC, last_upload_at DESC`
+  ).all<{
+    name: string;
+    photo_count: number;
+    published_count: number;
+    hidden_count: number;
+    hearts_count: number;
+    last_upload_at: string;
+  }>();
+
   const blessingRow = await env.DB.prepare(
     'SELECT COUNT(*) as cnt FROM guestbook'
   ).first<{ cnt: number }>();
+
+  const blessingRows = await env.DB.prepare(
+    `SELECT id, event_id, author_name, message, theme, tag, hearts, created_at
+     FROM guestbook
+     ORDER BY created_at DESC
+     LIMIT 200`
+  ).all<{
+    id: string;
+    event_id: string;
+    author_name: string;
+    message: string;
+    theme: string;
+    tag: string;
+    hearts: number;
+    created_at: string;
+  }>();
 
   const url = new URL(request.url);
   const cookieAttrs = [
@@ -150,7 +238,24 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       events: enriched,
       telemetry: {
         package_quota_gb: 10,
+        total_bytes: globalTotalBytes,
+        tier1_bytes: globalTier1Bytes,
+        hd_bytes: globalHdBytes,
         moments: momentRows.results || [],
+        albums: (albumRows.results || []).map((a) => ({
+          name: a.name,
+          photo_count: Number(a.photo_count || 0),
+          published_count: Number(a.published_count || 0)
+        })),
+        guests: (guestRows.results || []).map((g) => ({
+          name: g.name,
+          photo_count: Number(g.photo_count || 0),
+          published_count: Number(g.published_count || 0),
+          hidden_count: Number(g.hidden_count || 0),
+          hearts_count: Number(g.hearts_count || 0),
+          last_upload_at: g.last_upload_at
+        })),
+        blessings: blessingRows.results || [],
         total_blessings: blessingRow?.cnt || 0
       }
     },

@@ -177,6 +177,8 @@ test('Wave 2 Couple Studio (/couple, passcode 676767): 10 GB storage UI + Party 
   await page.getByTestId('admin-key-input').fill('676767');
   await page.getByTestId('admin-unlock-btn').click();
 
+  await expect(page.getByTestId('couple-studio-title')).toBeVisible();
+  await page.getByTestId('couple-tab-albums').click();
   await expect(page.getByTestId('thumbnail-studio-card')).toBeVisible();
   const coupleBody = await page.locator('body').innerText();
   expect(coupleBody).toContain('10 GB');

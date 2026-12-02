@@ -19,7 +19,7 @@ const UploadHeadersSchema = z.object({
   blurScore: z.number().min(0).max(100000).default(150),
   capturedAt: z.string().min(10).max(40),
   hasHdPending: z.boolean().default(false),
-  moment: z.enum(['Party', 'Mehendi', 'Swayamvar', 'Reception', 'Haldi', 'Sangeet', 'Candid']).default('Reception'),
+  moment: z.string().trim().min(1).max(40).default('Reception'),
   caption: z.string().max(140).default('')
 });
 
@@ -71,6 +71,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     // Keep raw
   }
 
+  let rawMoment = request.headers.get('X-Photo-Moment') || 'Reception';
+  try {
+    rawMoment = decodeURIComponent(rawMoment);
+  } catch {
+    // Keep raw
+  }
+
   const parsedMeta = UploadHeadersSchema.safeParse({
     clientId: request.headers.get('X-Client-Id') || '',
     uploaderName: rawName.trim() || 'Guest',
@@ -80,7 +87,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     blurScore: Number(request.headers.get('X-Blur-Score') || '150'),
     capturedAt: request.headers.get('X-Captured-At') || new Date().toISOString(),
     hasHdPending: request.headers.get('X-Hd-Pending') === '1',
-    moment: request.headers.get('X-Photo-Moment') || 'Reception',
+    moment: rawMoment.trim() || 'Reception',
     caption: decodeURIComponent(request.headers.get('X-Photo-Caption') || '')
   });
 

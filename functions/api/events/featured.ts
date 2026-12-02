@@ -5,6 +5,7 @@ import { Env, EventRow } from '../../lib/types';
 
 interface FeaturedEventRow extends EventRow {
   photo_count: number;
+  guest_count: number;
 }
 
 export const onRequestGet: PagesFunction<Env> = async (context) => {
@@ -12,7 +13,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
   const row = await env.DB.prepare(
     `SELECT e.*,
-            (SELECT COUNT(*) FROM photos p WHERE p.event_id = e.id AND p.status IN ('pending', 'published')) AS photo_count
+            (SELECT COUNT(*) FROM photos p WHERE p.event_id = e.id AND p.status IN ('pending', 'published')) AS photo_count,
+            (SELECT COUNT(DISTINCT p.uploader_name) FROM photos p WHERE p.event_id = e.id AND p.status != 'deleted') AS guest_count
      FROM events e
      ORDER BY
        (CASE WHEN (SELECT COUNT(*) FROM photos p WHERE p.event_id = e.id AND p.status IN ('pending', 'published')) > 0 THEN 1 ELSE 0 END) DESC,
@@ -54,6 +56,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       event_date: row.event_date,
       gallery_state: row.gallery_state,
       photo_count: Number(row.photo_count || 0),
+      guest_count: Number(row.guest_count || 0),
       guest_token: guestToken
     }
   });

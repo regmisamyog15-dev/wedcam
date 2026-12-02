@@ -6,32 +6,38 @@ import {
   EyeOff,
   Trash2,
   CheckCircle2,
-  FlaskConical,
   RefreshCw,
   ExternalLink,
-  Camera,
   Tv,
   LogOut,
-  Search,
-  Users,
   Copy,
   Check,
   QrCode,
   Globe,
   Lock,
-  Sparkles,
   Download,
   X,
   ChevronLeft,
   ChevronRight,
-  Images
+  FolderPlus,
+  FolderOpen,
+  MessageCircle,
+  Pencil,
+  CheckSquare,
+  Share2,
+  ArrowRightLeft
 } from 'lucide-react';
-import { GlassBar, GlassCard, PrimaryButton, StateBanner, AppleBackButton, LanguageToggle } from '../design/components';
+import { GlassBar, PrimaryButton, AppleBackButton, LanguageToggle } from '../design/components';
 import {
   AdminExecutiveTelemetry,
-  AdminEventTelemetryItem
+  AdminEventTelemetryItem,
+  StudioTelemetryData,
+  TelemetryGuestItem,
+  TelemetryBlessingItem,
+  TelemetryAlbumItem
 } from '../components/AdminExecutiveTelemetry';
 import { ThumbnailStudioCard } from '../components/ThumbnailStudioCard';
+import { downloadEventZipInBrowser } from '../lib/zipExport';
 import { useI18n } from '../lib/i18n';
 
 interface AdminPhotoItem {
@@ -47,7 +53,30 @@ interface AdminPhotoItem {
   couple_names?: string;
 }
 
-type PhotoFilterTab = 'all' | 'pending' | 'published' | 'hidden';
+type StudioTab = 'photos' | 'albums' | 'guests' | 'blessings' | 'share';
+type PhotoFilterTab = 'all' | 'published' | 'pending' | 'hidden';
+
+const DEFAULT_ALBUMS = ['Reception', 'Party', 'Mehendi', 'Swayamvar'];
+
+function extractTokenFromUrl(urlStr?: string): string {
+  if (!urlStr) return '';
+  try {
+    const u = new URL(urlStr, 'https://wedcam.local');
+    return u.searchParams.get('t') || '';
+  } catch {
+    return '';
+  }
+}
+
+function formatShortDate(iso: string): string {
+  try {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  } catch {
+    return iso.slice(0, 10);
+  }
+}
 
 export const AdminPage: React.FC = () => {
   const navigate = useNavigate();
@@ -57,25 +86,62 @@ export const AdminPage: React.FC = () => {
   const [adminKey, setAdminKey] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [unlocked, setUnlocked] = useState(false);
-  const [events, setEvents] = useState<AdminEventTelemetryItem[]>([]);
-  const [photos, setPhotos] = useState<AdminPhotoItem[]>([]);
-  const [photoTab, setPhotoTab] = useState<PhotoFilterTab>('all');
-  const [selectedEventId, setSelectedEventId] = useState<string>('ALL');
-  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
-  const [publishingAll, setPublishingAll] = useState(false);
-  const [busyPhotoId, setBusyPhotoId] = useState<string | null>(null);
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
-  const [moments, setMoments] = useState<Array<{ moment: string; cnt: number }>>([]);
-  const [totalBlessings, setTotalBlessings] = useState(0);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const showToast = (msg: string) => {
+  const [events, setEvents] = useState<AdminEventTelemetryItem[]>([]);
+  const [telemetry, setTelemetry] = useState<StudioTelemetryData>({});
+  const [photos, setPhotos] = useState<AdminPhotoItem[]>([]);
+
+  const [activeTab, setActiveTab] = useState<StudioTab>('photos');
+  const [photoFilter, setPhotoFilter] = useState<PhotoFilterTab>('all');
+  const [albumFilter, setAlbumFilter] = useState<string>('ALL');
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedPhotoIds, setSelectedPhotoIds] = useState<Set<string>>(new Set());
+  const [moveTargetAlbum, setMoveTargetAlbum] = useState<string>('Reception');
+  const [showMoveMenu, setShowMoveMenu] = useState(false);
+  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
+
+  // Album creation state
+  const [showCreateAlbum, setShowCreateAlbum] = useState(false);
+  const [newAlbumName, setNewAlbumName] = useState('');
+  const [newAlbumPhotoIds, setNewAlbumPhotoIds] = useState<Set<string>>(new Set());
+  const [customAlbumNames, setCustomAlbumNames] = useState<string[]>([]);
+
+  // Wedding title inline edit
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [draftTitle, setDraftTitle] = useState('');
+  const [draftDate, setDraftDate] = useState('');
+
+  // Guest moderation state
+  const [renamingGuest, setRenamingGuest] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
+  const [confirmDeleteGuest, setConfirmDeleteGuest] = useState<string | null>(null);
+
+  // Blessing moderation state
+  const [confirmDeleteBlessing, setConfirmDeleteBlessing] = useState<string | null>(null);
+
+  // Action busy & feedback states
+  const [publishingAll, setPublishingAll] = useState(false);
+  const [zipStatus, setZipStatus] = useState<string | null>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
     window.setTimeout(() => setToastMsg((cur) => (cur === msg ? null : cur)), 3200);
-  };
+  }, []);
+
+  const authHeaders = useCallback(
+    (json = false): Record<string, string> => {
+      const h: Record<string, string> = {};
+      if (json) h['Content-Type'] = 'application/json';
+      if (adminKey) h['X-Admin-Key'] = adminKey;
+      return h;
+    },
+    [adminKey]
+  );
 
   const fetchDashboard = useCallback(async (keyToUse = '') => {
     setLoading(true);
@@ -86,23 +152,18 @@ export const AdminPage: React.FC = () => {
       const res = await fetch('/api/admin/events', { headers });
       const data = (await res.json()) as {
         events?: AdminEventTelemetryItem[];
-        telemetry?: {
-          moments?: Array<{ moment: string; cnt: number }>;
-          total_blessings?: number;
-        };
+        telemetry?: StudioTelemetryData;
         error?: string;
       };
       if (!res.ok) throw new Error(data.error || 'Invalid couple passcode');
 
-      // Fetch all uploaded photos after /api/admin/events has set the wc_admin_session cookie
       const photosRes = await fetch('/api/admin/photos', { headers });
       const photosData = photosRes.ok
         ? ((await photosRes.json()) as { photos?: AdminPhotoItem[] })
         : { photos: [] };
 
       setEvents(data.events || []);
-      setMoments(data.telemetry?.moments || []);
-      setTotalBlessings(data.telemetry?.total_blessings || 0);
+      setTelemetry(data.telemetry || {});
       setPhotos(photosData.photos || []);
       setUnlocked(true);
     } catch (err) {
@@ -117,90 +178,241 @@ export const AdminPage: React.FC = () => {
     fetchDashboard('');
   }, [fetchDashboard]);
 
-  const updateEvent = async (
-    eventId: string,
-    patch: {
-      payment_confirmed?: boolean;
-      test_mode?: boolean;
-      gallery_state?: 'collecting' | 'published';
-      auto_publish?: boolean;
-    }
-  ) => {
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    if (adminKey) headers['X-Admin-Key'] = adminKey;
-    await fetch('/api/admin/events', {
-      method: 'PATCH',
-      headers,
-      body: JSON.stringify({ event_id: eventId, ...patch })
+  // Single-couple primary active wedding
+  const activeEvent = useMemo(() => {
+    if (events.length === 0) return null;
+    return events.find((e) => e.photo_count > 0) || events[0];
+  }, [events]);
+
+  const weddingTitle = activeEvent?.couple_names?.trim() || 'WEDCAM BETA';
+  const routeKey = activeEvent?.slug || activeEvent?.id || '';
+  const activeGuestToken = extractTokenFromUrl(activeEvent?.gallery_url || activeEvent?.guest_url);
+
+  // Post helper for /api/admin/photos actions
+  const postAdminAction = async (payload: Record<string, unknown>, successMsg?: string) => {
+    const res = await fetch('/api/admin/photos', {
+      method: 'POST',
+      headers: authHeaders(true),
+      body: JSON.stringify(payload)
     });
-    await fetchDashboard(adminKey);
+    if (res.ok) {
+      await fetchDashboard(adminKey);
+      if (successMsg) showToast(successMsg);
+      return true;
+    }
+    return false;
+  };
+
+  const handleToggleGalleryLive = async () => {
+    if (!activeEvent) return;
+    setBusyKey('toggle-live');
+    try {
+      const nextState = activeEvent.gallery_state === 'published' ? 'collecting' : 'published';
+      await fetch('/api/admin/events', {
+        method: 'PATCH',
+        headers: authHeaders(true),
+        body: JSON.stringify({
+          event_id: activeEvent.id,
+          gallery_state: nextState,
+          auto_publish: nextState === 'published'
+        })
+      });
+      await fetchDashboard(adminKey);
+      showToast(
+        nextState === 'published'
+          ? isNe
+            ? 'एल्बम सबै पाहुनाको लागि लाइभ भयो'
+            : 'Public Album is now live for all guests'
+          : isNe
+            ? 'सङ्कलन मोडमा राखियो'
+            : 'Album set to Collecting mode'
+      );
+    } finally {
+      setBusyKey(null);
+    }
   };
 
   const handlePublishAll = async () => {
     setPublishingAll(true);
     try {
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (adminKey) headers['X-Admin-Key'] = adminKey;
-      const res = await fetch('/api/admin/photos', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          action: 'publish_all',
-          event_id: selectedEventId !== 'ALL' ? selectedEventId : undefined
-        })
-      });
-      if (res.ok) {
-        await fetchDashboard(adminKey);
-        showToast(
-          isNe
-            ? 'सबै फोटोहरू सबै पाहुनाको लागि लाइभ भए!'
-            : 'All photos are now live for every guest on Phone & Mac!'
-        );
-      }
+      await postAdminAction(
+        { action: 'publish_all', event_id: activeEvent?.id },
+        isNe ? 'सबै फोटोहरू लाइभ भए!' : 'All photos are now published live for guests!'
+      );
     } finally {
       setPublishingAll(false);
     }
   };
 
-  const handleCurateSingle = async (
-    photoId: string,
-    status: 'published' | 'hidden' | 'deleted'
-  ) => {
-    setBusyPhotoId(photoId);
+  const handleDownloadZip = async () => {
+    if (photos.length === 0) return;
+    setZipStatus(isNe ? 'जिप बन्दैछ...' : 'Preparing ZIP...');
     try {
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (adminKey) headers['X-Admin-Key'] = adminKey;
-      const res = await fetch('/api/admin/photos', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          action: 'curate',
-          photo_ids: [photoId],
-          status
-        })
-      });
-      if (res.ok) {
-        if (status === 'deleted') {
-          setPhotos((prev) => prev.filter((p) => p.id !== photoId));
-          setPreviewIndex(null);
-        } else {
-          setPhotos((prev) => prev.map((p) => (p.id === photoId ? { ...p, status } : p)));
-        }
-        await fetchDashboard(adminKey);
-      }
+      await downloadEventZipInBrowser(
+        weddingTitle,
+        photos.map((p) => ({
+          id: p.id,
+          uploader_name: p.uploader_name,
+          captured_at: p.captured_at,
+          hd_status: p.hd_status || 'none'
+        })),
+        'hd',
+        activeGuestToken,
+        (done, total) => setZipStatus(`${done}/${total}`)
+      );
+      showToast(isNe ? 'एल्बम ZIP डाउनलोड भयो' : 'Album ZIP downloaded');
     } finally {
-      setBusyPhotoId(null);
+      setZipStatus(null);
     }
   };
 
-  const forceDelete = async (eventId: string) => {
-    const headers: Record<string, string> = {};
-    if (adminKey) headers['X-Admin-Key'] = adminKey;
-    await fetch(`/api/admin/events?event_id=${encodeURIComponent(eventId)}`, {
-      method: 'DELETE',
-      headers
-    });
-    await fetchDashboard(adminKey);
+  const handleSaveWeddingMeta = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeEvent || !draftTitle.trim()) return;
+    setBusyKey('save-meta');
+    try {
+      const ok = await postAdminAction(
+        {
+          action: 'update_wedding',
+          event_id: activeEvent.id,
+          couple_names: draftTitle.trim(),
+          event_date: draftDate || activeEvent.event_date
+        },
+        isNe ? 'विवाह विवरण अपडेट भयो' : 'Wedding details updated'
+      );
+      if (ok) setEditingTitle(false);
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleBulkCurate = async (status: 'published' | 'hidden' | 'deleted', ids?: string[]) => {
+    const targetIds = ids || Array.from(selectedPhotoIds);
+    if (targetIds.length === 0) return;
+    setBusyKey(`curate-${status}`);
+    try {
+      const ok = await postAdminAction(
+        { action: 'curate', photo_ids: targetIds, status },
+        status === 'published'
+          ? isNe
+            ? `${targetIds.length} फोटो लाइभ गरियो`
+            : `Published ${targetIds.length} photo${targetIds.length === 1 ? '' : 's'}`
+          : status === 'hidden'
+            ? isNe
+              ? `${targetIds.length} फोटो लुकाइयो`
+              : `Hidden ${targetIds.length} photo${targetIds.length === 1 ? '' : 's'}`
+            : isNe
+              ? `${targetIds.length} फोटो हटाइयो`
+              : `Deleted ${targetIds.length} photo${targetIds.length === 1 ? '' : 's'}`
+      );
+      if (ok) {
+        setSelectedPhotoIds(new Set());
+        if (status === 'deleted') setPreviewIndex(null);
+      }
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleAssignAlbum = async (albumName: string, ids?: string[]) => {
+    const clean = albumName.trim();
+    const targetIds = ids || Array.from(selectedPhotoIds);
+    if (!clean) return;
+    if (!customAlbumNames.includes(clean)) {
+      setCustomAlbumNames((prev) => [...prev, clean]);
+    }
+    if (targetIds.length === 0) {
+      setShowCreateAlbum(false);
+      setNewAlbumName('');
+      showToast(isNe ? `"${clean}" एल्बम तयार भयो` : `Album "${clean}" created`);
+      return;
+    }
+    setBusyKey('assign-album');
+    try {
+      const ok = await postAdminAction(
+        { action: 'assign_album', photo_ids: targetIds, album_name: clean },
+        isNe
+          ? `${targetIds.length} फोटो "${clean}" मा सारियो`
+          : `Moved ${targetIds.length} photo${targetIds.length === 1 ? '' : 's'} to "${clean}"`
+      );
+      if (ok) {
+        setSelectedPhotoIds(new Set());
+        setNewAlbumPhotoIds(new Set());
+        setShowMoveMenu(false);
+        setShowCreateAlbum(false);
+        setNewAlbumName('');
+      }
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handlePublishAlbum = async (albumName: string) => {
+    setBusyKey(`pub-album-${albumName}`);
+    try {
+      await postAdminAction(
+        { action: 'publish_album', album_name: albumName, event_id: activeEvent?.id },
+        isNe ? `"${albumName}" एल्बम लाइभ भयो` : `Published "${albumName}" album`
+      );
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleRenameGuest = async (oldName: string) => {
+    const clean = renameDraft.trim();
+    if (!clean || clean === oldName) {
+      setRenamingGuest(null);
+      return;
+    }
+    setBusyKey(`rename-${oldName}`);
+    try {
+      const ok = await postAdminAction(
+        { action: 'rename_uploader', old_name: oldName, new_name: clean, event_id: activeEvent?.id },
+        isNe ? `"${oldName}" लाई "${clean}" बनाइयो` : `Renamed "${oldName}" to "${clean}"`
+      );
+      if (ok) setRenamingGuest(null);
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleHideGuestUploads = async (uploaderName: string) => {
+    setBusyKey(`hide-guest-${uploaderName}`);
+    try {
+      await postAdminAction(
+        { action: 'hide_uploader', uploader_name: uploaderName, event_id: activeEvent?.id },
+        isNe ? `${uploaderName} का फोटोहरू लुकाइयो` : `Hid all uploads by ${uploaderName}`
+      );
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleDeleteGuestUploads = async (uploaderName: string) => {
+    setBusyKey(`del-guest-${uploaderName}`);
+    try {
+      const ok = await postAdminAction(
+        { action: 'delete_uploader', uploader_name: uploaderName, event_id: activeEvent?.id },
+        isNe ? `${uploaderName} का सबै फोटो हटाइयो` : `Deleted all uploads by ${uploaderName}`
+      );
+      if (ok) setConfirmDeleteGuest(null);
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleDeleteBlessing = async (blessingId: string) => {
+    setBusyKey(`del-blessing-${blessingId}`);
+    try {
+      const ok = await postAdminAction(
+        { action: 'delete_blessing', blessing_id: blessingId },
+        isNe ? 'सन्देश हटाइयो' : 'Blessing removed'
+      );
+      if (ok) setConfirmDeleteBlessing(null);
+    } finally {
+      setBusyKey(null);
+    }
   };
 
   const handleLogout = async () => {
@@ -213,71 +425,184 @@ export const AdminPage: React.FC = () => {
     setAdminKey('');
     setEvents([]);
     setPhotos([]);
+    setTelemetry({});
   };
 
   const handleCopy = (fullUrl: string) => {
     navigator.clipboard?.writeText(fullUrl).catch(() => {});
     setCopiedUrl(fullUrl);
-    setTimeout(() => setCopiedUrl((c) => (c === fullUrl ? null : c)), 1800);
+    window.setTimeout(() => setCopiedUrl((c) => (c === fullUrl ? null : c)), 1800);
   };
 
-  const scopedPhotos = useMemo(() => {
-    if (selectedEventId === 'ALL') return photos;
-    return photos.filter((p) => p.event_id === selectedEventId);
-  }, [photos, selectedEventId]);
-
+  // Derived photo counts, albums, guests, blessings
   const photoCounts = useMemo(() => {
-    let pending = 0;
     let published = 0;
+    let pending = 0;
     let hidden = 0;
-    for (const p of scopedPhotos) {
-      if (p.status === 'pending' || p.status === 'rejected_blur') pending++;
-      else if (p.status === 'published') published++;
+    let hearts = 0;
+    for (const p of photos) {
+      hearts += p.hearts || 0;
+      if (p.status === 'published') published++;
       else if (p.status === 'hidden') hidden++;
+      else pending++;
     }
-    return { all: scopedPhotos.length, pending, published, hidden };
-  }, [scopedPhotos]);
+    return { all: photos.length, published, pending, hidden, hearts };
+  }, [photos]);
+
+  const albumList = useMemo<Array<TelemetryAlbumItem & { coverPhotoId?: string }>>(() => {
+    const map = new Map<string, { photo_count: number; published_count: number; coverPhotoId?: string }>();
+    for (const name of DEFAULT_ALBUMS) {
+      map.set(name, { photo_count: 0, published_count: 0 });
+    }
+    for (const name of customAlbumNames) {
+      if (!map.has(name)) map.set(name, { photo_count: 0, published_count: 0 });
+    }
+    for (const a of telemetry.albums || []) {
+      map.set(a.name, {
+        photo_count: a.photo_count,
+        published_count: a.published_count
+      });
+    }
+    for (const p of photos) {
+      const name = (p.moment || 'Reception').trim() || 'Reception';
+      const cur = map.get(name) || { photo_count: 0, published_count: 0 };
+      if (!cur.coverPhotoId) cur.coverPhotoId = p.id;
+      if (!telemetry.albums) {
+        cur.photo_count += 1;
+        if (p.status === 'published') cur.published_count += 1;
+      }
+      map.set(name, cur);
+    }
+    return Array.from(map.entries())
+      .map(([name, info]) => ({ name, ...info }))
+      .sort((a, b) => b.photo_count - a.photo_count || a.name.localeCompare(b.name));
+  }, [telemetry.albums, photos, customAlbumNames]);
+
+  const guestList = useMemo<TelemetryGuestItem[]>(() => {
+    if (telemetry.guests && telemetry.guests.length > 0) return telemetry.guests;
+    const map = new Map<string, TelemetryGuestItem>();
+    for (const p of photos) {
+      const name = p.uploader_name || 'Guest';
+      const cur = map.get(name) || {
+        name,
+        photo_count: 0,
+        published_count: 0,
+        hidden_count: 0,
+        hearts_count: 0,
+        last_upload_at: p.created_at
+      };
+      cur.photo_count += 1;
+      if (p.status === 'published') cur.published_count += 1;
+      if (p.status === 'hidden') cur.hidden_count += 1;
+      cur.hearts_count += p.hearts || 0;
+      map.set(name, cur);
+    }
+    return Array.from(map.values()).sort((a, b) => b.photo_count - a.photo_count);
+  }, [telemetry.guests, photos]);
+
+  const blessingsList = useMemo<TelemetryBlessingItem[]>(() => telemetry.blessings || [], [telemetry.blessings]);
 
   const displayedPhotos = useMemo(() => {
-    if (photoTab === 'all') return scopedPhotos;
-    if (photoTab === 'pending') {
-      return scopedPhotos.filter((p) => p.status === 'pending' || p.status === 'rejected_blur');
-    }
-    return scopedPhotos.filter((p) => p.status === photoTab);
-  }, [scopedPhotos, photoTab]);
+    return photos.filter((p) => {
+      if (photoFilter === 'published' && p.status !== 'published') return false;
+      if (photoFilter === 'hidden' && p.status !== 'hidden') return false;
+      if (photoFilter === 'pending' && p.status !== 'pending' && p.status !== 'rejected_blur') {
+        return false;
+      }
+      if (albumFilter !== 'ALL' && (p.moment || 'Reception') !== albumFilter) return false;
+      return true;
+    });
+  }, [photos, photoFilter, albumFilter]);
 
-  const hasUnpublishedState = useMemo(() => {
-    const targetEvents =
-      selectedEventId === 'ALL' ? events : events.filter((e) => e.id === selectedEventId);
-    return (
-      photoCounts.pending > 0 ||
-      targetEvents.some((e) => e.gallery_state !== 'published' || !e.auto_publish)
-    );
-  }, [events, selectedEventId, photoCounts.pending]);
+  const hasUnpublished =
+    photoCounts.pending > 0 || (activeEvent ? activeEvent.gallery_state !== 'published' : false);
 
-  const activePreviewPhoto =
-    previewIndex !== null ? displayedPhotos[previewIndex] || null : null;
+  const activePreviewPhoto = previewIndex !== null ? displayedPhotos[previewIndex] || null : null;
 
-  const filteredEvents = events.filter(
-    (e) =>
-      !searchQuery.trim() ||
-      e.couple_names.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      e.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (e.slug && e.slug.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      e.id.includes(searchQuery.toLowerCase())
-  );
+  const toggleSelectPhoto = (id: string) => {
+    setSelectedPhotoIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const shareLinks = useMemo(() => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    return [
+      {
+        id: 'camera',
+        label: isNe ? 'पाहुना क्यामेरा' : 'Instant Camera',
+        desc: isNe ? 'सिधै क्यामेरा खुल्ने लिङ्क' : 'Direct camera shutter for guests',
+        path: '/camera',
+        full: `${origin}/camera`
+      },
+      {
+        id: 'photos',
+        label: isNe ? 'विवाह एल्बम' : 'Wedding Album',
+        desc: isNe ? 'लाइभ फोटो ग्यालरी र रील' : 'Shared album, Reel mode & Blessings',
+        path: '/photos',
+        full: `${origin}/photos`
+      },
+      {
+        id: 'join',
+        label: isNe ? 'स्वागत र इन्स्टल पेज' : 'Guest Welcome',
+        desc: isNe ? 'नाम छान्ने र होम स्क्रिनमा राख्ने' : 'Guest welcome & Home Screen install',
+        path: '/join',
+        full: `${origin}/join`
+      },
+      {
+        id: 'live',
+        label: isNe ? 'लाइभ प्रोजेक्टर वाल' : 'Live Projector Wall',
+        desc: isNe ? 'भेन्यु टिभी वा प्रोजेक्टरको लागि' : 'Full-screen venue slideshow',
+        path: '/live',
+        full: `${origin}/live`
+      }
+    ];
+  }, [isNe]);
+
+  const supportWhatsAppUrl = `https://wa.me/9779768530353?text=${encodeURIComponent(
+    `Namaste WedCam! I am inside ${weddingTitle} Couple Studio and would love quick assistance.`
+  )}`;
 
   return (
     <div className="min-h-dvh flex flex-col bg-[#F5F5F7] dark:bg-[#000000] text-[#1D1D1F] dark:text-[#F5F5F7]">
-      <GlassBar className="px-4 sm:px-5 py-3 flex items-center justify-between gap-2 sticky top-0 z-20">
-        <AppleBackButton to="/" label="Home" />
-        <h1
-          data-testid="couple-studio-title"
-          className="font-semibold text-[15px] sm:text-[16px] tracking-[-0.015em] flex items-center gap-1.5 truncate"
-        >
-          <Heart className="w-4 h-4 text-[#C97A63] fill-[#C97A63] shrink-0" />
-          <span className="truncate">{isNe ? 'तपाईंको विवाह स्टुडियो' : 'Your Wedding Studio'}</span>
-        </h1>
+      {/* Translucent macOS / iOS Top Bar */}
+      <GlassBar className="px-4 sm:px-5 py-2.5 flex items-center justify-between gap-2 sticky top-0 z-30">
+        <div className="flex items-center gap-2 min-w-0">
+          <AppleBackButton to="/" label="Home" />
+          <span className="h-4 w-px bg-black/10 dark:bg-white/15 hidden sm:inline-block" />
+          <h1
+            data-testid="couple-studio-title"
+            className="font-semibold text-[15px] tracking-[-0.015em] truncate"
+          >
+            {unlocked ? weddingTitle : 'WEDCAM BETA'}
+          </h1>
+          {unlocked && activeEvent && (
+            <span
+              className={`hidden md:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${
+                activeEvent.gallery_state === 'published'
+                  ? 'bg-[#34C759]/15 text-[#248A3D] dark:text-[#30D158]'
+                  : 'bg-[#FF9500]/15 text-[#B25000] dark:text-[#FF9F0A]'
+              }`}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  activeEvent.gallery_state === 'published' ? 'bg-[#34C759]' : 'bg-[#FF9500]'
+                }`}
+              />
+              {activeEvent.gallery_state === 'published'
+                ? isNe
+                  ? 'लाइभ एल्बम'
+                  : 'Public Album'
+                : isNe
+                  ? 'सङ्कलन मोड'
+                  : 'Collecting'}
+            </span>
+          )}
+        </div>
+
         <div className="flex items-center gap-1.5 shrink-0">
           <LanguageToggle />
           {unlocked && (
@@ -285,17 +610,18 @@ export const AdminPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => fetchDashboard(adminKey)}
-                className="min-h-[32px] px-2.5 sm:px-3 rounded-full bg-black/[0.06] dark:bg-white/[0.12] text-[12px] font-semibold flex items-center gap-1 cursor-pointer"
-                title="Refresh"
+                className="w-8 h-8 rounded-full bg-black/[0.05] dark:bg-white/[0.1] hover:bg-black/[0.1] flex items-center justify-center cursor-pointer transition"
+                title={isNe ? 'रिफ्रेस' : 'Refresh'}
+                aria-label="Refresh studio"
               >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">{isNe ? 'रिफ्रेस' : 'Refresh'}</span>
+                <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               </button>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="min-h-[32px] px-2.5 rounded-full bg-black/[0.06] dark:bg-white/[0.12] text-[12px] font-semibold flex items-center cursor-pointer"
+                className="w-8 h-8 rounded-full bg-black/[0.05] dark:bg-white/[0.1] hover:bg-black/[0.1] flex items-center justify-center cursor-pointer transition"
                 title={isNe ? 'लग आउट' : 'Sign Out'}
+                aria-label="Sign out"
               >
                 <LogOut className="w-3.5 h-3.5" />
               </button>
@@ -304,23 +630,24 @@ export const AdminPage: React.FC = () => {
         </div>
       </GlassBar>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-5 py-6 sm:py-8 flex flex-col justify-center">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 flex flex-col justify-center">
         {!unlocked ? (
-          <GlassCard className="max-w-[400px] w-full mx-auto space-y-6 p-7 border border-[#C97A63]/20">
+          /* Apple iCloud-Style Private Passcode Unlock Card */
+          <div className="max-w-[390px] w-full mx-auto rounded-[24px] bg-white dark:bg-[#1C1C1E] border border-black/[0.06] dark:border-white/[0.09] shadow-[0_8px_30px_rgba(0,0,0,0.06)] p-7 space-y-6">
             <div className="text-center space-y-2">
-              <div className="w-14 h-14 rounded-[20px] bg-gradient-to-br from-[#C97A63]/20 to-[#E5B95C]/25 text-[#C97A63] flex items-center justify-center mx-auto">
-                <Sparkles className="w-6 h-6" />
+              <div className="w-14 h-14 rounded-[18px] bg-[#1D1D1F] dark:bg-white text-white dark:text-black flex items-center justify-center mx-auto shadow-xs">
+                <Lock className="w-6 h-6" />
               </div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#C97A63]">
-                {isNe ? 'दम्पती निजी स्टुडियो' : 'Private Couple Access'}
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#86868B] pt-1">
+                WEDCAM BETA
               </p>
-              <h2 className="font-serif text-[26px] font-bold tracking-[-0.02em]">
-                {isNe ? 'तपाईंको विवाह स्टुडियो' : 'Your Wedding Studio'}
+              <h2 className="text-[24px] font-semibold tracking-[-0.025em]">
+                {isNe ? 'दम्पती स्टुडियो' : 'Couple Studio'}
               </h2>
-              <p className="text-[13px] text-[#86868B] leading-relaxed">
+              <p className="text-[13.5px] text-[#86868B] leading-relaxed">
                 {isNe
-                  ? 'पाहुनाले खिचेका सबै फोटो हेर्न, लाइभ गर्न, QR कार्ड प्रिन्ट र कभर व्यवस्थापन गर्न निजी पासकोड राख्नुहोस्।'
-                  : 'Enter your private couple passcode to view every guest photo, publish your live album, and manage ceremony covers.'}
+                  ? 'फोटो, एल्बम, पाहुना र शुभकामनाहरू व्यवस्थापन गर्न निजी पासकोड राख्नुहोस्।'
+                  : 'Enter your private studio passcode to manage photos, albums, guests, and blessings.'}
               </p>
             </div>
 
@@ -342,9 +669,9 @@ export const AdminPage: React.FC = () => {
                   type={showPassword ? 'text' : 'password'}
                   value={adminKey}
                   onChange={(e) => setAdminKey(e.target.value)}
-                  placeholder={isNe ? 'दम्पती पासकोड' : 'Couple Studio Passcode'}
+                  placeholder={isNe ? 'स्टुडियो पासकोड' : 'Studio Passcode'}
                   data-testid="admin-key-input"
-                  className="w-full min-h-[48px] pl-4 pr-11 rounded-[14px] bg-[#F5F5F7] dark:bg-[#2C2C2E] text-[15px] focus:outline-none focus:ring-2 focus:ring-[#C97A63]"
+                  className="w-full min-h-[46px] pl-4 pr-11 rounded-[12px] bg-[#F5F5F7] dark:bg-[#2C2C2E] text-[15px] focus:outline-none focus:ring-2 focus:ring-[#0071E3]"
                 />
                 <button
                   type="button"
@@ -369,7 +696,7 @@ export const AdminPage: React.FC = () => {
                     : 'Opening Studio...'
                   : isNe
                     ? 'स्टुडियो खोल्नुहोस्'
-                    : 'Enter Wedding Studio'}
+                    : 'Continue'}
               </PrimaryButton>
 
               {window.location.hostname === 'localhost' && (
@@ -381,510 +708,1076 @@ export const AdminPage: React.FC = () => {
                     fetchDashboard(devKey);
                   }}
                   data-testid="admin-dev-quickfill-btn"
-                  className="w-full min-h-[38px] rounded-xl text-[13px] font-medium text-[#C97A63] hover:underline cursor-pointer"
+                  className="w-full min-h-[36px] rounded-xl text-[12.5px] font-medium text-[#0071E3] dark:text-[#2997FF] hover:underline cursor-pointer"
                 >
-                  {isNe ? 'लोकल डेभ पासकोड प्रयोग गर्नुहोस्' : 'Unlock with Local Studio Passcode'}
+                  {isNe ? 'लोकल स्टुडियो पासकोड प्रयोग गर्नुहोस्' : 'Use Local Studio Passcode'}
                 </button>
               )}
             </form>
-          </GlassCard>
+          </div>
         ) : (
-          <div className="space-y-6 self-start w-full">
+          <div className="space-y-5 self-start w-full">
             {toastMsg && (
               <div
                 data-testid="couple-toast-banner"
-                className="px-4 py-3 rounded-2xl bg-[#34C759]/15 border border-[#34C759]/30 text-[#1F7A36] dark:text-[#30D158] text-[13px] font-semibold flex items-center gap-2"
+                className="px-4 py-2.5 rounded-2xl bg-[#34C759]/12 border border-[#34C759]/25 text-[#1F7A36] dark:text-[#30D158] text-[13px] font-medium flex items-center gap-2"
               >
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
                 <span>{toastMsg}</span>
               </div>
             )}
 
-            {/* ALL UPLOADED PHOTOS — Immediately visible to the Couple on Mac & Phone */}
-            <GlassCard className="p-5 sm:p-6 space-y-4" data-testid="couple-photos-section">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="space-y-1">
-                  <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#C97A63]">
-                    <Images className="w-3.5 h-3.5" />
-                    <span>{isNe ? 'सबै अपलोड गरिएका फोटोहरू' : 'All Uploaded Wedding Photos'}</span>
-                  </div>
-                  <h2 className="text-[20px] font-bold tracking-[-0.02em]">
-                    {isNe
-                      ? `${photoCounts.all} फोटोहरू प्राप्त भएका छन्`
-                      : `${photoCounts.all} ${photoCounts.all === 1 ? 'Photo' : 'Photos'} Uploaded`}
-                  </h2>
-                  <p className="text-[12.5px] text-[#86868B]">
-                    {isNe
-                      ? 'हरेक फोनबाट अपलोड भएका फोटोहरू यहाँ तुरुन्तै देखिन्छन् — एक क्लिकमा सबै पाहुनाको लागि लाइभ गर्नुहोस्।'
-                      : 'Every guest photo from every phone appears here immediately. Publish with one tap so everyone on Phone & Mac sees the full album.'}
-                  </p>
+            {/* 1. Single-Wedding macOS Sequoia Header Bar */}
+            <section className="rounded-2xl bg-white dark:bg-[#1C1C1E] border border-black/[0.06] dark:border-white/[0.08] p-4 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0 space-y-0.5">
+                  {editingTitle && activeEvent ? (
+                    <form onSubmit={handleSaveWeddingMeta} className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        value={draftTitle}
+                        onChange={(e) => setDraftTitle(e.target.value)}
+                        className="min-h-[36px] px-3 rounded-xl bg-[#F5F5F7] dark:bg-[#2C2C2E] text-[15px] font-semibold focus:outline-none focus:ring-2 focus:ring-[#0071E3]"
+                        placeholder="Wedding title"
+                        autoFocus
+                      />
+                      <input
+                        type="date"
+                        value={draftDate}
+                        onChange={(e) => setDraftDate(e.target.value)}
+                        className="min-h-[36px] px-3 rounded-xl bg-[#F5F5F7] dark:bg-[#2C2C2E] text-[13px] focus:outline-none focus:ring-2 focus:ring-[#0071E3]"
+                      />
+                      <button
+                        type="submit"
+                        disabled={busyKey === 'save-meta'}
+                        className="min-h-[36px] px-3.5 rounded-full bg-[#0071E3] text-white text-[12px] font-semibold cursor-pointer"
+                      >
+                        {isNe ? 'सेभ' : 'Save'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingTitle(false)}
+                        className="min-h-[36px] px-3 rounded-full bg-black/[0.06] dark:bg-white/[0.1] text-[12px] font-medium cursor-pointer"
+                      >
+                        {isNe ? 'रद्द' : 'Cancel'}
+                      </button>
+                    </form>
+                  ) : (
+                    <>
+                      <div className="flex items-center gap-2">
+                        <h2 className="text-[22px] sm:text-[24px] font-semibold tracking-[-0.025em] truncate">
+                          {weddingTitle}
+                        </h2>
+                        {activeEvent && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDraftTitle(activeEvent.couple_names);
+                              setDraftDate(activeEvent.event_date);
+                              setEditingTitle(true);
+                            }}
+                            className="w-7 h-7 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.1] text-[#86868B] flex items-center justify-center cursor-pointer transition"
+                            title={isNe ? 'शीर्षक सम्पादन' : 'Edit wedding title'}
+                            aria-label="Edit wedding title"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                      <p className="text-[12.5px] text-[#86868B]">
+                        {activeEvent
+                          ? `${formatShortDate(activeEvent.event_date)} · ${isNe ? 'निजी विवाह स्मृति स्टुडियो' : 'Private Wedding Memory Studio'}`
+                          : isNe
+                            ? 'निजी विवाह स्मृति स्टुडियो'
+                            : 'Private Wedding Memory Studio'}
+                      </p>
+                    </>
+                  )}
                 </div>
 
+                {/* Single-Row macOS Toolbar Controls */}
                 <div className="flex flex-wrap items-center gap-2">
-                  {events.length > 1 && (
-                    <select
-                      value={selectedEventId}
-                      onChange={(e) => setSelectedEventId(e.target.value)}
-                      aria-label="Filter photos by event"
-                      className="min-h-[38px] px-3 rounded-full bg-[#F5F5F7] dark:bg-[#2C2C2E] border border-black/[0.08] dark:border-white/[0.1] text-[12px] font-semibold"
+                  {activeEvent && (
+                    <button
+                      type="button"
+                      disabled={busyKey === 'toggle-live'}
+                      onClick={handleToggleGalleryLive}
+                      data-testid="couple-toggle-visibility-btn"
+                      className={`min-h-[36px] px-3.5 rounded-full text-[12px] font-semibold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                        activeEvent.gallery_state === 'published'
+                          ? 'bg-[#34C759]/14 text-[#1F7A36] dark:text-[#30D158]'
+                          : 'bg-[#FF9500]/14 text-[#B25000] dark:text-[#FF9F0A]'
+                      }`}
                     >
-                      <option value="ALL">
-                        {isNe ? `सबै विवाह (${photos.length})` : `All Celebrations (${photos.length})`}
-                      </option>
-                      {events.map((ev) => (
-                        <option key={ev.id} value={ev.id}>
-                          {ev.couple_names} ({ev.photo_count})
-                        </option>
-                      ))}
-                    </select>
+                      {activeEvent.gallery_state === 'published' ? (
+                        <Globe className="w-3.5 h-3.5" />
+                      ) : (
+                        <Lock className="w-3.5 h-3.5" />
+                      )}
+                      <span>
+                        {activeEvent.gallery_state === 'published'
+                          ? isNe
+                            ? 'लाइभ एल्बम'
+                            : 'Public Album'
+                          : isNe
+                            ? 'सङ्कलन मोड'
+                            : 'Collecting'}
+                      </span>
+                    </button>
                   )}
 
                   <button
                     type="button"
                     disabled={publishingAll}
                     onClick={handlePublishAll}
-                    data-testid="couple-publish-all-btn"
-                    className={`min-h-[40px] px-4 rounded-full text-[12.5px] font-bold flex items-center gap-1.5 transition cursor-pointer active:scale-[0.98] disabled:opacity-50 ${
-                      hasUnpublishedState
-                        ? 'bg-[#34C759] hover:bg-[#2DB84E] text-white shadow-sm'
-                        : 'bg-black/[0.06] dark:bg-white/[0.12] text-[#1D1D1F] dark:text-white'
+                    data-testid="admin-publish-all-btn"
+                    className={`min-h-[36px] px-4 rounded-full text-[12px] font-semibold inline-flex items-center gap-1.5 transition cursor-pointer active:scale-[0.98] disabled:opacity-50 ${
+                      hasUnpublished
+                        ? 'bg-[#0071E3] hover:bg-[#0077ED] text-white shadow-xs'
+                        : 'bg-black/[0.06] dark:bg-white/[0.1] text-[#1D1D1F] dark:text-white'
                     }`}
                   >
-                    <Globe className="w-4 h-4" />
+                    <Check className="w-3.5 h-3.5" />
                     <span>
                       {publishingAll
                         ? isNe
                           ? 'लाइभ हुँदैछ...'
                           : 'Publishing...'
-                        : hasUnpublishedState
+                        : hasUnpublished
                           ? isNe
-                            ? `सबै फोटो लाइभ गर्नुहोस्${photoCounts.pending > 0 ? ` (${photoCounts.pending})` : ''}`
-                            : `Publish All Photos Live${photoCounts.pending > 0 ? ` (${photoCounts.pending})` : ''}`
+                            ? `सबै लाइभ गर्नुहोस्${photoCounts.pending > 0 ? ` (${photoCounts.pending})` : ''}`
+                            : `Publish All${photoCounts.pending > 0 ? ` (${photoCounts.pending})` : ''}`
                           : isNe
-                            ? 'सबै फोटो लाइभ छन् ✓'
-                            : 'All Photos Live ✓'}
+                            ? 'सबै लाइभ छन्'
+                            : 'All Published'}
                     </span>
                   </button>
-                </div>
-              </div>
 
-              {/* Filter Tabs */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-                {([
-                  ['all', isNe ? `सबै (${photoCounts.all})` : `All (${photoCounts.all})`],
-                  ['pending', isNe ? `समीक्षामा (${photoCounts.pending})` : `Pending Review (${photoCounts.pending})`],
-                  ['published', isNe ? `लाइभ (${photoCounts.published})` : `Live in Album (${photoCounts.published})`],
-                  ['hidden', isNe ? `लुकाइएको (${photoCounts.hidden})` : `Hidden (${photoCounts.hidden})`]
-                ] as const).map(([key, label]) => (
                   <button
-                    key={key}
                     type="button"
-                    data-testid={`couple-photos-tab-${key}`}
-                    onClick={() => setPhotoTab(key)}
-                    className={`min-h-[32px] px-3.5 rounded-full text-[12px] font-semibold transition cursor-pointer shrink-0 ${
-                      photoTab === key
-                        ? 'bg-[#1D1D1F] dark:bg-white text-white dark:text-black'
-                        : 'bg-[#F5F5F7] dark:bg-[#2C2C2E] text-[#6E6E73] dark:text-[#A1A1A6]'
-                    }`}
+                    disabled={photos.length === 0 || !!zipStatus}
+                    onClick={handleDownloadZip}
+                    data-testid="couple-download-zip-btn"
+                    className="min-h-[36px] px-3.5 rounded-full bg-black/[0.05] dark:bg-white/[0.09] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] text-[12px] font-semibold inline-flex items-center gap-1.5 disabled:opacity-40 transition cursor-pointer"
                   >
-                    {label}
+                    <Download className="w-3.5 h-3.5" />
+                    <span>{zipStatus || (isNe ? 'ZIP डाउनलोड' : 'Download ZIP')}</span>
                   </button>
-                ))}
-              </div>
 
-              {/* Live Photo Grid */}
-              {displayedPhotos.length === 0 ? (
-                <div className="py-10 px-4 text-center rounded-2xl bg-[#F5F5F7]/70 dark:bg-[#1C1C1E]/60 border border-dashed border-black/[0.08] dark:border-white/[0.1] space-y-1.5">
-                  <p className="text-[14px] font-semibold">
-                    {isNe ? 'यस सूचीमा अहिले फोटो छैन' : 'No photos in this view yet'}
-                  </p>
-                  <p className="text-[12px] text-[#86868B]">
-                    {isNe
-                      ? 'पाहुनाहरूले फोटो खिच्नासाथ यहाँ स्वतः देखिनेछन्।'
-                      : 'As soon as guests snap or upload photos, they appear here automatically.'}
-                  </p>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/photos')}
+                    className="min-h-[36px] px-3.5 rounded-full bg-black/[0.05] dark:bg-white/[0.09] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] text-[12px] font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>{isNe ? 'लाइभ एल्बम' : 'View Live Album'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => navigate('/live')}
+                    className="min-h-[36px] px-3.5 rounded-full bg-black/[0.05] dark:bg-white/[0.09] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] text-[12px] font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
+                  >
+                    <Tv className="w-3.5 h-3.5" />
+                    <span>{isNe ? 'लाइभ वाल' : 'Live Wall'}</span>
+                  </button>
                 </div>
-              ) : (
-                <div
-                  className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3"
-                  data-testid="couple-admin-photos-grid"
-                >
-                  {displayedPhotos.map((p, idx) => {
-                    const isBusy = busyPhotoId === p.id;
-                    const imgUrl = `/api/photos/${p.id}/file`;
-                    const downloadUrl = `/api/photos/${p.id}/file${p.hd_status === 'done' ? '?tier=hd' : ''}`;
-                    const statusBadge =
-                      p.status === 'published'
-                        ? { text: isNe ? 'लाइभ' : 'Live', cls: 'bg-[#34C759]/90 text-white' }
-                        : p.status === 'hidden'
-                          ? { text: isNe ? 'लुकेको' : 'Hidden', cls: 'bg-black/75 text-white/90' }
-                          : p.status === 'rejected_blur'
-                            ? { text: isNe ? 'धमिलो' : 'Blur', cls: 'bg-[#FF9500]/90 text-white' }
-                            : { text: isNe ? 'पर्खाइमा' : 'Pending', cls: 'bg-[#0071E3]/90 text-white' };
+              </div>
+            </section>
 
-                    return (
-                      <div
-                        key={p.id}
-                        data-testid={`couple-photo-card-${p.id}`}
-                        className="rounded-2xl overflow-hidden bg-[#F5F5F7] dark:bg-[#1C1C1E] border border-black/[0.07] dark:border-white/[0.09] flex flex-col shadow-xs"
+            {/* 2. Real Byte Album Space & 4 Apple KPI Tiles */}
+            <AdminExecutiveTelemetry
+              events={events}
+              telemetry={telemetry}
+              totalBlessings={telemetry.total_blessings ?? blessingsList.length}
+              totalPhotosOverride={photoCounts.all}
+              publishedPhotosOverride={photoCounts.published}
+              pendingPhotosOverride={photoCounts.pending}
+              totalHeartsOverride={photoCounts.hearts}
+            />
+
+            {/* 3. Apple Segmented Tab Control */}
+            <div className="flex items-center justify-between gap-3 overflow-x-auto pb-0.5">
+              <div
+                className="inline-flex p-1 rounded-[14px] bg-black/[0.06] dark:bg-white/[0.09] gap-0.5 shrink-0"
+                role="tablist"
+                aria-label="Couple Studio Sections"
+              >
+                {([
+                  ['photos', isNe ? 'फोटोहरू' : 'Photos', photoCounts.all],
+                  ['albums', isNe ? 'एल्बम' : 'Albums', albumList.length],
+                  ['guests', isNe ? 'पाहुना' : 'Guests', guestList.length],
+                  ['blessings', isNe ? 'आशीर्वाद' : 'Blessings', blessingsList.length],
+                  ['share', isNe ? 'सेयर र क्युआर' : 'Share & QR', null]
+                ] as const).map(([key, label, count]) => {
+                  const active = activeTab === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      data-testid={`couple-tab-${key}`}
+                      onClick={() => setActiveTab(key)}
+                      className={`min-h-[34px] px-3.5 sm:px-4 rounded-[11px] text-[12.5px] font-semibold transition cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap ${
+                        active
+                          ? 'bg-white dark:bg-[#2C2C2E] text-[#1D1D1F] dark:text-white shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
+                          : 'text-[#6E6E73] dark:text-[#A1A1A6] hover:text-[#1D1D1F] dark:hover:text-white'
+                      }`}
+                    >
+                      <span>{label}</span>
+                      {count !== null && (
+                        <span
+                          className={`text-[11px] tabular-nums ${
+                            active ? 'text-[#86868B]' : 'opacity-65'
+                          }`}
+                        >
+                          {count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* TAB 1: PHOTOS (Apple Photos-Style Grid + Bulk Actions + Lightbox) */}
+            {activeTab === 'photos' && (
+              <section
+                className="rounded-2xl bg-white dark:bg-[#1C1C1E] border border-black/[0.06] dark:border-white/[0.08] p-4 sm:p-5 space-y-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+                data-testid="couple-photos-section"
+              >
+                {/* Filter + Album + Multi-Select Bar */}
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                    {([
+                      ['all', isNe ? `सबै (${photoCounts.all})` : `All (${photoCounts.all})`],
+                      ['published', isNe ? `लाइभ (${photoCounts.published})` : `Published (${photoCounts.published})`],
+                      ['pending', isNe ? `पर्खाइ (${photoCounts.pending})` : `Pending (${photoCounts.pending})`],
+                      ['hidden', isNe ? `लुकेको (${photoCounts.hidden})` : `Hidden (${photoCounts.hidden})`]
+                    ] as const).map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        data-testid={`couple-photos-tab-${key}`}
+                        onClick={() => setPhotoFilter(key)}
+                        className={`min-h-[32px] px-3 rounded-full text-[12px] font-semibold transition cursor-pointer shrink-0 ${
+                          photoFilter === key
+                            ? 'bg-[#1D1D1F] dark:bg-white text-white dark:text-black'
+                            : 'bg-[#F5F5F7] dark:bg-[#2C2C2E] text-[#6E6E73] dark:text-[#A1A1A6]'
+                        }`}
                       >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      value={albumFilter}
+                      onChange={(e) => setAlbumFilter(e.target.value)}
+                      data-testid="couple-album-filter"
+                      aria-label="Filter by album"
+                      className="min-h-[32px] px-3 rounded-full bg-[#F5F5F7] dark:bg-[#2C2C2E] text-[12px] font-medium focus:outline-none"
+                    >
+                      <option value="ALL">{isNe ? 'सबै एल्बम' : 'All Albums'}</option>
+                      {albumList.map((a) => (
+                        <option key={a.name} value={a.name}>
+                          {a.name} ({a.photo_count})
+                        </option>
+                      ))}
+                    </select>
+
+                    {displayedPhotos.length > 0 && (
+                      <button
+                        type="button"
+                        data-testid="couple-select-mode-btn"
+                        onClick={() => {
+                          setSelectMode((s) => !s);
+                          setSelectedPhotoIds(new Set());
+                          setShowMoveMenu(false);
+                        }}
+                        className={`min-h-[32px] px-3 rounded-full text-[12px] font-semibold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                          selectMode
+                            ? 'bg-[#0071E3] text-white'
+                            : 'bg-[#F5F5F7] dark:bg-[#2C2C2E] text-[#1D1D1F] dark:text-white'
+                        }`}
+                      >
+                        <CheckSquare className="w-3.5 h-3.5" />
+                        <span>{selectMode ? (isNe ? 'सकियो' : 'Done') : isNe ? 'छान्नुहोस्' : 'Select'}</span>
+                      </button>
+                    )}
+
+                    {selectMode && displayedPhotos.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedPhotoIds(
+                            selectedPhotoIds.size === displayedPhotos.length
+                              ? new Set()
+                              : new Set(displayedPhotos.map((p) => p.id))
+                          )
+                        }
+                        className="min-h-[32px] px-3 rounded-full bg-[#F5F5F7] dark:bg-[#2C2C2E] text-[12px] font-semibold cursor-pointer"
+                      >
+                        {selectedPhotoIds.size === displayedPhotos.length
+                          ? isNe
+                            ? 'सबै हटाउनु'
+                            : 'Deselect All'
+                          : isNe
+                            ? 'सबै छान्नु'
+                            : 'Select All'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Bulk Selection Action Bar */}
+                {selectedPhotoIds.size > 0 && (
+                  <div
+                    data-testid="couple-bulk-action-bar"
+                    className="p-3 rounded-2xl bg-[#0071E3]/[0.07] dark:bg-[#0071E3]/[0.15] border border-[#0071E3]/20 flex flex-wrap items-center justify-between gap-2.5"
+                  >
+                    <span className="text-[12.5px] font-semibold tabular-nums text-[#0071E3] dark:text-[#2997FF]">
+                      {selectedPhotoIds.size} {isNe ? 'फोटो छानियो' : 'selected'}
+                    </span>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={!!busyKey}
+                        onClick={() => handleBulkCurate('published')}
+                        data-testid="couple-bulk-publish-btn"
+                        className="min-h-[32px] px-3 rounded-full bg-[#34C759] text-white text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Check className="w-3.5 h-3.5" /> {isNe ? 'लाइभ' : 'Publish'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!!busyKey}
+                        onClick={() => handleBulkCurate('hidden')}
+                        data-testid="couple-bulk-hide-btn"
+                        className="min-h-[32px] px-3 rounded-full bg-[#FF9500] text-white text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <EyeOff className="w-3.5 h-3.5" /> {isNe ? 'लुकाउनु' : 'Hide'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowMoveMenu((s) => !s)}
+                        data-testid="couple-bulk-move-toggle-btn"
+                        className="min-h-[32px] px-3 rounded-full bg-[#1D1D1F] dark:bg-white text-white dark:text-black text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <ArrowRightLeft className="w-3.5 h-3.5" /> {isNe ? 'एल्बम सार्नु' : 'Move to Album'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!!busyKey}
+                        onClick={() => handleBulkCurate('deleted')}
+                        data-testid="couple-bulk-delete-btn"
+                        className="min-h-[32px] px-3 rounded-full bg-[#FF3B30] text-white text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" /> {isNe ? 'मेटाउनु' : 'Delete'}
+                      </button>
+                    </div>
+
+                    {showMoveMenu && (
+                      <div className="w-full pt-2 mt-1 border-t border-[#0071E3]/15 flex flex-wrap items-center gap-2">
+                        <select
+                          value={moveTargetAlbum}
+                          onChange={(e) => setMoveTargetAlbum(e.target.value)}
+                          className="min-h-[34px] px-3 rounded-xl bg-white dark:bg-[#1C1C1E] border border-black/10 dark:border-white/15 text-[12px] font-medium"
+                        >
+                          {albumList.map((a) => (
+                            <option key={a.name} value={a.name}>
+                              {a.name}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          type="text"
+                          value={moveTargetAlbum}
+                          onChange={(e) => setMoveTargetAlbum(e.target.value)}
+                          placeholder={isNe ? 'वा नयाँ एल्बम नाम लेख्नुहोस्' : 'Or type a new album name...'}
+                          className="flex-1 min-w-[160px] min-h-[34px] px-3 rounded-xl bg-white dark:bg-[#1C1C1E] border border-black/10 dark:border-white/15 text-[12px]"
+                        />
                         <button
                           type="button"
-                          onClick={() => setPreviewIndex(idx)}
-                          className="relative aspect-[4/5] w-full bg-neutral-200 dark:bg-neutral-900 overflow-hidden cursor-pointer block group"
+                          disabled={!moveTargetAlbum.trim() || busyKey === 'assign-album'}
+                          onClick={() => handleAssignAlbum(moveTargetAlbum)}
+                          className="min-h-[34px] px-3.5 rounded-full bg-[#0071E3] text-white text-[12px] font-semibold cursor-pointer"
                         >
-                          <img
-                            src={imgUrl}
-                            alt={`Uploaded by ${p.uploader_name}`}
-                            loading={idx < 8 ? 'eager' : 'lazy'}
-                            className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
-                          />
-                          <span
-                            className={`absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-bold backdrop-blur-xs ${statusBadge.cls}`}
-                          >
-                            {statusBadge.text}
-                          </span>
-                          {(p.hearts || 0) > 0 && (
-                            <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-black/60 text-white text-[10px] font-bold inline-flex items-center gap-0.5 backdrop-blur-xs">
-                              <Heart className="w-2.5 h-2.5 fill-rose-500 text-rose-500" />
-                              {p.hearts}
-                            </span>
-                          )}
-                          <div className="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/75 via-black/30 to-transparent text-left text-white">
-                            <p className="text-[11.5px] font-semibold truncate">{p.uploader_name}</p>
-                            <p className="text-[10px] text-white/75 truncate">
-                              {p.moment || 'Reception'}
-                            </p>
-                          </div>
+                          {isNe ? 'सार्नुहोस्' : 'Move Here'}
                         </button>
+                      </div>
+                    )}
+                  </div>
+                )}
 
-                        <div className="p-2 flex items-center justify-between gap-1 bg-white dark:bg-[#18181B]">
-                          {p.status !== 'published' ? (
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              data-testid={`couple-approve-photo-${p.id}`}
-                              onClick={() => handleCurateSingle(p.id, 'published')}
-                              className="flex-1 min-h-[30px] px-2 rounded-lg bg-[#34C759]/15 hover:bg-[#34C759] text-[#1F7A36] dark:text-[#30D158] hover:text-white text-[11px] font-bold flex items-center justify-center gap-1 transition cursor-pointer"
-                              title="Publish Live"
-                            >
-                              <Check className="w-3.5 h-3.5" />
-                              <span>{isNe ? 'लाइभ' : 'Publish'}</span>
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              data-testid={`couple-hide-photo-${p.id}`}
-                              onClick={() => handleCurateSingle(p.id, 'hidden')}
-                              className="flex-1 min-h-[30px] px-2 rounded-lg bg-black/[0.05] dark:bg-white/[0.08] hover:bg-[#FF9500]/20 text-[#6E6E73] dark:text-[#A1A1A6] text-[11px] font-semibold flex items-center justify-center gap-1 transition cursor-pointer"
-                              title="Hide from public album"
-                            >
-                              <EyeOff className="w-3.5 h-3.5" />
-                              <span>{isNe ? 'लुकाउनु' : 'Hide'}</span>
-                            </button>
-                          )}
+                {/* Photos Grid */}
+                <div data-testid="couple-admin-photos-grid">
+                  {displayedPhotos.length === 0 ? (
+                    <div className="py-12 px-4 text-center rounded-2xl bg-[#F5F5F7]/70 dark:bg-[#141416] space-y-1.5">
+                      <p className="text-[14px] font-semibold">
+                        {isNe ? 'यहाँ अहिले फोटो छैन' : 'No photos in this filter'}
+                      </p>
+                      <p className="text-[12.5px] text-[#86868B]">
+                        {isNe
+                          ? 'पाहुनाले फोटो खिच्नासाथ यहाँ स्वतः देखिन्छन्।'
+                          : 'New guest photos appear here automatically as soon as they are shared.'}
+                      </p>
+                    </div>
+                  ) : (
+                    <div
+                      className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3"
+                      data-testid="admin-photos-grid"
+                    >
+                      {displayedPhotos.map((p, idx) => {
+                        const isSelected = selectedPhotoIds.has(p.id);
+                        const imgUrl = `/api/photos/${p.id}/file`;
+                        const downloadUrl = `/api/photos/${p.id}/file${p.hd_status === 'done' ? '?tier=hd' : ''}`;
+                        const statusPill =
+                          p.status === 'published'
+                            ? { text: isNe ? 'लाइभ' : 'Live', cls: 'bg-[#34C759]/90 text-white' }
+                            : p.status === 'hidden'
+                              ? { text: isNe ? 'लुकेको' : 'Hidden', cls: 'bg-black/75 text-white/90' }
+                              : { text: isNe ? 'पर्खाइ' : 'Pending', cls: 'bg-[#0071E3]/90 text-white' };
 
-                          <a
-                            href={downloadUrl}
-                            download={`wedding-${p.id.slice(0, 8)}.jpg`}
-                            className="w-8 h-[30px] rounded-lg bg-black/[0.05] dark:bg-white/[0.08] hover:bg-black/[0.1] text-[#1D1D1F] dark:text-white flex items-center justify-center transition"
-                            title="Download Photo"
-                            aria-label="Download photo"
+                        return (
+                          <div
+                            key={p.id}
+                            data-testid={`couple-photo-card-${p.id}`}
+                            className={`rounded-2xl overflow-hidden bg-[#F5F5F7] dark:bg-[#141416] border flex flex-col transition ${
+                              isSelected
+                                ? 'border-[#0071E3] ring-2 ring-[#0071E3]/40'
+                                : 'border-black/[0.06] dark:border-white/[0.08]'
+                            }`}
                           >
-                            <Download className="w-3.5 h-3.5" />
-                          </a>
+                            <div
+                              onClick={() => (selectMode ? toggleSelectPhoto(p.id) : setPreviewIndex(idx))}
+                              className="relative aspect-[4/5] w-full bg-neutral-200 dark:bg-neutral-900 overflow-hidden cursor-pointer group"
+                            >
+                              <img
+                                src={imgUrl}
+                                alt={`Uploaded by ${p.uploader_name}`}
+                                loading={idx < 10 ? 'eager' : 'lazy'}
+                                className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
+                              />
 
+                              <span
+                                className={`absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-semibold backdrop-blur-xs ${statusPill.cls}`}
+                              >
+                                {statusPill.text}
+                              </span>
+
+                              {/* Multi-select checkbox */}
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  toggleSelectPhoto(p.id);
+                                }}
+                                aria-label={isSelected ? 'Deselect photo' : 'Select photo'}
+                                className={`absolute top-2 right-2 w-6 h-6 rounded-full border-[1.5px] flex items-center justify-center transition cursor-pointer ${
+                                  isSelected
+                                    ? 'bg-[#0071E3] border-[#0071E3] text-white'
+                                    : selectMode
+                                      ? 'bg-black/45 border-white/85 text-transparent'
+                                      : 'bg-black/30 border-white/70 text-transparent opacity-0 group-hover:opacity-100'
+                                }`}
+                              >
+                                <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                              </button>
+
+                              <div className="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/75 via-black/30 to-transparent text-white flex items-end justify-between gap-1">
+                                <div className="min-w-0">
+                                  <p className="text-[11.5px] font-semibold truncate">{p.uploader_name}</p>
+                                  <p className="text-[10px] text-white/75 truncate">{p.moment || 'Reception'}</p>
+                                </div>
+                                {(p.hearts || 0) > 0 && (
+                                  <span className="px-1.5 py-0.5 rounded-full bg-black/55 text-[10px] font-semibold inline-flex items-center gap-0.5 shrink-0">
+                                    <Heart className="w-2.5 h-2.5 fill-rose-500 text-rose-500" />
+                                    {p.hearts}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="p-1.5 flex items-center justify-between gap-1 bg-white dark:bg-[#1C1C1E]">
+                              {p.status !== 'published' ? (
+                                <button
+                                  type="button"
+                                  disabled={!!busyKey}
+                                  data-testid={`couple-approve-photo-${p.id}`}
+                                  onClick={() => handleBulkCurate('published', [p.id])}
+                                  className="flex-1 min-h-[28px] px-2 rounded-lg bg-[#34C759]/14 hover:bg-[#34C759] text-[#1F7A36] dark:text-[#30D158] hover:text-white text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition cursor-pointer"
+                                >
+                                  <Check className="w-3 h-3" />
+                                  <span>{isNe ? 'लाइभ' : 'Publish'}</span>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={!!busyKey}
+                                  data-testid={`couple-hide-photo-${p.id}`}
+                                  onClick={() => handleBulkCurate('hidden', [p.id])}
+                                  className="flex-1 min-h-[28px] px-2 rounded-lg bg-black/[0.04] dark:bg-white/[0.07] hover:bg-[#FF9500]/20 text-[#6E6E73] dark:text-[#A1A1A6] text-[11px] font-medium inline-flex items-center justify-center gap-1 transition cursor-pointer"
+                                >
+                                  <EyeOff className="w-3 h-3" />
+                                  <span>{isNe ? 'लुकाउनु' : 'Hide'}</span>
+                                </button>
+                              )}
+                              <a
+                                href={downloadUrl}
+                                download={`wedding-${p.id.slice(0, 8)}.jpg`}
+                                className="w-7 h-[28px] rounded-lg bg-black/[0.04] dark:bg-white/[0.07] hover:bg-black/[0.09] text-[#1D1D1F] dark:text-white flex items-center justify-center transition"
+                                aria-label="Download photo"
+                                title="Download"
+                              >
+                                <Download className="w-3.5 h-3.5" />
+                              </a>
+                              <button
+                                type="button"
+                                disabled={!!busyKey}
+                                data-testid={`couple-delete-photo-${p.id}`}
+                                onClick={() => handleBulkCurate('deleted', [p.id])}
+                                className="w-7 h-[28px] rounded-lg bg-[#FF3B30]/10 hover:bg-[#FF3B30] text-[#D70015] dark:text-[#FF453A] hover:text-white flex items-center justify-center transition cursor-pointer"
+                                aria-label="Delete photo"
+                                title="Delete"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {/* TAB 2: ALBUMS + COVER THUMBNAILS */}
+            {activeTab === 'albums' && (
+              <div className="space-y-5" data-testid="couple-albums-section">
+                <section className="rounded-2xl bg-white dark:bg-[#1C1C1E] border border-black/[0.06] dark:border-white/[0.08] p-4 sm:p-5 space-y-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-[17px] font-semibold tracking-[-0.015em]">
+                        {isNe ? 'समारोह र कस्टम एल्बमहरू' : 'Ceremony & Custom Albums'}
+                      </h3>
+                      <p className="text-[12.5px] text-[#86868B]">
+                        {isNe
+                          ? 'फोटोहरूलाई समारोह अनुसार मिलाउनुहोस् र एक क्लिकमा एल्बम लाइभ गर्नुहोस्।'
+                          : 'Organize photos by ceremony or create custom collections for your family.'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      data-testid="create-album-toggle-btn"
+                      onClick={() => setShowCreateAlbum((s) => !s)}
+                      className="min-h-[36px] px-4 rounded-full bg-[#1D1D1F] dark:bg-white text-white dark:text-black text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
+                    >
+                      <FolderPlus className="w-4 h-4" />
+                      <span>{isNe ? 'नयाँ एल्बम बनाउनुहोस्' : 'Create New Album'}</span>
+                    </button>
+                  </div>
+
+                  {/* Create New Album Sheet */}
+                  {showCreateAlbum && (
+                    <div
+                      data-testid="create-album-panel"
+                      className="rounded-2xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/70 border border-black/[0.06] dark:border-white/[0.08] p-4 space-y-3"
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          type="text"
+                          value={newAlbumName}
+                          onChange={(e) => setNewAlbumName(e.target.value)}
+                          data-testid="new-album-name-input"
+                          placeholder={isNe ? 'एल्बमको नाम (जस्तै: Sangeet, After Party)' : 'Album name (e.g. Sangeet, Portraits, After Party)'}
+                          className="flex-1 min-w-[200px] min-h-[40px] px-3.5 rounded-xl bg-white dark:bg-[#1C1C1E] border border-black/[0.08] dark:border-white/[0.1] text-[13.5px] focus:outline-none focus:ring-2 focus:ring-[#0071E3]"
+                        />
+                        <button
+                          type="button"
+                          disabled={!newAlbumName.trim() || busyKey === 'assign-album'}
+                          data-testid="create-album-submit-btn"
+                          onClick={() => handleAssignAlbum(newAlbumName, Array.from(newAlbumPhotoIds))}
+                          className="min-h-[40px] px-4 rounded-xl bg-[#0071E3] text-white text-[12.5px] font-semibold disabled:opacity-40 cursor-pointer"
+                        >
+                          {newAlbumPhotoIds.size > 0
+                            ? isNe
+                              ? `बनाउनुहोस् (${newAlbumPhotoIds.size} फोटो)`
+                              : `Create & Move (${newAlbumPhotoIds.size})`
+                            : isNe
+                              ? 'एल्बम बनाउनुहोस्'
+                              : 'Create Album'}
+                        </button>
+                      </div>
+
+                      {photos.length > 0 && (
+                        <div className="space-y-1.5">
+                          <p className="text-[11.5px] font-medium text-[#6E6E73] dark:text-[#A1A1A6]">
+                            {isNe
+                              ? 'यो एल्बममा राख्न चाहनुभएका फोटोहरू छान्नुहोस् (ऐच्छिक):'
+                              : 'Optional: tap photos below to move them into this album right away:'}
+                          </p>
+                          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                            {photos.slice(0, 24).map((p) => {
+                              const picked = newAlbumPhotoIds.has(p.id);
+                              return (
+                                <button
+                                  key={p.id}
+                                  type="button"
+                                  data-testid={`new-album-pick-${p.id}`}
+                                  onClick={() =>
+                                    setNewAlbumPhotoIds((prev) => {
+                                      const next = new Set(prev);
+                                      if (next.has(p.id)) next.delete(p.id);
+                                      else next.add(p.id);
+                                      return next;
+                                    })
+                                  }
+                                  className={`relative w-14 h-16 rounded-xl overflow-hidden shrink-0 cursor-pointer transition ${
+                                    picked ? 'ring-2 ring-[#0071E3] scale-95' : 'opacity-80 hover:opacity-100'
+                                  }`}
+                                >
+                                  <img
+                                    src={`/api/photos/${p.id}/file`}
+                                    alt={p.uploader_name}
+                                    className="w-full h-full object-cover"
+                                  />
+                                  {picked && (
+                                    <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-[#0071E3] text-white flex items-center justify-center">
+                                      <Check className="w-2.5 h-2.5 stroke-[3]" />
+                                    </span>
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Album Cards Grid */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5" data-testid="couple-albums-grid">
+                    {albumList.map((album) => (
+                      <div
+                        key={album.name}
+                        data-testid={`couple-album-card-${album.name}`}
+                        className="rounded-2xl overflow-hidden border border-black/[0.06] dark:border-white/[0.08] bg-[#F5F5F7] dark:bg-[#141416] flex flex-col"
+                      >
+                        <div className="relative aspect-[16/10] bg-gradient-to-br from-[#2C2C2E] to-[#141416] overflow-hidden">
+                          {album.coverPhotoId ? (
+                            <img
+                              src={`/api/photos/${album.coverPhotoId}/file`}
+                              alt={album.name}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-white/35">
+                              <FolderOpen className="w-8 h-8" />
+                            </div>
+                          )}
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent flex items-end p-3">
+                            <div>
+                              <p className="text-[15px] font-semibold text-white leading-tight">{album.name}</p>
+                              <p className="text-[11px] text-white/75 tabular-nums">
+                                {album.photo_count} {isNe ? 'फोटो' : 'photos'} · {album.published_count}{' '}
+                                {isNe ? 'लाइभ' : 'live'}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="p-2.5 bg-white dark:bg-[#1C1C1E] flex items-center gap-1.5">
                           <button
                             type="button"
-                            disabled={isBusy}
-                            data-testid={`couple-delete-photo-${p.id}`}
-                            onClick={() => handleCurateSingle(p.id, 'deleted')}
-                            className="w-8 h-[30px] rounded-lg bg-[#FF3B30]/10 hover:bg-[#FF3B30] text-[#D70015] dark:text-[#FF453A] hover:text-white flex items-center justify-center transition cursor-pointer"
-                            title="Delete Photo"
-                            aria-label="Delete photo"
+                            onClick={() => {
+                              setAlbumFilter(album.name);
+                              setActiveTab('photos');
+                            }}
+                            className="flex-1 min-h-[32px] px-2.5 rounded-xl bg-black/[0.05] dark:bg-white/[0.09] hover:bg-black/[0.09] text-[12px] font-semibold cursor-pointer transition"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            {isNe ? 'फोटो हेर्नुहोस्' : 'Open'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={album.photo_count === 0 || busyKey === `pub-album-${album.name}`}
+                            data-testid={`publish-album-btn-${album.name}`}
+                            onClick={() => handlePublishAlbum(album.name)}
+                            className="flex-1 min-h-[32px] px-2.5 rounded-xl bg-[#0071E3]/12 hover:bg-[#0071E3] text-[#0071E3] dark:text-[#2997FF] hover:text-white text-[12px] font-semibold disabled:opacity-40 cursor-pointer transition"
+                          >
+                            {isNe ? 'लाइभ गर्नुहोस्' : 'Publish Album'}
                           </button>
                         </div>
                       </div>
-                    );
-                  })}
-                </div>
-              )}
-            </GlassCard>
-
-            {/* Couple Studio Overview & 10 GB Package Space */}
-            <AdminExecutiveTelemetry
-              events={events}
-              moments={moments}
-              totalBlessings={totalBlessings}
-            />
-
-            {/* Cover Thumbnails Studio (Ceremony + Directory Covers) */}
-            <ThumbnailStudioCard ceremonyScope="global" adminKey={adminKey} showDirectoryGroup />
-
-            {/* Wedding Events & Shareable Links */}
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-[18px] font-bold tracking-[-0.015em]">
-                  {isNe ? 'तपाईंको विवाह एल्बमहरू' : 'Your Wedding Celebrations'}
-                </h2>
-                {events.length > 1 && (
-                  <div className="relative w-full sm:w-72">
-                    <Search className="w-4 h-4 text-[#86868B] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder={isNe ? 'विवाह खोज्नुहोस्...' : 'Filter by couple or slug...'}
-                      className="w-full min-h-[38px] pl-9 pr-3.5 rounded-full bg-white dark:bg-[#1C1C1E] border border-black/[0.06] dark:border-white/[0.09] text-[13px] focus:outline-none focus:ring-2 focus:ring-[#C97A63]"
-                    />
+                    ))}
                   </div>
-                )}
+                </section>
+
+                {/* Cover Thumbnail Manager */}
+                <ThumbnailStudioCard ceremonyScope="global" adminKey={adminKey} showDirectoryGroup />
               </div>
+            )}
 
-              {filteredEvents.length === 0 ? (
-                <StateBanner
-                  type="empty"
-                  title={isNe ? 'अहिलेसम्म विवाह एल्बम छैन' : 'No wedding albums yet'}
-                />
-              ) : (
-                <div className="space-y-4" data-testid="admin-events-list">
-                  {filteredEvents.map((ev) => {
-                    const routeKey = ev.slug || ev.id;
-                    const guestPct =
-                      ev.guest_count_expected > 0
-                        ? Math.min(100, Math.round(((ev.participants_active || 0) / ev.guest_count_expected) * 100))
-                        : 0;
-                    const shareItems = [
-                      { label: isNe ? 'पाहुना लिङ्क' : 'Guest Invite', path: `/w/${routeKey}`, full: `${window.location.origin}${ev.guest_url}` },
-                      { label: isNe ? 'क्यामेरा' : 'Camera', path: `/w/${routeKey}/camera`, full: `${window.location.origin}${ev.camera_url || `/w/${routeKey}/camera`}` },
-                      { label: isNe ? 'एल्बम' : 'Album', path: `/w/${routeKey}/album`, full: `${window.location.origin}${ev.gallery_url}` },
-                      { label: isNe ? 'प्रोजेक्टर' : 'Live Wall', path: `/w/${routeKey}/live`, full: `${window.location.origin}${ev.live_url}` }
-                    ];
+            {/* TAB 3: GUESTS (Apple Contacts / Settings Grouped List) */}
+            {activeTab === 'guests' && (
+              <section
+                className="rounded-2xl bg-white dark:bg-[#1C1C1E] border border-black/[0.06] dark:border-white/[0.08] overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+                data-testid="couple-guests-section"
+              >
+                <div className="px-5 py-4 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between">
+                  <div>
+                    <h3 className="text-[17px] font-semibold tracking-[-0.015em]">
+                      {isNe ? `कुल पाहुना (${guestList.length})` : `Total Guests (${guestList.length})`}
+                    </h3>
+                    <p className="text-[12.5px] text-[#86868B]">
+                      {isNe
+                        ? 'पाहुनाको नाम सच्याउनुहोस् वा आवश्यक परे सबै फोटो लुकाउन/हटाउन सक्नुहुन्छ।'
+                        : 'Rename contributors, hide a guest’s uploads, or permanently remove unwanted uploads.'}
+                    </p>
+                  </div>
+                </div>
 
-                    return (
-                      <GlassCard
-                        key={ev.id}
-                        data-testid={`admin-event-row-${ev.id}`}
-                        className="space-y-4 p-5"
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-4">
-                          <div className="space-y-1.5 flex-1 min-w-[260px]">
-                            <div className="flex flex-wrap items-center gap-2.5">
-                              <span className="font-serif font-bold text-[20px] tracking-[-0.015em]">
-                                {ev.couple_names}
-                              </span>
-                              <span
-                                className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full uppercase tracking-wide ${
-                                  ev.gallery_state === 'published'
-                                    ? 'bg-[#34C759]/15 text-[#248A3D] dark:text-[#30D158]'
-                                    : 'bg-black/[0.06] dark:bg-white/[0.12] text-[#86868B]'
-                                }`}
-                              >
-                                {ev.gallery_state === 'published'
-                                  ? isNe
-                                    ? 'लाइभ एल्बम'
-                                    : 'Album Live'
-                                  : isNe
-                                    ? 'निजी सङ्कलन'
-                                    : 'Private Collecting'}
-                              </span>
+                {guestList.length === 0 ? (
+                  <div className="py-12 px-6 text-center text-[13.5px] text-[#86868B]">
+                    {isNe ? 'अहिलेसम्म कुनै पाहुनाले फोटो अपलोड गर्नुभएको छैन।' : 'No guest uploads yet.'}
+                  </div>
+                ) : (
+                  <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]" data-testid="couple-guests-list">
+                    {guestList.map((g) => {
+                      const isRenaming = renamingGuest === g.name;
+                      const isConfirmDel = confirmDeleteGuest === g.name;
+                      return (
+                        <div
+                          key={g.name}
+                          data-testid={`couple-guest-row-${g.name}`}
+                          className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3"
+                        >
+                          <div className="flex items-center gap-3 min-w-0 flex-1">
+                            <div className="w-10 h-10 rounded-full bg-[#0071E3]/12 text-[#0071E3] dark:text-[#2997FF] font-semibold text-[14px] flex items-center justify-center shrink-0">
+                              {(g.name || 'G').slice(0, 1).toUpperCase()}
                             </div>
-                            <p className="text-[13px] text-[#86868B]">
-                              {ev.name} • {ev.event_date} • {isNe ? 'सुरक्षित मिति' : 'Archive Through'}:{' '}
-                              {ev.expires_at.slice(0, 10)}
-                            </p>
-                            <div className="flex flex-wrap items-center gap-3 pt-1 text-[12px] font-medium">
-                              <span className="inline-flex items-center gap-1 text-[#34C759]">
-                                <Users className="w-3.5 h-3.5" /> {ev.participants_active || 0} /{' '}
-                                {ev.guest_count_expected} {isNe ? 'पाहुना' : 'guests'} ({guestPct}%)
-                              </span>
-                              <span className="text-[#86868B]">•</span>
-                              <span>
-                                {ev.photo_count} {isNe ? 'फोटो' : 'Photos'} ({ev.hd_count} HD)
-                              </span>
-                              <span className="text-[#86868B]">•</span>
-                              <span>{ev.estimated_mb} MB / 10 GB</span>
-                              <span className="text-[#86868B]">•</span>
-                              <span className="text-[#C97A63] font-semibold">
-                                NPR {ev.total_price_npr}
-                              </span>
-                            </div>
-                          </div>
-
-                          {/* Couple Quick Toggles */}
-                          <div className="flex flex-wrap items-center gap-2">
-                            <button
-                              type="button"
-                              data-testid={`toggle-live-btn-${ev.id}`}
-                              onClick={() =>
-                                updateEvent(ev.id, {
-                                  gallery_state: ev.gallery_state === 'published' ? 'collecting' : 'published'
-                                })
-                              }
-                              className={`min-h-[34px] px-3.5 rounded-full text-[12px] font-semibold flex items-center gap-1.5 transition cursor-pointer ${
-                                ev.gallery_state === 'published'
-                                  ? 'bg-[#34C759] text-white'
-                                  : 'bg-black/[0.06] dark:bg-white/[0.1] text-[#6E6E73] dark:text-[#A1A1A6]'
-                              }`}
-                            >
-                              {ev.gallery_state === 'published' ? (
-                                <Globe className="w-3.5 h-3.5" />
-                              ) : (
-                                <Lock className="w-3.5 h-3.5" />
-                              )}
-                              {ev.gallery_state === 'published'
-                                ? isNe
-                                  ? 'एल्बम लाइभ छ'
-                                  : 'Album Live'
-                                : isNe
-                                  ? 'निजी मोड'
-                                  : 'Private Mode'}
-                            </button>
-
-                            <button
-                              type="button"
-                              data-testid={`toggle-autopublish-btn-${ev.id}`}
-                              onClick={() => updateEvent(ev.id, { auto_publish: !ev.auto_publish })}
-                              className={`min-h-[34px] px-3.5 rounded-full text-[12px] font-semibold flex items-center gap-1.5 transition cursor-pointer ${
-                                ev.auto_publish
-                                  ? 'bg-[#C97A63] text-white'
-                                  : 'bg-black/[0.06] dark:bg-white/[0.1] text-[#6E6E73] dark:text-[#A1A1A6]'
-                              }`}
-                            >
-                              <Sparkles className="w-3.5 h-3.5" />
-                              {ev.auto_publish
-                                ? isNe
-                                  ? 'अटो-पब्लिश अन'
-                                  : 'Auto-Publish ON'
-                                : isNe
-                                  ? 'अटो-पब्लिश अफ'
-                                  : 'Auto-Publish OFF'}
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Clean Short Shareable Links */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-                          {shareItems.map((item) => {
-                            const isCopied = copiedUrl === item.full;
-                            return (
-                              <div
-                                key={item.path}
-                                className="px-3 py-2 rounded-xl bg-[#F5F5F7] dark:bg-[#2C2C2E]/80 flex items-center justify-between gap-2"
-                              >
-                                <div className="min-w-0">
-                                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#86868B]">
-                                    {item.label}
-                                  </p>
-                                  <p className="text-[12px] font-mono font-semibold truncate text-[#1D1D1F] dark:text-white">
-                                    {item.path}
-                                  </p>
+                            <div className="min-w-0 flex-1">
+                              {isRenaming ? (
+                                <div className="flex items-center gap-1.5">
+                                  <input
+                                    type="text"
+                                    value={renameDraft}
+                                    onChange={(e) => setRenameDraft(e.target.value)}
+                                    data-testid="rename-guest-input"
+                                    className="min-h-[32px] px-2.5 rounded-lg bg-[#F5F5F7] dark:bg-[#2C2C2E] text-[13px] font-medium focus:outline-none focus:ring-2 focus:ring-[#0071E3]"
+                                    autoFocus
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRenameGuest(g.name)}
+                                    className="min-h-[32px] px-3 rounded-full bg-[#0071E3] text-white text-[11.5px] font-semibold cursor-pointer"
+                                  >
+                                    {isNe ? 'सेभ' : 'Save'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setRenamingGuest(null)}
+                                    className="min-h-[32px] px-2.5 rounded-full bg-black/[0.05] dark:bg-white/[0.1] text-[11.5px] cursor-pointer"
+                                  >
+                                    {isNe ? 'रद्द' : 'Cancel'}
+                                  </button>
                                 </div>
+                              ) : (
+                                <p className="text-[14.5px] font-semibold truncate">{g.name}</p>
+                              )}
+                              <p className="text-[12px] text-[#86868B] tabular-nums">
+                                {g.photo_count} {isNe ? 'फोटो' : 'photos'} · {g.published_count}{' '}
+                                {isNe ? 'लाइभ' : 'live'} · {g.hearts_count} {isNe ? 'माया' : 'hearts'}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                            {!isRenaming && !isConfirmDel && (
+                              <>
                                 <button
                                   type="button"
-                                  onClick={() => handleCopy(item.full)}
-                                  className="w-7 h-7 rounded-lg bg-white dark:bg-[#1C1C1E] border border-black/[0.06] dark:border-white/[0.1] flex items-center justify-center shrink-0 cursor-pointer"
-                                  title={`Copy ${item.label}`}
+                                  data-testid={`guest-rename-btn-${g.name}`}
+                                  onClick={() => {
+                                    setRenamingGuest(g.name);
+                                    setRenameDraft(g.name);
+                                  }}
+                                  className="min-h-[32px] px-3 rounded-full bg-[#F5F5F7] dark:bg-[#2C2C2E] hover:bg-black/[0.08] text-[12px] font-medium inline-flex items-center gap-1 cursor-pointer transition"
                                 >
-                                  {isCopied ? (
-                                    <Check className="w-3.5 h-3.5 text-[#34C759]" />
-                                  ) : (
-                                    <Copy className="w-3.5 h-3.5 text-[#86868B]" />
-                                  )}
+                                  <Pencil className="w-3 h-3" /> {isNe ? 'नाम बदल्नु' : 'Rename'}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={!!busyKey}
+                                  data-testid={`guest-hide-all-btn-${g.name}`}
+                                  onClick={() => handleHideGuestUploads(g.name)}
+                                  className="min-h-[32px] px-3 rounded-full bg-[#FF9500]/12 hover:bg-[#FF9500]/22 text-[#B25000] dark:text-[#FF9F0A] text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer transition"
+                                >
+                                  <EyeOff className="w-3 h-3" /> {isNe ? 'सबै लुकाउनु' : 'Hide All'}
+                                </button>
+                                <button
+                                  type="button"
+                                  data-testid={`guest-delete-all-btn-${g.name}`}
+                                  onClick={() => setConfirmDeleteGuest(g.name)}
+                                  className="min-h-[32px] px-3 rounded-full bg-[#FF3B30]/10 hover:bg-[#FF3B30]/20 text-[#D70015] dark:text-[#FF453A] text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer transition"
+                                >
+                                  <Trash2 className="w-3 h-3" /> {isNe ? 'सबै हटाउनु' : 'Delete All'}
+                                </button>
+                              </>
+                            )}
+                            {isConfirmDel && (
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={busyKey === `del-guest-${g.name}`}
+                                  data-testid={`guest-confirm-delete-btn-${g.name}`}
+                                  onClick={() => handleDeleteGuestUploads(g.name)}
+                                  className="min-h-[32px] px-3.5 rounded-full bg-[#FF3B30] text-white text-[12px] font-semibold cursor-pointer"
+                                >
+                                  {busyKey === `del-guest-${g.name}`
+                                    ? '...'
+                                    : isNe
+                                      ? 'पक्का हटाउनुहोस्'
+                                      : 'Confirm Delete'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteGuest(null)}
+                                  className="min-h-[32px] px-3 rounded-full bg-black/[0.06] dark:bg-white/[0.1] text-[12px] font-medium cursor-pointer"
+                                >
+                                  {isNe ? 'रद्द' : 'Cancel'}
                                 </button>
                               </div>
-                            );
-                          })}
-                        </div>
-
-                        {/* Action Links + Studio Package Controls */}
-                        <div className="pt-3 border-t border-black/[0.06] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => navigate(ev.owner_url)}
-                              className="min-h-[34px] px-3.5 rounded-xl bg-[#1D1D1F] dark:bg-white text-white dark:text-black text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer"
-                            >
-                              <QrCode className="w-3.5 h-3.5" />
-                              {isNe ? 'क्युआर प्रिन्ट र क्युरेशन' : 'Owner Curation & QR Kit'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => navigate(ev.gallery_url)}
-                              className="min-h-[34px] px-3.5 rounded-xl bg-[#F5F5F7] dark:bg-[#2C2C2E] hover:bg-black/[0.08] text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer"
-                            >
-                              <Camera className="w-3.5 h-3.5 text-[#C97A63]" />
-                              {isNe ? 'पाहुना एल्बम' : 'Guest Album'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => navigate(ev.live_url)}
-                              className="min-h-[34px] px-3.5 rounded-xl bg-[#F5F5F7] dark:bg-[#2C2C2E] hover:bg-black/[0.08] text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer"
-                            >
-                              <Tv className="w-3.5 h-3.5 text-[#C97A63]" />
-                              {isNe ? 'प्रोजेक्टर वाल' : 'Live Projector Wall'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => navigate(ev.guest_url)}
-                              className="min-h-[34px] px-3.5 rounded-xl bg-[#F5F5F7] dark:bg-[#2C2C2E] hover:bg-black/[0.08] text-[12px] font-semibold flex items-center gap-1 cursor-pointer"
-                            >
-                              <ExternalLink className="w-3.5 h-3.5 text-[#86868B]" />
-                              {isNe ? 'पाहुना पेज' : 'Guest Landing'}
-                            </button>
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <button
-                              type="button"
-                              data-testid={`toggle-payment-btn-${ev.id}`}
-                              onClick={() => updateEvent(ev.id, { payment_confirmed: !ev.payment_confirmed })}
-                              className={`min-h-[32px] px-3 rounded-full text-[11px] font-semibold flex items-center gap-1 transition cursor-pointer ${
-                                ev.payment_confirmed
-                                  ? 'bg-[#34C759]/15 text-[#248A3D] dark:text-[#30D158]'
-                                  : 'bg-black/[0.05] dark:bg-white/[0.08] text-[#86868B]'
-                              }`}
-                            >
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                              {ev.payment_confirmed ? 'Payment Confirmed' : 'Unpaid'}
-                            </button>
-                            <button
-                              type="button"
-                              data-testid={`toggle-testmode-btn-${ev.id}`}
-                              onClick={() => updateEvent(ev.id, { test_mode: !ev.test_mode })}
-                              className={`min-h-[32px] px-3 rounded-full text-[11px] font-semibold flex items-center gap-1 transition cursor-pointer ${
-                                ev.test_mode
-                                  ? 'bg-[#0071E3]/15 text-[#0071E3] dark:text-[#2997FF]'
-                                  : 'bg-black/[0.05] dark:bg-white/[0.08] text-[#86868B]'
-                              }`}
-                            >
-                              <FlaskConical className="w-3.5 h-3.5" />
-                              {ev.test_mode ? 'Preview Mode ON' : 'Preview Mode OFF'}
-                            </button>
-                            <button
-                              type="button"
-                              data-testid={`force-delete-btn-${ev.id}`}
-                              onClick={() => forceDelete(ev.id)}
-                              className="min-h-[32px] px-2.5 rounded-full bg-[#FF3B30]/10 hover:bg-[#FF3B30]/20 text-[#D70015] dark:text-[#FF453A] text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
-                            >
-                              <Trash2 className="w-3 h-3" /> {isNe ? 'हटाउनु' : 'Delete'}
-                            </button>
+                            )}
                           </div>
                         </div>
-                      </GlassCard>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {/* TAB 4: BLESSINGS MODERATION */}
+            {activeTab === 'blessings' && (
+              <section
+                className="rounded-2xl bg-white dark:bg-[#1C1C1E] border border-black/[0.06] dark:border-white/[0.08] overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+                data-testid="couple-blessings-section"
+              >
+                <div className="px-5 py-4 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between">
+                  <div>
+                    <h3 className="text-[17px] font-semibold tracking-[-0.015em]">
+                      {isNe ? `शुभकामना सन्देशहरू (${blessingsList.length})` : `Eternal Blessings (${blessingsList.length})`}
+                    </h3>
+                    <p className="text-[12.5px] text-[#86868B]">
+                      {isNe
+                        ? 'पाहुनाहरूले लेख्नुभएको सबै सन्देश यहाँ पढ्न र आवश्यक परे हटाउन सक्नुहुन्छ।'
+                        : 'Review every note sealed in your guestbook and remove any unwanted entries.'}
+                    </p>
+                  </div>
                 </div>
-              )}
-            </div>
+
+                {blessingsList.length === 0 ? (
+                  <div className="py-12 px-6 text-center text-[13.5px] text-[#86868B]">
+                    {isNe ? 'अहिलेसम्म कुनै शुभकामना सन्देश आएको छैन।' : 'No blessings posted yet.'}
+                  </div>
+                ) : (
+                  <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]" data-testid="couple-blessings-list">
+                    {blessingsList.map((b) => {
+                      const isConfirming = confirmDeleteBlessing === b.id;
+                      return (
+                        <article
+                          key={b.id}
+                          data-testid={`couple-blessing-row-${b.id}`}
+                          className="p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4"
+                        >
+                          <div className="space-y-2 min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#86868B]">
+                              <span className="font-semibold uppercase tracking-[0.12em]">
+                                {b.tag || 'Blessing'}
+                              </span>
+                              <span>·</span>
+                              <span className="tabular-nums">{formatShortDate(b.created_at)}</span>
+                              {(b.hearts || 0) > 0 && (
+                                <>
+                                  <span>·</span>
+                                  <span className="inline-flex items-center gap-1 text-rose-500 font-semibold">
+                                    <Heart className="w-3 h-3 fill-rose-500" /> {b.hearts}
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                            <p className="editorial-serif text-[15.5px] leading-relaxed text-[#1D1D1F] dark:text-[#F5F5F7] whitespace-pre-wrap break-words">
+                              {b.message}
+                            </p>
+                            <p className="editorial-serif italic text-[13.5px] text-[#6E6E73] dark:text-[#A1A1A6]">
+                              — {b.author_name}
+                            </p>
+                          </div>
+
+                          <div className="shrink-0 flex items-center gap-1.5">
+                            {isConfirming ? (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={busyKey === `del-blessing-${b.id}`}
+                                  data-testid={`confirm-delete-blessing-${b.id}`}
+                                  onClick={() => handleDeleteBlessing(b.id)}
+                                  className="min-h-[32px] px-3.5 rounded-full bg-[#FF3B30] text-white text-[12px] font-semibold cursor-pointer"
+                                >
+                                  {busyKey === `del-blessing-${b.id}` ? '...' : isNe ? 'हटाउनुहोस्' : 'Confirm'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteBlessing(null)}
+                                  className="min-h-[32px] px-3 rounded-full bg-black/[0.06] dark:bg-white/[0.1] text-[12px] cursor-pointer"
+                                >
+                                  {isNe ? 'रद्द' : 'Cancel'}
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                data-testid={`delete-blessing-btn-${b.id}`}
+                                onClick={() => setConfirmDeleteBlessing(b.id)}
+                                className="min-h-[32px] px-3 rounded-full bg-[#FF3B30]/10 hover:bg-[#FF3B30]/20 text-[#D70015] dark:text-[#FF453A] text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer transition"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" /> {isNe ? 'हटाउनु' : 'Delete'}
+                              </button>
+                            )}
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {/* TAB 5: SHARE, QR PACK & CONCIERGE */}
+            {activeTab === 'share' && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4" data-testid="couple-share-section">
+                <section className="lg:col-span-7 rounded-2xl bg-white dark:bg-[#1C1C1E] border border-black/[0.06] dark:border-white/[0.08] overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                  <div className="px-5 py-4 border-b border-black/[0.06] dark:border-white/[0.08]">
+                    <h3 className="text-[17px] font-semibold tracking-[-0.015em] flex items-center gap-2">
+                      <Share2 className="w-4 h-4 text-[#0071E3] dark:text-[#2997FF]" />
+                      <span>{isNe ? 'सजिलो सेयर लिङ्कहरू' : 'Clean Guest Links'}</span>
+                    </h3>
+                    <p className="text-[12.5px] text-[#86868B] mt-0.5">
+                      {isNe
+                        ? 'पाहुनाहरूलाई व्हाट्सएप वा विवाह कार्डमा पठाउन मिल्ने छोटा लिङ्कहरू।'
+                        : 'Short, memorable links ready for wedding invitations, WhatsApp groups, and QR cards.'}
+                    </p>
+                  </div>
+                  <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
+                    {shareLinks.map((item) => {
+                      const isCopied = copiedUrl === item.full;
+                      return (
+                        <div key={item.id} className="px-5 py-3.5 flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-[14px] font-semibold">{item.label}</p>
+                            <p className="text-[12px] text-[#86868B]">{item.desc}</p>
+                            <p className="text-[12px] font-mono font-semibold text-[#0071E3] dark:text-[#2997FF] mt-0.5 truncate">
+                              {item.path}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleCopy(item.full)}
+                              className="min-h-[34px] px-3 rounded-full bg-[#F5F5F7] dark:bg-[#2C2C2E] hover:bg-black/[0.09] text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer transition"
+                            >
+                              {isCopied ? (
+                                <>
+                                  <Check className="w-3.5 h-3.5 text-[#34C759]" />
+                                  <span>{isNe ? 'कपी भयो' : 'Copied'}</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="w-3.5 h-3.5" />
+                                  <span>{isNe ? 'कपी' : 'Copy'}</span>
+                                </>
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => navigate(item.path)}
+                              className="w-8 h-8 rounded-full bg-[#F5F5F7] dark:bg-[#2C2C2E] hover:bg-black/[0.09] flex items-center justify-center cursor-pointer transition"
+                              aria-label={`Open ${item.label}`}
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+
+                <div className="lg:col-span-5 space-y-4">
+                  {/* A4 Printable QR Pack */}
+                  <div className="rounded-2xl bg-white dark:bg-[#1C1C1E] border border-black/[0.06] dark:border-white/[0.08] p-5 space-y-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                    <div className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#0071E3] dark:text-[#2997FF]">
+                      <QrCode className="w-4 h-4" />
+                      <span>{isNe ? 'प्रिन्ट गर्न मिल्ने QR कार्ड' : 'Printable Table Cards'}</span>
+                    </div>
+                    <h4 className="text-[17px] font-semibold tracking-[-0.015em]">
+                      {isNe ? 'A4 प्रिन्ट गर्न मिल्ने QR प्याक' : 'A4 Printable QR Pack'}
+                    </h4>
+                    <p className="text-[12.5px] text-[#86868B] leading-relaxed">
+                      {isNe
+                        ? 'भेन्युका हरेक टेबलमा राख्न मिल्ने आकर्षक A4 QR कार्डहरू सिधै प्रिन्ट वा PDF सेभ गर्नुहोस्।'
+                        : 'Print ready-to-frame table cards so guests scan once with their phone camera and start sharing.'}
+                    </p>
+                    {routeKey && (
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/w/${routeKey}/manage`)}
+                        className="w-full min-h-[40px] px-4 rounded-xl bg-[#1D1D1F] dark:bg-white text-white dark:text-black text-[13px] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer transition hover:opacity-90"
+                      >
+                        <QrCode className="w-4 h-4" />
+                        <span>{isNe ? 'QR प्रिन्ट प्याक खोल्नुहोस्' : 'Open Printable QR Pack'}</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* WhatsApp Concierge Support */}
+                  <div className="rounded-2xl bg-white dark:bg-[#1C1C1E] border border-black/[0.06] dark:border-white/[0.08] p-5 space-y-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                    <div className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#25D366]">
+                      <MessageCircle className="w-4 h-4" />
+                      <span>{isNe ? 'वेडक्याम सहायता' : 'WedCam Concierge'}</span>
+                    </div>
+                    <h4 className="text-[17px] font-semibold tracking-[-0.015em]">
+                      {isNe ? 'तुरुन्त व्हाट्सएप सहायता' : 'Need Help with Your Album?'}
+                    </h4>
+                    <p className="text-[12.5px] text-[#86868B] leading-relaxed">
+                      {isNe
+                        ? 'प्रोजेक्टर सेटअप, QR कार्ड वा फुल HD डाउनलोडको लागि सिधै म्यासेज गर्नुहोस्।'
+                        : 'Message our concierge directly for projector setup, custom table cards, or full HD archive help.'}
+                    </p>
+                    <a
+                      href={supportWhatsAppUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-testid="couple-studio-whatsapp-support"
+                      className="w-full min-h-[40px] px-4 rounded-xl bg-[#25D366] hover:bg-[#20BD5A] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-2 no-underline transition"
+                    >
+                      <MessageCircle className="w-4 h-4" />
+                      <span>WhatsApp 9768530353</span>
+                    </a>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </main>
 
-      {/* Fullscreen Photo Preview Modal inside Couple Studio */}
+      {/* Fullscreen Lightbox Preview Modal */}
       {activePreviewPhoto && previewIndex !== null && (
         <div
           className="fixed inset-0 z-50 bg-black/95 backdrop-blur-xl text-white flex flex-col justify-between p-4"
@@ -893,39 +1786,39 @@ export const AdminPage: React.FC = () => {
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="font-semibold text-sm truncate">{activePreviewPhoto.uploader_name}</p>
-              <p className="text-xs text-white/60">
-                {activePreviewPhoto.moment || 'Reception'} • {previewIndex + 1} / {displayedPhotos.length}
+              <p className="text-xs text-white/60 tabular-nums">
+                {activePreviewPhoto.moment || 'Reception'} · {previewIndex + 1} / {displayedPhotos.length}
               </p>
             </div>
             <div className="flex items-center gap-2">
               {activePreviewPhoto.status !== 'published' ? (
                 <button
                   type="button"
-                  onClick={() => handleCurateSingle(activePreviewPhoto.id, 'published')}
-                  className="min-h-[36px] px-3.5 rounded-full bg-[#34C759] text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                  onClick={() => handleBulkCurate('published', [activePreviewPhoto.id])}
+                  className="min-h-[34px] px-3.5 rounded-full bg-[#34C759] text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
                 >
-                  <Check className="w-3.5 h-3.5" /> {isNe ? 'लाइभ गर्नुहोस्' : 'Publish'}
+                  <Check className="w-3.5 h-3.5" /> {isNe ? 'लाइभ' : 'Publish'}
                 </button>
               ) : (
                 <button
                   type="button"
-                  onClick={() => handleCurateSingle(activePreviewPhoto.id, 'hidden')}
-                  className="min-h-[36px] px-3.5 rounded-full bg-white/15 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                  onClick={() => handleBulkCurate('hidden', [activePreviewPhoto.id])}
+                  className="min-h-[34px] px-3.5 rounded-full bg-white/15 text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
                 >
-                  <EyeOff className="w-3.5 h-3.5" /> {isNe ? 'लुकाउनुहोस्' : 'Hide'}
+                  <EyeOff className="w-3.5 h-3.5" /> {isNe ? 'लुकाउनु' : 'Hide'}
                 </button>
               )}
               <a
                 href={`/api/photos/${activePreviewPhoto.id}/file${activePreviewPhoto.hd_status === 'done' ? '?tier=hd' : ''}`}
                 download={`wedding-${activePreviewPhoto.id.slice(0, 8)}.jpg`}
-                className="min-h-[36px] px-3.5 rounded-full bg-white text-black text-xs font-semibold flex items-center gap-1 no-underline"
+                className="min-h-[34px] px-3.5 rounded-full bg-white text-black text-xs font-semibold inline-flex items-center gap-1 no-underline"
               >
                 <Download className="w-3.5 h-3.5" /> {isNe ? 'डाउनलोड' : 'Download'}
               </a>
               <button
                 type="button"
-                onClick={() => handleCurateSingle(activePreviewPhoto.id, 'deleted')}
-                className="w-9 h-9 rounded-full bg-[#FF3B30]/20 hover:bg-[#FF3B30] text-white flex items-center justify-center cursor-pointer"
+                onClick={() => handleBulkCurate('deleted', [activePreviewPhoto.id])}
+                className="w-8 h-8 rounded-full bg-[#FF3B30]/25 hover:bg-[#FF3B30] text-white flex items-center justify-center cursor-pointer"
                 aria-label="Delete photo"
               >
                 <Trash2 className="w-4 h-4" />
@@ -933,10 +1826,10 @@ export const AdminPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setPreviewIndex(null)}
-                className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer"
+                className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer"
                 aria-label="Close preview"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
           </div>
@@ -968,8 +1861,9 @@ export const AdminPage: React.FC = () => {
               </button>
             )}
           </div>
+
           <div className="text-center text-xs text-white/50">
-            {activePreviewPhoto.couple_names || ''}
+            {weddingTitle}
           </div>
         </div>
       )}

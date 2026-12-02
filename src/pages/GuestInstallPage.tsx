@@ -24,7 +24,7 @@ import { isHandheldDevice } from '../lib/deviceDetect';
 import { preloadGalleryPage } from '../App';
 
 export const GuestInstallPage: React.FC = () => {
-  const { eventId, isVanityRoute } = useResolvedEventId();
+  const { eventId, isVanityRoute, resolving } = useResolvedEventId();
   const navigate = useNavigate();
   const cameraPath = isVanityRoute ? '/camera' : `/w/${eventId}/camera`;
   const albumPath = isVanityRoute ? '/photos' : `/w/${eventId}/album`;
@@ -76,7 +76,12 @@ export const GuestInstallPage: React.FC = () => {
   };
 
   useEffect(() => {
-    if (!eventId) return;
+    if (resolving) return;
+    if (!eventId) {
+      setLoading(false);
+      setError('No active wedding found yet');
+      return;
+    }
     const { token: urlOrStoredToken, restoredName, lockedProfile: locked } = absorbUrlTokens(eventId);
     setToken(urlOrStoredToken);
     if (locked) {
@@ -151,8 +156,8 @@ export const GuestInstallPage: React.FC = () => {
         if (!navigator.onLine && (urlOrStoredToken || locked)) {
           setEventInfo({
             id: eventId,
-            name: 'Wedding Camera',
-            couple_names: 'Wedding Camera',
+            name: 'WEDCAM BETA',
+            couple_names: 'WEDCAM BETA',
             gallery_state: 'collecting'
           });
           return;
@@ -160,7 +165,7 @@ export const GuestInstallPage: React.FC = () => {
         setError(err instanceof Error ? err.message : 'Failed to load event');
       })
       .finally(() => setLoading(false));
-  }, [eventId, navigate]);
+  }, [eventId, resolving, cameraPath, navigate]);
 
   const syncSessionInBackground = (
     effectiveName: string,
@@ -252,8 +257,11 @@ export const GuestInstallPage: React.FC = () => {
 
   const handleInviteTable = async () => {
     const activeToken = token || getStoredSession(eventId)?.token || '';
-    const shareUrl = `${window.location.origin}/w/${eventId}${activeToken ? `?t=${encodeURIComponent(activeToken)}` : ''}`;
-    const couple = eventInfo?.couple_names || 'our wedding';
+    const shareUrl = isVanityRoute
+      ? `${window.location.origin}/join`
+      : `${window.location.origin}/w/${eventId}${activeToken ? `?t=${encodeURIComponent(activeToken)}` : ''}`;
+    const rawCouple = eventInfo?.couple_names?.trim() || '';
+    const couple = rawCouple || 'WEDCAM BETA';
     const text =
       lang === 'ne'
         ? `📸 ${couple} को विवाह क्यामेरामा जोडिनुहोस्! एप डाउनलोड पर्दैन — सिधै फोटो र ४-स्ट्रिप बुथ खिच्नुहोस्:`
@@ -274,7 +282,7 @@ export const GuestInstallPage: React.FC = () => {
       <GlassBar className="px-4 py-2.5 flex items-center justify-between sticky top-0 z-20">
         <AppleBackButton to="/" label="Home" />
         <span className="font-semibold text-[15px] tracking-[-0.01em] truncate max-w-[160px]">
-          {eventInfo ? eventInfo.couple_names : t('appName')}
+          {eventInfo?.couple_names?.trim() || 'WEDCAM BETA'}
         </span>
         <div className="flex items-center gap-1.5">
           <button
@@ -340,7 +348,7 @@ export const GuestInstallPage: React.FC = () => {
               )}
 
               <p className="text-[11px] font-semibold uppercase tracking-wider text-[#0071E3] dark:text-[#2997FF] pt-0.5">
-                {eventInfo?.name}
+                {eventInfo?.name?.trim() || 'WEDCAM BETA'}
               </p>
               <h1 className="text-[23px] font-bold tracking-[-0.02em]" data-testid="install-title">
                 {t('installTitle')}
@@ -548,7 +556,7 @@ export const GuestInstallPage: React.FC = () => {
       {/* Full Add-to-Home Popup with Floating Arrow Animation & Nepali Voice */}
       {showAddHomePopup && (
         <AddToHomePopup
-          coupleNames={eventInfo?.couple_names}
+          coupleNames={eventInfo?.couple_names?.trim() || 'WEDCAM BETA'}
           onClose={() => {
             stopVoiceGuide();
             setShowAddHomePopup(false);

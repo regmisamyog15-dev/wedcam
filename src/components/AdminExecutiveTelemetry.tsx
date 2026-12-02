@@ -1,6 +1,5 @@
 import React from 'react';
-import { HardDrive, Users, Images, ScanFace, Heart, Sparkles, MessageCircle } from 'lucide-react';
-import { GlassCard } from '../design/components';
+import { HardDrive, Users, Images, Heart, MessageSquareHeart } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 
 export interface AdminEventTelemetryItem {
@@ -13,12 +12,15 @@ export interface AdminEventTelemetryItem {
   auto_publish?: boolean;
   guest_count_expected: number;
   participants_active?: number;
-  price_per_guest: number;
-  total_price_npr: number;
-  payment_confirmed: boolean;
-  test_mode: boolean;
+  price_per_guest?: number;
+  total_price_npr?: number;
+  payment_confirmed?: boolean;
+  test_mode?: boolean;
   photo_count: number;
   hd_count: number;
+  tier1_bytes?: number;
+  hd_bytes?: number;
+  total_bytes?: number;
   tier1_mb?: number;
   hd_mb?: number;
   estimated_mb: number;
@@ -36,284 +38,258 @@ export interface AdminEventTelemetryItem {
   owner_url: string;
 }
 
-const RadialGauge: React.FC<{
-  pct: number;
-  color: string;
-  size?: number;
-  stroke?: number;
-  label: string;
-  sublabel: string;
-}> = ({ pct, color, size = 104, stroke = 10, label, sublabel }) => {
-  const radius = (size - stroke) / 2;
-  const circ = 2 * Math.PI * radius;
-  const clamped = Math.max(0, Math.min(100, pct));
-  const offset = circ - (clamped / 100) * circ;
+export interface TelemetryGuestItem {
+  name: string;
+  photo_count: number;
+  published_count: number;
+  hidden_count: number;
+  hearts_count: number;
+  last_upload_at?: string | null;
+}
 
-  return (
-    <div className="relative inline-flex items-center justify-center" style={{ width: size, height: size }}>
-      <svg width={size} height={size} className="-rotate-90">
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          fill="transparent"
-          stroke="currentColor"
-          strokeWidth={stroke}
-          className="text-black/[0.06] dark:text-white/[0.08]"
-        />
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          fill="transparent"
-          stroke={color}
-          strokeWidth={stroke}
-          strokeDasharray={circ}
-          strokeDashoffset={offset}
-          strokeLinecap="round"
-          className="transition-all duration-700"
-        />
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="text-[18px] font-bold tracking-tight leading-none">{label}</span>
-        <span className="text-[10px] font-medium text-[#86868B] mt-0.5">{sublabel}</span>
-      </div>
-    </div>
-  );
-};
+export interface TelemetryBlessingItem {
+  id: string;
+  event_id: string;
+  author_name: string;
+  message: string;
+  theme?: string;
+  tag?: string;
+  hearts?: number;
+  created_at: string;
+}
+
+export interface TelemetryAlbumItem {
+  name: string;
+  photo_count: number;
+  published_count: number;
+}
+
+export interface StudioTelemetryData {
+  package_quota_gb?: number;
+  total_bytes?: number;
+  tier1_bytes?: number;
+  hd_bytes?: number;
+  moments?: Array<{ moment: string; cnt: number }>;
+  total_blessings?: number;
+  guests?: TelemetryGuestItem[];
+  blessings?: TelemetryBlessingItem[];
+  albums?: TelemetryAlbumItem[];
+}
+
+export function formatStorageBytes(bytes: number): string {
+  const safe = Math.max(0, bytes);
+  if (safe === 0) return '0 KB';
+  if (safe < 1024 * 1024) {
+    return `${Math.max(1, Math.round(safe / 1024))} KB`;
+  }
+  if (safe < 1024 * 1024 * 1024) {
+    return `${(safe / (1024 * 1024)).toFixed(1)} MB`;
+  }
+  return `${(safe / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+function formatStoragePercent(bytes: number, quotaBytes: number): string {
+  if (bytes <= 0 || quotaBytes <= 0) return '0%';
+  const raw = (bytes / quotaBytes) * 100;
+  if (raw < 0.1) return '< 0.1%';
+  if (raw < 10) return `${raw.toFixed(1)}%`;
+  return `${Math.min(100, Math.round(raw))}%`;
+}
 
 export const AdminExecutiveTelemetry: React.FC<{
   events: AdminEventTelemetryItem[];
-  moments: Array<{ moment: string; cnt: number }>;
+  telemetry?: StudioTelemetryData;
   totalBlessings: number;
-}> = ({ events, moments, totalBlessings }) => {
+  totalPhotosOverride?: number;
+  publishedPhotosOverride?: number;
+  pendingPhotosOverride?: number;
+  totalHeartsOverride?: number;
+}> = ({
+  events,
+  telemetry,
+  totalBlessings,
+  totalPhotosOverride,
+  publishedPhotosOverride,
+  pendingPhotosOverride,
+  totalHeartsOverride
+}) => {
   const { lang } = useI18n();
   const isNe = lang === 'ne';
 
-  const QUOTA_GB = 10;
-  const QUOTA_MB = QUOTA_GB * 1024;
+  const quotaGb = telemetry?.package_quota_gb || 10;
+  const quotaBytes = quotaGb * 1024 * 1024 * 1024;
 
-  const totalTier1MB = events.reduce((a, e) => a + (e.tier1_mb ?? e.photo_count * 1.5), 0);
-  const totalHdMB = events.reduce((a, e) => a + (e.hd_mb ?? e.hd_count * 5.5), 0);
-  const totalUsedMB = Math.round((totalTier1MB + totalHdMB) * 10) / 10;
-  const remainingGB = Math.max(0, QUOTA_GB - totalUsedMB / 1024).toFixed(2);
-  const storagePct = Math.min(100, Math.round((totalUsedMB / QUOTA_MB) * 100));
-  const tier1Pct = Math.min(100, (totalTier1MB / QUOTA_MB) * 100);
-  const hdPct = Math.min(100 - tier1Pct, (totalHdMB / QUOTA_MB) * 100);
-
-  const totalExpectedGuests = events.reduce((a, e) => a + (e.guest_count_expected || 0), 0);
-  const totalParticipants = events.reduce((a, e) => a + (e.participants_active || 0), 0);
-  const participationPct =
-    totalExpectedGuests > 0 ? Math.min(100, Math.round((totalParticipants / totalExpectedGuests) * 100)) : 0;
-
-  const totalPhotos = events.reduce((a, e) => a + e.photo_count, 0);
-  const totalHd = events.reduce((a, e) => a + e.hd_count, 0);
-  const totalPublished = events.reduce((a, e) => a + (e.published_count || 0), 0);
-  const totalPending = events.reduce((a, e) => a + (e.pending_count || 0), 0);
-  const totalFaces = events.reduce((a, e) => a + (e.faces_indexed || 0), 0);
-  const totalHearts = events.reduce((a, e) => a + (e.hearts_count || 0), 0);
-
-  const supportText = encodeURIComponent(
-    'Namaste WedCam! I am inside my Couple Wedding Studio and would love quick assistance with my album.'
+  // Prefer exact byte totals from photo_blobs; fall back gracefully to event estimated_mb
+  const fallbackTotalBytes = Math.round(
+    events.reduce((sum, ev) => sum + (ev.total_bytes ?? ev.estimated_mb * 1024 * 1024), 0)
+  );
+  const fallbackTier1Bytes = Math.round(
+    events.reduce((sum, ev) => sum + (ev.tier1_bytes ?? (ev.tier1_mb ?? ev.estimated_mb) * 1024 * 1024), 0)
+  );
+  const fallbackHdBytes = Math.round(
+    events.reduce((sum, ev) => sum + (ev.hd_bytes ?? (ev.hd_mb ?? 0) * 1024 * 1024), 0)
   );
 
+  const totalBytes = Math.max(0, telemetry?.total_bytes ?? fallbackTotalBytes);
+  const tier1Bytes = Math.max(0, telemetry?.tier1_bytes ?? fallbackTier1Bytes);
+  const hdBytes = Math.max(0, telemetry?.hd_bytes ?? fallbackHdBytes);
+
+  const usedLabel = formatStorageBytes(totalBytes);
+  const tier1Label = formatStorageBytes(tier1Bytes);
+  const hdLabel = formatStorageBytes(hdBytes);
+  const remainingBytes = Math.max(0, quotaBytes - totalBytes);
+  const remainingGbLabel = (remainingBytes / (1024 * 1024 * 1024)).toFixed(2);
+  const pctLabel = formatStoragePercent(totalBytes, quotaBytes);
+
+  const rawTier1Pct = quotaBytes > 0 ? (tier1Bytes / quotaBytes) * 100 : 0;
+  const rawHdPct = quotaBytes > 0 ? (hdBytes / quotaBytes) * 100 : 0;
+  const tier1BarPct = tier1Bytes > 0 ? Math.max(1.2, Math.min(100, rawTier1Pct)) : 0;
+  const hdBarPct = hdBytes > 0 ? Math.max(1.0, Math.min(100 - tier1BarPct, rawHdPct)) : 0;
+
+  const totalPhotos =
+    totalPhotosOverride ?? events.reduce((sum, ev) => sum + ev.photo_count, 0);
+  const totalPublished =
+    publishedPhotosOverride ?? events.reduce((sum, ev) => sum + (ev.published_count || 0), 0);
+  const totalPending =
+    pendingPhotosOverride ?? events.reduce((sum, ev) => sum + (ev.pending_count || 0), 0);
+  const totalHearts =
+    totalHeartsOverride ?? events.reduce((sum, ev) => sum + (ev.hearts_count || 0), 0);
+  const totalGuests =
+    telemetry?.guests !== undefined
+      ? telemetry.guests.length
+      : events.reduce((sum, ev) => sum + (ev.participants_active || 0), 0);
+
   return (
-    <div className="space-y-4" data-testid="ceo-executive-dashboard">
-      {/* Row 1: Couple Wedding Package Space (10 GB) + Guest Turnout & Love */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <GlassCard className="lg:col-span-7 p-6 flex flex-col justify-between space-y-5">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wider text-[#C97A63]">
-                <HardDrive className="w-4 h-4" />
-                <span>{isNe ? 'विवाह एल्बम स्पेस' : 'Your Wedding Album Space'}</span>
-              </div>
-              <div className="flex flex-wrap items-baseline gap-2">
-                <span className="text-[30px] font-bold tracking-[-0.03em]" data-testid="exec-gb-used">
-                  {totalUsedMB} MB
-                </span>
-                <span className="text-[14px] text-[#86868B]" data-testid="couple-quota-summary">
-                  {isNe
-                    ? `प्रयोग भयो — तपाईंको विवाह प्याकेजमा समावेश १० GB मध्ये (${remainingGB} GB बाँकी)`
-                    : `used of 10 GB included in your wedding package (${remainingGB} GB remaining)`}
-                </span>
-              </div>
-            </div>
-            <RadialGauge
-              pct={storagePct}
-              color={storagePct > 85 ? '#FF3B30' : '#C97A63'}
-              size={84}
-              stroke={8}
-              label={`${storagePct}%`}
-              sublabel={isNe ? 'प्रयोग' : 'Used'}
-            />
+    <div className="space-y-3.5" data-testid="ceo-executive-dashboard">
+      {/* 4 Crisp Apple HIG KPI Tiles */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="rounded-2xl bg-white dark:bg-[#1C1C1E] border border-black/[0.06] dark:border-white/[0.08] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.06em] text-[#86868B]">
+            <span>{isNe ? 'फोटोहरू' : 'Photos'}</span>
+            <Images className="w-3.5 h-3.5 text-[#0071E3] dark:text-[#2997FF]" />
           </div>
+          <p
+            className="text-[28px] font-semibold tracking-[-0.025em] leading-tight mt-1.5 tabular-nums text-[#1D1D1F] dark:text-white"
+            data-testid="exec-total-photos"
+          >
+            {totalPhotos.toLocaleString()}
+          </p>
+          <p className="text-[11.5px] text-[#86868B] mt-0.5 tabular-nums">
+            {isNe
+              ? `${totalPublished} लाइभ · ${totalPending} पर्खाइमा`
+              : `${totalPublished} live · ${totalPending} pending`}
+          </p>
+        </div>
 
-          <div className="space-y-2.5">
-            <div className="w-full h-3.5 rounded-full bg-black/[0.06] dark:bg-white/[0.09] overflow-hidden flex p-0.5 gap-0.5">
-              <div
-                className="h-full rounded-l-full bg-[#C97A63] transition-all duration-500"
-                style={{ width: `${Math.max(2, tier1Pct)}%` }}
-                title={`Wedding Album Photos: ${Math.round(totalTier1MB)} MB`}
-              />
-              {totalHdMB > 0 && (
-                <div
-                  className="h-full bg-[#AF52DE] transition-all duration-500"
-                  style={{ width: `${Math.max(1, hdPct)}%` }}
-                  title={`HD Originals: ${Math.round(totalHdMB)} MB`}
-                />
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 text-[12px]">
-              <div className="flex flex-wrap items-center gap-4">
-                <span className="inline-flex items-center gap-1.5 font-medium">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#C97A63]" />
-                  {isNe ? 'एल्बम फोटो' : 'Album Photos'} ({Math.round(totalTier1MB)} MB)
-                </span>
-                <span className="inline-flex items-center gap-1.5 font-medium">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#AF52DE]" />
-                  {isNe ? 'HD ओरिजिनल' : 'HD Originals'} ({Math.round(totalHdMB)} MB)
-                </span>
-                <span className="inline-flex items-center gap-1.5 text-[#86868B]">
-                  <span className="w-2.5 h-2.5 rounded-full bg-black/15 dark:bg-white/20" />
-                  {isNe ? 'बाँकी स्पेस' : 'Available'} ({remainingGB} GB)
-                </span>
-              </div>
-              <span className="font-mono text-[#86868B]">{totalUsedMB} MB / 10 GB</span>
-            </div>
+        <div className="rounded-2xl bg-white dark:bg-[#1C1C1E] border border-black/[0.06] dark:border-white/[0.08] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.06em] text-[#86868B]">
+            <span>{isNe ? 'कुल पाहुना' : 'Total Guests'}</span>
+            <Users className="w-3.5 h-3.5 text-[#34C759]" />
           </div>
-        </GlassCard>
+          <p
+            className="text-[28px] font-semibold tracking-[-0.025em] leading-tight mt-1.5 tabular-nums text-[#1D1D1F] dark:text-white"
+            data-testid="exec-guest-participants"
+          >
+            {totalGuests.toLocaleString()}
+          </p>
+          <p className="text-[11.5px] text-[#86868B] mt-0.5">
+            {isNe ? 'फोटो पठाउने पाहुनाहरू' : 'sharing memories'}
+          </p>
+        </div>
 
-        <GlassCard className="lg:col-span-5 p-6 flex items-center justify-between gap-5">
-          <div className="space-y-3">
-            <div className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wider text-[#34C759]">
-              <Users className="w-4 h-4" />
-              <span>{isNe ? 'पाहुना सहभागिता' : 'Family & Guests Joined'}</span>
-            </div>
-            <div>
-              <div className="flex items-baseline gap-2">
-                <span className="text-[32px] font-bold tracking-[-0.03em]" data-testid="exec-guest-participants">
-                  {totalParticipants.toLocaleString()}
-                </span>
-                <span className="text-[13px] text-[#86868B]">
-                  {isNe ? 'सक्रिय पाहुना' : 'active guests'}
-                </span>
-              </div>
-              <p className="text-[12px] text-[#86868B] mt-0.5">
-                {isNe
-                  ? `${totalExpectedGuests.toLocaleString()} अपेक्षित पाहुनामध्ये`
-                  : `Out of ${totalExpectedGuests.toLocaleString()} invited guests across your celebration`}
-              </p>
-            </div>
-            <div className="flex items-center gap-4 pt-1 text-[12px] font-semibold">
-              <span className="inline-flex items-center gap-1 text-[#FF2D55]">
-                <Heart className="w-3.5 h-3.5 fill-[#FF2D55]" /> {totalHearts} {isNe ? 'माया' : 'Hearts'}
-              </span>
-              <span className="inline-flex items-center gap-1 text-[#AF52DE]">
-                <Sparkles className="w-3.5 h-3.5" /> {totalBlessings} {isNe ? 'आशीर्वाद' : 'Blessings'}
-              </span>
-            </div>
+        <div className="rounded-2xl bg-white dark:bg-[#1C1C1E] border border-black/[0.06] dark:border-white/[0.08] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.06em] text-[#86868B]">
+            <span>{isNe ? 'आशीर्वाद' : 'Blessings'}</span>
+            <MessageSquareHeart className="w-3.5 h-3.5 text-[#AF52DE]" />
           </div>
+          <p className="text-[28px] font-semibold tracking-[-0.025em] leading-tight mt-1.5 tabular-nums text-[#1D1D1F] dark:text-white">
+            {totalBlessings.toLocaleString()}
+          </p>
+          <p className="text-[11.5px] text-[#86868B] mt-0.5">
+            {isNe ? 'शुभकामना सन्देशहरू' : 'guestbook notes'}
+          </p>
+        </div>
 
-          <RadialGauge
-            pct={participationPct}
-            color="#34C759"
-            size={104}
-            stroke={10}
-            label={`${participationPct}%`}
-            sublabel={isNe ? 'सहभागिता' : 'Joined'}
-          />
-        </GlassCard>
+        <div className="rounded-2xl bg-white dark:bg-[#1C1C1E] border border-black/[0.06] dark:border-white/[0.08] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.06em] text-[#86868B]">
+            <span>{isNe ? 'माया' : 'Hearts'}</span>
+            <Heart className="w-3.5 h-3.5 text-[#FF2D55] fill-[#FF2D55]" />
+          </div>
+          <p className="text-[28px] font-semibold tracking-[-0.025em] leading-tight mt-1.5 tabular-nums text-[#1D1D1F] dark:text-white">
+            {totalHearts.toLocaleString()}
+          </p>
+          <p className="text-[11.5px] text-[#86868B] mt-0.5">
+            {isNe ? 'फोटो प्रतिक्रिया' : 'photo reactions'}
+          </p>
+        </div>
       </div>
 
-      {/* Row 2: Moments Captured + Ceremony Highlights + Concierge Support */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <GlassCard className="p-5 space-y-3.5">
-          <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider text-[#FF9500]">
-              <Images className="w-4 h-4" /> {isNe ? 'कैद गरिएका पलहरू' : 'Memories Captured'}
+      {/* Apple iCloud-Style Exact Album Space Bar */}
+      <div className="rounded-2xl bg-white dark:bg-[#1C1C1E] border border-black/[0.06] dark:border-white/[0.08] p-4 sm:p-5 space-y-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div className="flex flex-wrap items-baseline gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#1D1D1F] dark:text-white">
+              <HardDrive className="w-3.5 h-3.5 text-[#0071E3] dark:text-[#2997FF]" />
+              <span>{isNe ? 'एल्बम स्पेस' : 'Album Space'}</span>
             </span>
-            <span className="text-[12px] font-semibold text-[#86868B]">{totalHd} HD</span>
-          </div>
-          <div className="flex items-baseline justify-between">
-            <span className="text-[28px] font-bold tracking-[-0.02em]" data-testid="exec-total-photos">
-              {totalPhotos.toLocaleString()}
+            <span
+              className="text-[15px] font-semibold tabular-nums text-[#1D1D1F] dark:text-white"
+              data-testid="exec-gb-used"
+            >
+              {usedLabel}
             </span>
-            <span className="text-[12px] text-[#86868B]">
-              {isNe ? 'कुल फोटोहरू' : 'shared photos'}
-            </span>
-          </div>
-          <div className="space-y-1.5 text-[12px]">
-            <div className="flex items-center justify-between">
-              <span className="text-[#86868B]">{isNe ? 'एल्बममा लाइभ' : 'Published in Album'}</span>
-              <span className="font-semibold text-[#34C759]">{totalPublished}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-[#86868B]">{isNe ? 'समीक्षाको पर्खाइमा' : 'Awaiting Your Review'}</span>
-              <span className="font-semibold text-[#FF9500]">{totalPending}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-[#86868B]">{isNe ? 'सेल्फी खोज अनुहार' : 'Faces Ready for Selfie Search'}</span>
-              <span className="font-semibold text-[#AF52DE]">{totalFaces}</span>
-            </div>
-          </div>
-        </GlassCard>
-
-        <GlassCard className="p-5 space-y-3.5">
-          <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider text-[#AF52DE]">
-              <ScanFace className="w-4 h-4" /> {isNe ? 'समारोह अनुसार' : 'Ceremony Breakdown'}
-            </span>
-            <span className="text-[11px] text-[#86868B]">{isNe ? 'लाइभ' : 'Live'}</span>
-          </div>
-          <div className="space-y-2 text-[12px]">
-            {(['Party', 'Reception', 'Swayamvar', 'Mehendi'] as const).map((m) => {
-              const found = moments.find((x) => x.moment === m)?.cnt || 0;
-              const pct = totalPhotos > 0 ? Math.round((found / totalPhotos) * 100) : 0;
-              return (
-                <div key={m} className="space-y-0.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#86868B]">{m}</span>
-                    <span className="font-medium">
-                      {found} ({pct}%)
-                    </span>
-                  </div>
-                  <div className="w-full h-1.5 rounded-full bg-black/[0.06] dark:bg-white/[0.08] overflow-hidden">
-                    <div className="h-full rounded-full bg-[#AF52DE]" style={{ width: `${Math.max(2, pct)}%` }} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </GlassCard>
-
-        <GlassCard className="p-5 space-y-3.5 flex flex-col justify-between bg-gradient-to-br from-[#FFF9F4] via-white to-[#FDF2EE] dark:from-[#1F1A17] dark:via-[#1C1C1E] dark:to-[#181416] border border-[#C97A63]/25">
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider text-[#25D366]">
-              <MessageCircle className="w-4 h-4" />
-              <span>{isNe ? 'तुरुन्त सहायता' : 'Need Help?'}</span>
-            </div>
-            <h4 className="text-[16px] font-bold leading-snug">
-              {isNe ? 'वेडक्याम सपोर्ट सधैँ साथमा छ' : 'WhatsApp WedCam Support'}
-            </h4>
-            <p className="text-[12px] text-[#6E6E73] dark:text-[#A1A1A6] leading-relaxed">
+            <span
+              className="text-[12.5px] text-[#86868B] tabular-nums"
+              data-testid="couple-quota-summary"
+            >
               {isNe
-                ? 'QR कार्ड प्रिन्ट, प्रोजेक्टर वाल वा एल्बम सेटअपको लागि सिधै व्हाट्सएपमा म्यासेज गर्नुहोस्।'
-                : 'Need help setting up QR table cards, projector wall, or HD downloads? Message our studio concierge directly.'}
-            </p>
+                ? `प्रयोग (${quotaGb} GB समावेश · ${remainingGbLabel} GB बाँकी)`
+                : `of ${quotaGb} GB included · ${remainingGbLabel} GB available`}
+            </span>
           </div>
-          <a
-            href={`https://wa.me/9779768530353?text=${supportText}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            data-testid="couple-studio-whatsapp-support"
-            className="min-h-[40px] px-4 rounded-xl bg-[#25D366] hover:bg-[#20BD5A] text-white text-[13px] font-bold flex items-center justify-center gap-2 transition no-underline shadow-xs"
-          >
-            <MessageCircle className="w-4 h-4" />
-            <span>WhatsApp 9768530353</span>
-          </a>
-        </GlassCard>
+          <span className="px-2 py-0.5 rounded-full bg-black/[0.05] dark:bg-white/[0.09] text-[11px] font-semibold tabular-nums text-[#6E6E73] dark:text-[#A1A1A6]">
+            {pctLabel} {isNe ? 'प्रयोग' : 'used'}
+          </span>
+        </div>
+
+        {/* Segmented Storage Bar */}
+        <div className="w-full h-2.5 rounded-full bg-black/[0.06] dark:bg-white/[0.09] overflow-hidden flex gap-0.5 p-[1.5px]">
+          {tier1BarPct > 0 && (
+            <div
+              className="h-full rounded-full bg-[#0071E3] transition-all duration-500"
+              style={{ width: `${tier1BarPct}%` }}
+              title={`Album Photos: ${tier1Label}`}
+            />
+          )}
+          {hdBarPct > 0 && (
+            <div
+              className="h-full rounded-full bg-[#AF52DE] transition-all duration-500"
+              style={{ width: `${hdBarPct}%` }}
+              title={`HD Originals: ${hdLabel}`}
+            />
+          )}
+        </div>
+
+        {/* Clean Matching Legend */}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-[#6E6E73] dark:text-[#A1A1A6] tabular-nums">
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-[#0071E3]" />
+              {isNe ? 'एल्बम फोटो' : 'Photos'} ({tier1Label})
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-[#AF52DE]" />
+              {isNe ? 'HD ओरिजिनल' : 'HD Originals'} ({hdLabel})
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-black/15 dark:bg-white/25" />
+              {isNe ? 'बाँकी' : 'Available'} ({remainingGbLabel} GB)
+            </span>
+          </div>
+          <span className="font-mono text-[11px] text-[#86868B]">
+            {usedLabel} / {quotaGb} GB
+          </span>
+        </div>
       </div>
     </div>
   );

@@ -91,7 +91,7 @@ test('Mobile upload -> Mac Desktop Couple Admin (/couple) sees photo immediately
     .toBe(true);
 
   // Click "Publish All Photos Live" button
-  const publishAllBtn = macPage.getByTestId('couple-publish-all-btn');
+  const publishAllBtn = macPage.getByTestId('admin-publish-all-btn');
   await expect(publishAllBtn).toBeVisible();
   await publishAllBtn.click();
   await expect(macPage.getByTestId('couple-toast-banner')).toBeVisible({ timeout: 10000 });

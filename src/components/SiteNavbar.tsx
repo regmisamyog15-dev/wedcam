@@ -41,14 +41,19 @@ export const SiteNavbar: React.FC = () => {
         <Link
           to="/"
           data-testid="nav-brand-link"
-          className="order-1 flex items-center gap-2 shrink-0 no-underline text-[#1D1D1F] dark:text-[#F5F5F7] group"
+          className="order-1 flex items-center gap-1.5 sm:gap-2 shrink-0 no-underline text-[#1D1D1F] dark:text-[#F5F5F7] group"
         >
           <img
             src="/icons/icon-192.png?v=2"
-            alt="WedCam"
-            className="w-7 h-7 rounded-[8px] shadow-2xs transition-transform group-hover:scale-[1.03]"
+            alt="WEDCAM BETA"
+            className="w-7 h-7 rounded-[8px] shadow-2xs transition-transform group-hover:scale-[1.03] shrink-0"
           />
-          <span className="font-bold text-[15px] sm:text-[16px] tracking-[-0.02em]">WedCam</span>
+          <span className="font-bold text-[14px] sm:text-[16px] tracking-[-0.02em] whitespace-nowrap">
+            WedCam
+          </span>
+          <span className="px-1.5 py-0.5 rounded-md bg-[#C97A63]/15 text-[#A55841] dark:text-[#E89B84] text-[9.5px] font-bold tracking-[0.06em] uppercase leading-none">
+            BETA
+          </span>
         </Link>
 
         {/* Right Actions: Add to Home Screen (works on Chrome 1-click & Safari!) + WhatsApp + Language Toggle */}
@@ -124,7 +129,7 @@ export const SiteNavbar: React.FC = () => {
       </header>
       {showSafariInstallPopup && (
         <AddToHomePopup
-          coupleNames="WedCam Nepal"
+          coupleNames="WEDCAM BETA"
           fullScreenBackdrop
           onClose={() => setShowSafariInstallPopup(false)}
         />
