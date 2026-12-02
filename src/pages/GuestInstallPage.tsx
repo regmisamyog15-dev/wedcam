@@ -18,7 +18,7 @@ import {
   isStandaloneMode
 } from '../lib/session';
 import { useResolvedEventId } from '../lib/useResolvedEventId';
-import { usePwaInstall } from '../lib/pwaInstall';
+import { usePwaInstall, openIosShareSheet } from '../lib/pwaInstall';
 import { prewarmCameraIfAlreadyPermitted, prewarmCameraStream } from '../lib/cameraPrewarm';
 import { isHandheldDevice } from '../lib/deviceDetect';
 import { preloadGalleryPage } from '../App';
@@ -240,6 +240,7 @@ export const GuestInstallPage: React.FC = () => {
     }
 
     // On Safari / iOS: open ultra-fast visual Add-to-Home popup in 0ms (manifest already updating in background)
+    openIosShareSheet();
     setSaving(false);
     setShowAddHomePopup(true);
     void speakVoiceGuide(lang, undefined, 'addhome');

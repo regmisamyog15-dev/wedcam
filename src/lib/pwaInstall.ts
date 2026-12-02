@@ -76,3 +76,11 @@ export function usePwaInstall(): {
     triggerInstall: triggerDirectPwaInstall
   };
 }
+
+// iOS cannot install programmatically. The closest to "1 tap": open the native share sheet
+// directly (it contains "Add to Home Screen"). Must be called synchronously from a tap.
+export function openIosShareSheet(title = 'WEDCAM BETA'): void {
+  if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') return;
+  if (!/iPhone|iPad|iPod/i.test(navigator.userAgent)) return;
+  navigator.share({ title, url: window.location.href }).catch(() => {});
+}

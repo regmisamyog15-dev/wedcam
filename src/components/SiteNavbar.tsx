@@ -4,7 +4,7 @@ import { Sparkles, MessageCircle, PlayCircle, MapPin, Download } from 'lucide-re
 import { LanguageToggle } from '../design/components';
 import { useI18n } from '../lib/i18n';
 import { WHATSAPP_NUMBER, getWhatsAppUrl } from '../lib/conciergeData';
-import { usePwaInstall } from '../lib/pwaInstall';
+import { usePwaInstall, openIosShareSheet } from '../lib/pwaInstall';
 import { AddToHomePopup } from './AddToHomePopup';
 
 export const SiteNavbar: React.FC = () => {
@@ -19,6 +19,7 @@ export const SiteNavbar: React.FC = () => {
       const outcome = await triggerInstall();
       if (outcome !== 'unavailable') return;
     }
+    openIosShareSheet();
     setShowSafariInstallPopup(true);
   };
 

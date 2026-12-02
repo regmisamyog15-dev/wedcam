@@ -21,7 +21,7 @@ import { useI18n } from '../lib/i18n';
 import { absorbUrlTokens, getLockedDeviceIdentity, getStoredSession, isStandaloneMode } from '../lib/session';
 import { useResolvedEventId } from '../lib/useResolvedEventId';
 import { AddToHomePopup } from '../components/AddToHomePopup';
-import { usePwaInstall } from '../lib/pwaInstall';
+import { usePwaInstall, openIosShareSheet } from '../lib/pwaInstall';
 import {
   LocalPhotoRecord,
   getLocalPhotosForEvent,
@@ -142,6 +142,7 @@ export const InstantCameraPage: React.FC = () => {
       const outcome = await triggerInstall();
       if (outcome !== 'unavailable') return;
     }
+    openIosShareSheet();
     setShowCameraAddHome(true);
   };
 
