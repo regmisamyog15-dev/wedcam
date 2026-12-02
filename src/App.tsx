@@ -65,9 +65,19 @@ export const App: React.FC = () => {
         <Route path="/admin" element={<AdminPage />} />
         <Route path="/debug/capabilities" element={<DebugCapabilitiesPage />} />
 
+        {/* Ultra-Clean Top-Level Vanity Routes (Zero Digits / Zero IDs in URL!) */}
+        <Route path="/join" element={<GuestInstallPage />} />
+        <Route path="/camera" element={<InstantCameraPage />} />
+        <Route path="/photo" element={<GuestGalleryPage />} />
+        <Route path="/photos" element={<GuestGalleryPage />} />
+        <Route path="/album" element={<GuestGalleryPage />} />
+        <Route path="/live" element={<LiveProjectorPage />} />
+
         {/* Crisp Short Wedding Slug Routes (/w/:slug/...) */}
         <Route path="/w/:eventId" element={<GuestInstallPage />} />
         <Route path="/w/:eventId/camera" element={<InstantCameraPage />} />
+        <Route path="/w/:eventId/photo" element={<GuestGalleryPage />} />
+        <Route path="/w/:eventId/photos" element={<GuestGalleryPage />} />
         <Route path="/w/:eventId/album" element={<GuestGalleryPage />} />
         <Route path="/w/:eventId/gallery" element={<GuestGalleryPage />} />
         <Route path="/w/:eventId/live" element={<LiveProjectorPage />} />

@@ -34,21 +34,42 @@ export function slugifyCoupleNames(coupleNames: string): string {
   return cleaned;
 }
 
+const CLEAN_SLUG_SUFFIXES = [
+  'wedding',
+  'celebration',
+  'moments',
+  'live',
+  'nepal',
+  'album',
+  'day',
+  'love',
+  'memories',
+  'story'
+];
+
 export async function generateUniqueSlug(
   env: Env,
   coupleNames: string,
   fallbackId?: string
 ): Promise<string> {
   const shortFallback = (fallbackId || generateId128()).slice(0, 6).toLowerCase();
-  const base = slugifyCoupleNames(coupleNames) || shortFallback;
+  const base = slugifyCoupleNames(coupleNames) || 'wedding';
 
-  let candidate = base;
-  for (let attempt = 1; attempt <= 50; attempt++) {
+  // Prefer clean human-readable word slugs (zero digits!) before falling back to short numbers
+  const candidates = [base, ...CLEAN_SLUG_SUFFIXES.map((s) => `${base}-${s}`)];
+  for (const candidate of candidates) {
     const existing = await env.DB.prepare('SELECT id FROM events WHERE slug = ? LIMIT 1')
       .bind(candidate)
       .first<{ id: string }>();
     if (!existing) return candidate;
-    candidate = `${base}-${attempt + 1}`;
+  }
+
+  for (let attempt = 2; attempt <= 50; attempt++) {
+    const candidate = `${base}-${attempt}`;
+    const existing = await env.DB.prepare('SELECT id FROM events WHERE slug = ? LIMIT 1')
+      .bind(candidate)
+      .first<{ id: string }>();
+    if (!existing) return candidate;
   }
 
   return `${base}-${shortFallback}`;

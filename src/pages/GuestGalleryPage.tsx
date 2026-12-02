@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Images, Smile, Heart, Trash2, Tv, Share2, MessageSquareHeart, HelpCircle, CheckSquare, Plus, Play } from 'lucide-react';
 import { GlassBar, LanguageToggle, StateBanner, AppleBackButton } from '../design/components';
 import { useI18n } from '../lib/i18n';
 import { absorbUrlTokens, getStoredSession, saveStoredSession, buildPhotoFileUrl } from '../lib/session';
+import { useResolvedEventId } from '../lib/useResolvedEventId';
 import { LocalPhotoRecord, getLocalPhotosForEvent, deleteLocalPhotoRecord } from '../lib/storage';
 import { subscribeUploadQueue, triggerUploadDrain } from '../lib/uploadEngine';
 import { getLikedPhotoIds, isPhotoLiked, togglePhotoLiked } from '../lib/likesStore';
@@ -38,8 +39,10 @@ import { MediaThumbnail } from '../components/ThumbnailStudioCard';
 import { EngagementHooksBar, NewLikeNotificationToast } from '../components/EngagementHooksBar';
 
 export const GuestGalleryPage: React.FC = () => {
-  const { eventId = '' } = useParams<{ eventId: string }>();
+  const { eventId, isVanityRoute } = useResolvedEventId();
   const navigate = useNavigate();
+  const cameraPath = isVanityRoute ? '/camera' : `/w/${eventId}/camera`;
+  const livePath = isVanityRoute ? '/live' : `/w/${eventId}/live`;
   const { lang, t } = useI18n();
 
   const [tab, setTab] = useState<'main' | 'my' | 'family' | 'blessings'>('main');
@@ -562,7 +565,7 @@ export const GuestGalleryPage: React.FC = () => {
             <span>{lang === 'ne' ? 'रील हेर्नुहोस्' : 'Watch Reel'}</span>
           </button>
           <button type="button" onClick={handleShareWhatsApp} className="w-8 h-8 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.1] text-[#6E6E73] dark:text-[#A1A1A6] flex items-center justify-center cursor-pointer" data-testid="whatsapp-share-btn" title="Share Album"><Share2 className="w-4 h-4" /></button>
-          <button type="button" onClick={() => navigate(`/w/${eventId}/live`)} className="w-8 h-8 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.1] text-[#6E6E73] dark:text-[#A1A1A6] flex items-center justify-center cursor-pointer" data-testid="open-live-wall-btn" title="Live Projector Wall"><Tv className="w-4 h-4" /></button>
+          <button type="button" onClick={() => navigate(livePath)} className="w-8 h-8 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.1] text-[#6E6E73] dark:text-[#A1A1A6] flex items-center justify-center cursor-pointer" data-testid="open-live-wall-btn" title="Live Projector Wall"><Tv className="w-4 h-4" /></button>
           <LanguageToggle />
         </div>
       </GlassBar>
@@ -585,7 +588,7 @@ export const GuestGalleryPage: React.FC = () => {
               if (first.isMine) setActiveStory({ kind: 'mine', initialIndex: startIndex });
               else setActiveStory({ kind: 'other', uploaderName: first.uploaderName, initialIndex: startIndex });
             }}
-            onOpenCamera={() => navigate(`/w/${eventId}/camera`)}
+            onOpenCamera={() => navigate(cameraPath)}
           />
         )}
 
@@ -868,7 +871,7 @@ export const GuestGalleryPage: React.FC = () => {
         )}
         <button
           type="button"
-          onClick={() => navigate(`/w/${eventId}/camera`)}
+          onClick={() => navigate(cameraPath)}
           data-testid="back-to-camera-btn"
           aria-label="Open Wedding Camera"
           className="w-12 h-8 rounded-xl bg-[#1C1C1E] dark:bg-white text-white dark:text-black flex items-center justify-center active:scale-95 transition cursor-pointer shrink-0"

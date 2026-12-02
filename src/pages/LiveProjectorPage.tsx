@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useParams } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { Heart, Pause, Play } from 'lucide-react';
 import { AppleBackButton } from '../design/components';
 import { absorbUrlTokens, getStoredSession, buildPhotoFileUrl } from '../lib/session';
+import { useResolvedEventId } from '../lib/useResolvedEventId';
 
 interface LivePhoto {
   id: string;
@@ -15,7 +15,7 @@ interface LivePhoto {
 }
 
 export const LiveProjectorPage: React.FC = () => {
-  const { eventId = '' } = useParams<{ eventId: string }>();
+  const { eventId } = useResolvedEventId();
   const [coupleNames, setCoupleNames] = useState('Wedding Live Wall');
   const [photos, setPhotos] = useState<LivePhoto[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);

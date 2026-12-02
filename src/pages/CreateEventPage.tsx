@@ -21,6 +21,12 @@ import { WedCamConcierge } from '../components/WedCamConcierge';
 import { GuestFaqCard } from '../components/GuestFaqCard';
 import { HostPitchDeckCard } from '../components/HostPitchDeckCard';
 import { useI18n } from '../lib/i18n';
+import {
+  getLockedDeviceIdentity,
+  getStoredSession,
+  saveStoredSession,
+  setActiveEventKey
+} from '../lib/session';
 
 interface FeaturedWeddingEvent {
   id: string;
@@ -213,11 +219,20 @@ export const CreateEventPage: React.FC = () => {
                     type="button"
                     variant="accent"
                     data-testid="join-active-album-btn"
-                    onClick={() =>
-                      navigate(
-                        `/w/${featuredEvent.route_key}/album?t=${encodeURIComponent(featuredEvent.guest_token)}`
-                      )
-                    }
+                    onClick={() => {
+                      const key = featuredEvent.route_key;
+                      const locked = getLockedDeviceIdentity();
+                      const existing = getStoredSession(key);
+                      setActiveEventKey(key);
+                      saveStoredSession({
+                        eventId: key,
+                        token: featuredEvent.guest_token,
+                        displayName: locked?.displayName || existing?.displayName || '',
+                        sessionId: locked?.deviceId || existing?.sessionId || '',
+                        consentFace: existing?.consentFace || false
+                      });
+                      navigate('/photos');
+                    }}
                     className="w-full min-h-[44px] text-[14px]"
                   >
                     <Images className="w-4 h-4 shrink-0" />
@@ -228,11 +243,20 @@ export const CreateEventPage: React.FC = () => {
                     type="button"
                     variant="secondary"
                     data-testid="join-active-camera-btn"
-                    onClick={() =>
-                      navigate(
-                        `/w/${featuredEvent.route_key}?t=${encodeURIComponent(featuredEvent.guest_token)}`
-                      )
-                    }
+                    onClick={() => {
+                      const key = featuredEvent.route_key;
+                      const locked = getLockedDeviceIdentity();
+                      const existing = getStoredSession(key);
+                      setActiveEventKey(key);
+                      saveStoredSession({
+                        eventId: key,
+                        token: featuredEvent.guest_token,
+                        displayName: locked?.displayName || existing?.displayName || '',
+                        sessionId: locked?.deviceId || existing?.sessionId || '',
+                        consentFace: existing?.consentFace || false
+                      });
+                      navigate(locked ? '/camera' : '/join');
+                    }}
                     className="w-full min-h-[44px] text-[14px]"
                   >
                     <Camera className="w-4 h-4 shrink-0" />

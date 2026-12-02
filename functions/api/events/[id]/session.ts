@@ -1,7 +1,7 @@
 import { GuestSessionSchema } from '../../../lib/schemas';
 import { generateId128, sha256Hex, signGuestToken, verifyGuestToken } from '../../../lib/crypto';
 import { findEventByIdOrSlug } from '../../../lib/eventLookup';
-import { jsonResponse, errorResponse } from '../../../lib/security';
+import { jsonResponse, errorResponse, parseCookies } from '../../../lib/security';
 import { Env } from '../../../lib/types';
 
 export const onRequestPost: PagesFunction<Env> = async (context) => {
@@ -30,10 +30,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return errorResponse('Invalid or expired event token', 401, 'INVALID_TOKEN');
   }
 
-  const cleanDeviceId = device_id ? device_id.trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64) : '';
+  // Prefer server-set HttpOnly device cookie so clearing browser cache / localStorage
+  // still resolves to the exact same locked device ID on this browser.
+  const cookies = parseCookies(request.headers.get('Cookie'));
+  const cookieDevId = (cookies.wc_dev_lock || '').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+  const bodyDevId = device_id ? device_id.trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64) : '';
+  const effectiveDeviceId = cookieDevId.length >= 8 ? cookieDevId : bodyDevId;
+
   // Derive a constant, deterministic per-event session ID from device_id so a device keeps its
   // locked ID forever on this event without colliding with other events.
-  const derivedSessionId = cleanDeviceId ? (await sha256Hex(`${eventId}:${cleanDeviceId}`)).slice(0, 32) : '';
+  const derivedSessionId = effectiveDeviceId ? (await sha256Hex(`${eventId}:${effectiveDeviceId}`)).slice(0, 32) : '';
   const sessionId = verified.sid || derivedSessionId || generateId128();
 
   // If this device already locked a session row on this event, preserve its locked display_name
@@ -67,11 +73,22 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     .bind(sessionId, eventId, tokenHash, cleanName, consent_face ? 1 : 0, nowIso)
     .run();
 
-  return jsonResponse({
-    session_id: sessionId,
-    display_name: cleanName,
-    consent_face: !!consent_face,
-    install_token: installToken,
-    manifest_url: `/api/events/${rawId}/manifest.webmanifest?it=${encodeURIComponent(installToken)}`
-  });
+  const headers: Record<string, string> = {};
+  if (effectiveDeviceId && effectiveDeviceId.length >= 8) {
+    const isHttps = new URL(request.url).protocol === 'https:';
+    headers['Set-Cookie'] = `wc_dev_lock=${encodeURIComponent(effectiveDeviceId)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${isHttps ? '; Secure' : ''}`;
+  }
+
+  return jsonResponse(
+    {
+      session_id: sessionId,
+      device_id: effectiveDeviceId || sessionId,
+      display_name: cleanName,
+      consent_face: !!consent_face,
+      install_token: installToken,
+      manifest_url: `/api/events/${rawId}/manifest.webmanifest?it=${encodeURIComponent(installToken)}`
+    },
+    200,
+    headers
+  );
 };

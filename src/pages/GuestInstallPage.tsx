@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Camera, Download, ChevronRight, Volume2, Square, FolderPlus, Lock, Share2 } from 'lucide-react';
 import { GlassBar, GlassCard, PrimaryButton, LanguageToggle, StateBanner, AppleBackButton } from '../design/components';
 import { useI18n } from '../lib/i18n';
@@ -17,14 +17,17 @@ import {
   updateManifestLink,
   isStandaloneMode
 } from '../lib/session';
+import { useResolvedEventId } from '../lib/useResolvedEventId';
 import { usePwaInstall } from '../lib/pwaInstall';
 import { prewarmCameraIfAlreadyPermitted, prewarmCameraStream } from '../lib/cameraPrewarm';
 import { isHandheldDevice } from '../lib/deviceDetect';
 import { preloadGalleryPage } from '../App';
 
 export const GuestInstallPage: React.FC = () => {
-  const { eventId = '' } = useParams<{ eventId: string }>();
+  const { eventId, isVanityRoute } = useResolvedEventId();
   const navigate = useNavigate();
+  const cameraPath = isVanityRoute ? '/camera' : `/w/${eventId}/camera`;
+  const albumPath = isVanityRoute ? '/photos' : `/w/${eventId}/album`;
   const { lang, t } = useI18n();
   const quickGalleryInputRef = useRef<HTMLInputElement | null>(null);
   const { canOneClickInstall, isInstalled, triggerInstall } = usePwaInstall();
@@ -84,7 +87,7 @@ export const GuestInstallPage: React.FC = () => {
     }
     updateManifestLink(eventId, urlOrStoredToken);
     if (isStandaloneMode() && (locked?.displayName || restoredName)) {
-      navigate(`/w/${eventId}/camera`, { replace: true });
+      navigate(cameraPath, { replace: true });
       return;
     }
 
@@ -94,11 +97,18 @@ export const GuestInstallPage: React.FC = () => {
           error?: string;
           event: { id: string; name: string; couple_names: string; gallery_state: 'collecting' | 'published' };
           stats?: { active_guests: number; total_photos: number };
+          locked_device?: { device_id: string; display_name: string } | null;
           session?: { token?: string; name?: string };
         };
         if (!res.ok) throw new Error(data.error || 'Could not load wedding event');
         setEventInfo(data.event);
         if (data.stats) setLiveStats(data.stats);
+        // Restore permanent lock from HttpOnly server cookie if localStorage/cache was cleared
+        if (!locked && data.locked_device?.display_name) {
+          const restored = lockDeviceIdentity(data.locked_device.display_name, data.locked_device.device_id);
+          setLockedProfile(restored);
+          setGuestName(restored.displayName);
+        }
         try {
           localStorage.setItem(
             `wc_event_meta_${eventId}`,
@@ -214,7 +224,7 @@ export const GuestInstallPage: React.FC = () => {
 
     if (goDirectToCamera) {
       if (isHandheldDevice()) prewarmCameraStream('environment');
-      navigate(`/w/${eventId}/camera`);
+      navigate(cameraPath);
       return;
     }
 
@@ -237,7 +247,7 @@ export const GuestInstallPage: React.FC = () => {
     await handleSaveNameAndProceed(false, effectiveName);
     await importGalleryFilesToQueue(eventId, effectiveName, files, async () => {});
     setUploadingQuick(false);
-    navigate(`/w/${eventId}/album`);
+    navigate(albumPath);
   };
 
   const handleInviteTable = async () => {
@@ -488,7 +498,7 @@ export const GuestInstallPage: React.FC = () => {
 
                 <button
                   type="button"
-                  onClick={() => navigate(`/w/${eventId}/album`)}
+                  onClick={() => navigate(albumPath)}
                   className="min-h-[42px] px-3 rounded-[14px] bg-black/[0.05] dark:bg-white/[0.08] hover:bg-black/[0.09] text-[13px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] flex items-center justify-center gap-1 cursor-pointer transition"
                   data-testid="view-gallery-link"
                 >
@@ -546,7 +556,7 @@ export const GuestInstallPage: React.FC = () => {
           onStartPhotos={() => {
             stopVoiceGuide();
             setShowAddHomePopup(false);
-            navigate(`/w/${eventId}/camera`);
+            navigate(cameraPath);
           }}
         />
       )}

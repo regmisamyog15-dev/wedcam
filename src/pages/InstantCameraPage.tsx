@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   RefreshCw,
   Zap,
@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { absorbUrlTokens, getLockedDeviceIdentity, getStoredSession, isStandaloneMode } from '../lib/session';
+import { useResolvedEventId } from '../lib/useResolvedEventId';
 import { AddToHomePopup } from '../components/AddToHomePopup';
 import { usePwaInstall } from '../lib/pwaInstall';
 import {
@@ -58,8 +59,10 @@ import { acquireFastCameraStream, consumePrewarmedStream } from '../lib/cameraPr
 import { preloadGalleryPage } from '../App';
 
 export const InstantCameraPage: React.FC = () => {
-  const { eventId = '' } = useParams<{ eventId: string }>();
+  const { eventId, isVanityRoute } = useResolvedEventId();
   const navigate = useNavigate();
+  const backPath = isVanityRoute ? '/join' : `/w/${eventId}`;
+  const albumPath = isVanityRoute ? '/photos' : `/w/${eventId}/album`;
   const { lang, t } = useI18n();
   const handheld = useMemo(() => isHandheldDevice(), []);
   const [desktopAllowed, setDesktopAllowed] = useState<boolean>(() => {
@@ -723,7 +726,7 @@ export const InstantCameraPage: React.FC = () => {
       <div className="relative z-20 px-4 pt-3 pb-2 flex items-center justify-between bg-gradient-to-b from-black/75 to-transparent">
         <button
           type="button"
-          onClick={() => navigate(`/w/${eventId}`)}
+          onClick={() => navigate(backPath)}
           className="w-9 h-9 rounded-full bg-black/45 backdrop-blur-md flex items-center justify-center cursor-pointer active:scale-90 transition"
           data-testid="camera-back-btn"
           aria-label="Back"
@@ -930,7 +933,7 @@ export const InstantCameraPage: React.FC = () => {
             <div className="rounded-full bg-black/82 backdrop-blur-xl border border-rose-400/45 pl-1.5 pr-1.5 py-1 shadow-2xl flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => navigate(`/w/${eventId}/album?view=my-likes`)}
+                onClick={() => navigate(`${albumPath}?view=my-likes`)}
                 className="flex items-center gap-1.5 min-w-0 text-left cursor-pointer"
               >
                 <span className="w-6 h-6 rounded-full bg-gradient-to-tr from-[#FE2C55] to-[#FF9500] flex items-center justify-center shrink-0 shadow-[0_0_10px_rgba(254,44,85,0.8)] animate-pulse">
@@ -1227,7 +1230,7 @@ export const InstantCameraPage: React.FC = () => {
       <div className="relative z-20 px-7 pt-3 pb-7 bg-black/95 backdrop-blur-xl flex items-center justify-between">
         <button
           type="button"
-          onClick={() => (photos.length > 0 ? setStoryOpen(true) : navigate(`/w/${eventId}/album`))}
+          onClick={() => (photos.length > 0 ? setStoryOpen(true) : navigate(albumPath))}
           className="flex flex-col items-center gap-1 cursor-pointer relative"
           data-testid="camera-thumbnail-btn"
           aria-label={photos.length > 0 ? 'View Instant Story' : 'Open Gallery'}
@@ -1325,7 +1328,7 @@ export const InstantCameraPage: React.FC = () => {
           onDeleteSlide={handleDeleteStorySlide}
           onOpenFullAlbum={() => {
             setStoryOpen(false);
-            navigate(`/w/${eventId}/album`);
+            navigate(albumPath);
           }}
         />
       )}

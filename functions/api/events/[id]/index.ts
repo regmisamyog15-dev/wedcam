@@ -45,6 +45,19 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         )
       : null;
 
+  // Check HttpOnly device lock cookie so clearing browser cache/localStorage still restores locked identity
+  let lockedDevice: { device_id: string; display_name: string } | null = null;
+  const cookieDevId = (cookies.wc_dev_lock || '').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+  if (cookieDevId.length >= 8) {
+    const derivedSid = (await sha256Hex(`${eventId}:${cookieDevId}`)).slice(0, 32);
+    const lockedRow = await env.DB.prepare('SELECT display_name FROM sessions WHERE id = ? AND event_id = ? LIMIT 1')
+      .bind(derivedSid, eventId)
+      .first<{ display_name: string }>();
+    if (lockedRow?.display_name) {
+      lockedDevice = { device_id: cookieDevId, display_name: lockedRow.display_name };
+    }
+  }
+
   // Lightweight live social proof counts (active guests & shared moments)
   const statsRow = await env.DB.prepare(
     `SELECT COUNT(*) AS photo_count, COUNT(DISTINCT uploader_name) AS guest_count
@@ -73,6 +86,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       active_guests: Number(statsRow?.guest_count || 0),
       total_photos: Number(statsRow?.photo_count || 0)
     },
+    locked_device: lockedDevice,
     session: verifiedPayload
       ? {
           valid: true,

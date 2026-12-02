@@ -1,5 +1,5 @@
 import { signGuestToken } from '../../lib/crypto';
-import { getEventRouteKey } from '../../lib/eventLookup';
+import { generateUniqueSlug, getEventRouteKey } from '../../lib/eventLookup';
 import { jsonResponse } from '../../lib/security';
 import { Env, EventRow } from '../../lib/types';
 
@@ -31,6 +31,17 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   const expiresMs = Date.parse(row.expires_at);
   const exp = Math.max(Date.now() + 7 * 86400 * 1000, Number.isNaN(expiresMs) ? 0 : expiresMs);
   const guestToken = await signGuestToken({ eventId: row.id, exp }, row.token_secret);
+
+  // Auto-backfill a clean human slug if an older DB event had no slug yet
+  if (!row.slug || !row.slug.trim()) {
+    try {
+      const freshSlug = await generateUniqueSlug(env, row.couple_names, row.id);
+      await env.DB.prepare('UPDATE events SET slug = ? WHERE id = ?').bind(freshSlug, row.id).run();
+      row.slug = freshSlug;
+    } catch {
+      // Non-fatal fallback
+    }
+  }
   const routeKey = getEventRouteKey(row);
 
   return jsonResponse({

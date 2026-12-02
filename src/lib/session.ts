@@ -18,6 +18,25 @@ export interface LockedDeviceIdentity {
 const STORAGE_PREFIX = 'wc_session_';
 const DEVICE_LOCK_KEY = 'wc_locked_device_v1';
 const DEVICE_LOCK_COOKIE = 'wc_device_lock';
+const ACTIVE_EVENT_KEY = 'wc_active_event_key';
+
+export function getActiveEventKey(): string | null {
+  try {
+    const val = localStorage.getItem(ACTIVE_EVENT_KEY);
+    return val && val.trim() ? val.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setActiveEventKey(key: string): void {
+  if (!key || !key.trim()) return;
+  try {
+    localStorage.setItem(ACTIVE_EVENT_KEY, key.trim());
+  } catch {
+    /* ignore */
+  }
+}
 
 function sanitizeDeviceName(raw: string): string {
   return raw.trim().replace(/[<>]/g, '').slice(0, 60);
