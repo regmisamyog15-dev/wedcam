@@ -99,6 +99,14 @@ export const GuestInstallPage: React.FC = () => {
         if (!res.ok) throw new Error(data.error || 'Could not load wedding event');
         setEventInfo(data.event);
         if (data.stats) setLiveStats(data.stats);
+        try {
+          localStorage.setItem(
+            `wc_event_meta_${eventId}`,
+            JSON.stringify({ event: data.event, stats: data.stats || null })
+          );
+        } catch {
+          /* ignore quota */
+        }
         // Set iOS Home Screen icon title to the couple's actual name!
         const metaTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
         if (metaTitle && data.event.couple_names) {
@@ -112,7 +120,35 @@ export const GuestInstallPage: React.FC = () => {
           setGuestName(data.session.name);
         }
       })
-      .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load event'))
+      .catch((err) => {
+        // Offline resilience: hydrate from local cache so Home Screen launches work 100% offline!
+        try {
+          const cachedRaw = localStorage.getItem(`wc_event_meta_${eventId}`);
+          if (cachedRaw) {
+            const cached = JSON.parse(cachedRaw) as {
+              event?: { id: string; name: string; couple_names: string; gallery_state: 'collecting' | 'published' };
+              stats?: { active_guests: number; total_photos: number } | null;
+            };
+            if (cached.event) {
+              setEventInfo(cached.event);
+              if (cached.stats) setLiveStats(cached.stats);
+              return;
+            }
+          }
+        } catch {
+          /* ignore */
+        }
+        if (!navigator.onLine && (urlOrStoredToken || locked)) {
+          setEventInfo({
+            id: eventId,
+            name: 'Wedding Camera',
+            couple_names: 'Wedding Camera',
+            gallery_state: 'collecting'
+          });
+          return;
+        }
+        setError(err instanceof Error ? err.message : 'Failed to load event');
+      })
       .finally(() => setLoading(false));
   }, [eventId, navigate]);
 

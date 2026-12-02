@@ -155,16 +155,23 @@ export async function triggerUploadDrain(
 
       const all = await getLocalPhotosForEvent(eventId);
       const now = Date.now();
+      let hasFreshPending = false;
       const candidates = all.filter((p) => {
         if (p.state === 'queued') return true;
         if (options.includeFailed && pass === 1 && p.state === 'failed') return true;
-        // Recover stuck 'uploading' or stale 'saved' records older than 6s
+        // Recover stuck 'uploading' or interrupted 'saved' records (immediately on reconnect, or after 1.5s)
         const ageMs = now - Date.parse(p.capturedAt || '');
-        if ((p.state === 'saved' || p.state === 'uploading') && ageMs > 6000) return true;
+        if (p.state === 'saved' || p.state === 'uploading') {
+          if (options.includeFailed || ageMs > 1500) return true;
+          hasFreshPending = true;
+        }
         return false;
       });
 
       if (candidates.length === 0) {
+        if (hasFreshPending) {
+          window.setTimeout(() => void triggerUploadDrain(eventId, { includeFailed: true }), 1800);
+        }
         if (!pendingRedrain.has(eventId)) break;
         await new Promise((r) => setTimeout(r, 120));
         continue;

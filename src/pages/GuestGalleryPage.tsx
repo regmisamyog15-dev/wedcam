@@ -109,11 +109,53 @@ export const GuestGalleryPage: React.FC = () => {
       setFaceSearchEnabled(data.face_search_enabled);
       setPhotos(data.photos || []);
       setUploaders(data.uploaders || []);
+      setError(null);
+      try {
+        localStorage.setItem(
+          `wc_gallery_cache_${eventId}`,
+          JSON.stringify({
+            couple_names: data.couple_names,
+            gallery_state: data.gallery_state,
+            face_search_enabled: data.face_search_enabled,
+            photos: (data.photos || []).slice(0, 200),
+            uploaders: data.uploaders || []
+          })
+        );
+      } catch {
+        /* ignore quota */
+      }
       if (data.face_search_enabled) {
         setEventFaces(await fetchAndCacheEventFaces(eventId, activeToken));
         setFamilyProfiles(await getFamilyProfiles(eventId));
       }
     } catch (err) {
+      // Offline resilience: show cached album & locally captured offline photos instead of error screen
+      try {
+        const cachedRaw = localStorage.getItem(`wc_gallery_cache_${eventId}`);
+        if (cachedRaw) {
+          const cached = JSON.parse(cachedRaw) as {
+            couple_names?: string;
+            gallery_state?: 'collecting' | 'published';
+            face_search_enabled?: boolean;
+            photos?: GalleryPhoto[];
+            uploaders?: string[];
+          };
+          setCoupleNames(cached.couple_names || 'Wedding Album');
+          setGalleryState(cached.gallery_state || 'collecting');
+          setFaceSearchEnabled(Boolean(cached.face_search_enabled));
+          setPhotos(cached.photos || []);
+          setUploaders(cached.uploaders || []);
+          setError(null);
+          return;
+        }
+      } catch {
+        /* ignore */
+      }
+      if (!navigator.onLine) {
+        setCoupleNames((prev) => prev || 'Wedding Album');
+        setError(null);
+        return;
+      }
       setError(err instanceof Error ? err.message : 'Failed to load gallery');
     } finally {
       setLoading(false);
