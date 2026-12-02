@@ -103,10 +103,20 @@ export const GuestGalleryPage: React.FC = () => {
     setToken(activeToken);
     setGuestName(activeName);
     setConsentFace(!!stored?.consentFace);
+    let serverRejected = false;
     try {
       const res = await fetch(`/api/events/${eventId}/photos?t=${encodeURIComponent(activeToken)}&guest_name=${encodeURIComponent(activeName)}`);
       const data = (await res.json()) as { error?: string; couple_names: string; gallery_state: 'collecting' | 'published'; face_search_enabled: boolean; photos: GalleryPhoto[]; uploaders: string[] };
-      if (!res.ok) throw new Error(data.error || 'Could not load gallery');
+      if (!res.ok) {
+        // Server answered (e.g. 404/401): never fall back to a stale cached album.
+        try {
+          localStorage.removeItem(`wc_gallery_cache_${eventId}`);
+        } catch {
+          /* ignore */
+        }
+        serverRejected = true;
+        throw new Error(data.error || 'Could not load gallery');
+      }
       setCoupleNames(data.couple_names);
       setGalleryState(data.gallery_state);
       setFaceSearchEnabled(data.face_search_enabled);
@@ -134,7 +144,7 @@ export const GuestGalleryPage: React.FC = () => {
     } catch (err) {
       // Offline resilience: show cached album & locally captured offline photos instead of error screen
       try {
-        const cachedRaw = localStorage.getItem(`wc_gallery_cache_${eventId}`);
+        const cachedRaw = serverRejected ? null : localStorage.getItem(`wc_gallery_cache_${eventId}`);
         if (cachedRaw) {
           const cached = JSON.parse(cachedRaw) as {
             couple_names?: string;

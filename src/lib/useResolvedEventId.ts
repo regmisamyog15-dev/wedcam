@@ -31,15 +31,13 @@ export function useResolvedEventId(): {
       return;
     }
 
+    // Vanity routes (/camera, /photos ...) ALWAYS re-check the single live wedding so a stale
+    // remembered wedding on this device can never show an outdated / partial album.
     const existingActive = getActiveEventKey();
-    if (existingActive) {
-      setResolvedId(existingActive);
-      setResolving(false);
-      return;
-    }
+    if (existingActive) setResolvedId(existingActive);
 
     let alive = true;
-    setResolving(true);
+    setResolving(!existingActive);
     fetch('/api/events/featured')
       .then((res) =>
         res.ok
@@ -58,6 +56,14 @@ export function useResolvedEventId(): {
           const ev = data.event;
           if (ev) {
             const key = ev.route_key || ev.slug || ev.id;
+            if (existingActive && existingActive !== key && existingActive !== ev.id) {
+              // Remembered wedding is stale: drop its cached album so nothing outdated shows.
+              try {
+                localStorage.removeItem(`wc_gallery_cache_${existingActive}`);
+              } catch {
+                /* ignore */
+              }
+            }
             setActiveEventKey(key);
             const existingSession = getStoredSession(key);
             const locked = getLockedDeviceIdentity();
