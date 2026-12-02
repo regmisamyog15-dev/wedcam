@@ -12,7 +12,8 @@ export const CreateEventSchema = z.object({
 export const GuestSessionSchema = z.object({
   display_name: z.string().min(1).max(60),
   token: z.string().min(10),
-  consent_face: z.boolean().optional().default(false)
+  consent_face: z.boolean().optional().default(false),
+  device_id: z.string().min(8).max(80).optional()
 });
 
 export const UpdateEventSettingsSchema = z.object({

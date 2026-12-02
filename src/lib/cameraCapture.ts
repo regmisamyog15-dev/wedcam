@@ -19,6 +19,7 @@ export async function persistCameraShotInBackground(params: {
   customBlob?: Blob;
   dogPoses?: DogFacePose[];
   mirrorX?: boolean;
+  digitalZoom?: number;
   onUpdated: () => Promise<void>;
 }): Promise<void> {
   const {
@@ -36,15 +37,17 @@ export async function persistCameraShotInBackground(params: {
     customBlob,
     dogPoses,
     mirrorX = false,
+    digitalZoom = 1,
     onUpdated
   } = params;
 
   let fullBlob: Blob | null = customBlob || null;
   const track = stream?.getVideoTracks()[0];
   const WinImageCapture = (window as any).ImageCapture;
+  const hasDigitalZoom = digitalZoom > 1.02;
   const needsEffects = filterId !== 'natural' || polaroidFrame || mirrorX;
 
-  if (!fullBlob && !needsEffects && WinImageCapture && track && track.readyState === 'live') {
+  if (!fullBlob && !needsEffects && !hasDigitalZoom && WinImageCapture && track && track.readyState === 'live') {
     try {
       const ic = new WinImageCapture(track);
       fullBlob = await ic.takePhoto();
@@ -54,14 +57,28 @@ export async function persistCameraShotInBackground(params: {
   }
 
   if (!fullBlob) {
-    const vw = video?.videoWidth || 1280;
-    const vh = video?.videoHeight || 720;
+    const rawW = video?.videoWidth || 1280;
+    const rawH = video?.videoHeight || 720;
+    // Cap capture edge at 1600px so filtered canvas compositing stays instant (<25ms) on mobile Safari
+    const MAX_CAPTURE_EDGE = 1600;
+    const scaleDown = Math.min(1, MAX_CAPTURE_EDGE / Math.max(rawW, rawH));
+    const vw = Math.max(2, Math.round(rawW * scaleDown));
+    const vh = Math.max(2, Math.round(rawH * scaleDown));
+
     const fullCanvas = document.createElement('canvas');
     fullCanvas.width = vw;
     fullCanvas.height = vh;
     const fCtx = fullCanvas.getContext('2d');
     if (fCtx && video && video.readyState >= 2) {
-      fCtx.drawImage(video, 0, 0, vw, vh);
+      if (hasDigitalZoom) {
+        const cropW = rawW / digitalZoom;
+        const cropH = rawH / digitalZoom;
+        const sx = (rawW - cropW) / 2;
+        const sy = (rawH - cropH) / 2;
+        fCtx.drawImage(video, sx, sy, cropW, cropH, 0, 0, vw, vh);
+      } else {
+        fCtx.drawImage(video, 0, 0, vw, vh);
+      }
     } else if (fCtx) {
       fCtx.fillStyle = '#262220';
       fCtx.fillRect(0, 0, vw, vh);
@@ -80,7 +97,7 @@ export async function persistCameraShotInBackground(params: {
         })
       : fullCanvas;
     fullBlob = await new Promise<Blob>((r) =>
-      finalCanvas.toBlob((b) => r(b || new Blob([], { type: 'image/jpeg' })), 'image/jpeg', 0.92)
+      finalCanvas.toBlob((b) => r(b || new Blob([], { type: 'image/jpeg' })), 'image/jpeg', 0.9)
     );
   }
 

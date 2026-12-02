@@ -16,7 +16,7 @@ import {
   X
 } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
-import { absorbUrlTokens, getStoredSession } from '../lib/session';
+import { absorbUrlTokens, getLockedDeviceIdentity, getStoredSession } from '../lib/session';
 import {
   LocalPhotoRecord,
   getLocalPhotosForEvent,
@@ -68,6 +68,10 @@ export const InstantCameraPage: React.FC = () => {
   const streamRef = useRef<MediaStream | null>(null);
   const burstTimerRef = useRef<number | null>(null);
   const burstDelayRef = useRef<number | null>(null);
+  const burstFiredRef = useRef<boolean>(false);
+  const cameraStartSeqRef = useRef<number>(0);
+  const shutterCooldownUntilRef = useRef<number>(0);
+  const hardwareZoomRangeRef = useRef<{ min: number; max: number } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -77,8 +81,10 @@ export const InstantCameraPage: React.FC = () => {
   const [flashOn, setFlashOn] = useState(false);
   const [torchAvailable, setTorchAvailable] = useState(false);
   const [screenFlashActive, setScreenFlashActive] = useState(false);
-  const [zoomLevels, setZoomLevels] = useState<number[]>([1]);
+  const [shutterBlink, setShutterBlink] = useState(false);
+  const [zoomLevels, setZoomLevels] = useState<number[]>([1, 1.5, 2]);
   const [currentZoom, setCurrentZoom] = useState(1);
+  const [digitalZoom, setDigitalZoom] = useState(1);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [lastThumb, setLastThumb] = useState<string | null>(null);
   const [flyThumb, setFlyThumb] = useState<string | null>(null);
@@ -98,12 +104,13 @@ export const InstantCameraPage: React.FC = () => {
   const [polaroidFrame, setPolaroidFrame] = useState(false);
   const [ispyIndex, setIspyIndex] = useState(0);
   const [boothStep, setBoothStep] = useState<number | null>(null);
+  const [boothCountdown, setBoothCountdown] = useState<number | null>(null);
+  const [boothFlashCount, setBoothFlashCount] = useState(0);
   const [showToolsTray, setShowToolsTray] = useState(false);
 
   // Instants-style UX polish: live retro date+time, center swipe HUD, "Use Vintage" popup, Dog AR state
   const [liveVintageStamp, setLiveVintageStamp] = useState(() => formatVintageDateTimeStamp());
   const [filterToast, setFilterToast] = useState<string | null>(null);
-  const [showSwipeHint, setShowSwipeHint] = useState(true);
   const [showVintagePopup, setShowVintagePopup] = useState(() => {
     try {
       return sessionStorage.getItem('wc_vintage_prompt_seen') !== '1';
@@ -116,10 +123,27 @@ export const InstantCameraPage: React.FC = () => {
   const [showSeeLikesHook, setShowSeeLikesHook] = useState(false);
   const prevUploadedRef = useRef<number>(0);
 
+  const clearBurstTimers = useCallback(() => {
+    if (burstDelayRef.current) {
+      window.clearTimeout(burstDelayRef.current);
+      burstDelayRef.current = null;
+    }
+    if (burstTimerRef.current) {
+      window.clearInterval(burstTimerRef.current);
+      burstTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearBurstTimers();
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    };
+  }, [clearBurstTimers]);
+
   const selectFilter = useCallback(
     (nextId: FilmFilterId, opts?: { silentToast?: boolean }) => {
       setActiveFilter(nextId);
-      setShowSwipeHint(false);
       if (nextId !== 'natural') {
         setShowVintagePopup(false);
         try {
@@ -134,7 +158,7 @@ export const InstantCameraPage: React.FC = () => {
           const text = `${preset.badge ? `${preset.badge} ` : ''}${lang === 'ne' ? preset.labelNe : preset.labelEn}`;
           setFilterToast(text);
           if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-          toastTimerRef.current = window.setTimeout(() => setFilterToast(null), 1150);
+          toastTimerRef.current = window.setTimeout(() => setFilterToast(null), 900);
         }
       }
       if (navigator.vibrate) {
@@ -177,14 +201,7 @@ export const InstantCameraPage: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [canUseCamera, storyOpen, showHdSheet, needsNamePrompt, stepFilter]);
 
-  // Auto-hide swipe hint after 6 seconds so viewfinder stays spotless
-  useEffect(() => {
-    if (!showSwipeHint) return;
-    const tId = window.setTimeout(() => setShowSwipeHint(false), 6000);
-    return () => window.clearTimeout(tId);
-  }, [showSwipeHint]);
-
-  // Real-time Viral Snapchat Dog Filter face tracking & 60fps overlay renderer
+  // Real-time Viral Snapchat Dog Filter face tracking & non-blocking overlay renderer
   useEffect(() => {
     if (activeFilter !== 'dog' || !canUseCamera) {
       dogPosesRef.current = [];
@@ -199,31 +216,40 @@ export const InstantCameraPage: React.FC = () => {
 
     let cancelled = false;
     let rafId = 0;
-    let detecting = false;
+    let detectTimer = 0;
+    let lastHadPoses = false;
 
     ensureDogTrackerReady().then((api) => {
       if (!cancelled && api) setDogModelReady(true);
     });
 
-    const detectInterval = window.setInterval(async () => {
-      if (cancelled || detecting || !videoRef.current) return;
-      detecting = true;
+    const runDetect = async () => {
+      if (cancelled) return;
+      if (performance.now() < shutterCooldownUntilRef.current || !videoRef.current || videoRef.current.readyState < 2) {
+        detectTimer = window.setTimeout(runDetect, 160);
+        return;
+      }
       try {
         const found = await detectDogFacesFromVideo(videoRef.current);
         if (!cancelled) {
           dogPosesRef.current = smoothDogPoses(dogPosesRef.current, found, 0.45);
           setDogFaceDetected(dogPosesRef.current.length > 0);
         }
-      } finally {
-        detecting = false;
+      } catch {
+        // Ignore transient tracking error
       }
-    }, 95);
+      if (!cancelled) {
+        detectTimer = window.setTimeout(runDetect, 150);
+      }
+    };
+    detectTimer = window.setTimeout(runDetect, 120);
 
     const renderLoop = (now: number) => {
       if (cancelled) return;
       const canvas = dogCanvasRef.current;
       const video = videoRef.current;
-      if (canvas && video) {
+      const hasPoses = dogPosesRef.current.length > 0;
+      if (canvas && video && (hasPoses || lastHadPoses)) {
         const rect = canvas.getBoundingClientRect();
         const cw = Math.max(1, Math.round(rect.width));
         const ch = Math.max(1, Math.round(rect.height));
@@ -234,7 +260,7 @@ export const InstantCameraPage: React.FC = () => {
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.clearRect(0, 0, cw, ch);
-          if (dogPosesRef.current.length > 0) {
+          if (hasPoses) {
             drawSnapchatDogOverlay(ctx, cw, ch, dogPosesRef.current, {
               mirrorX: facingMode === 'user',
               timeMs: now,
@@ -244,6 +270,7 @@ export const InstantCameraPage: React.FC = () => {
             });
           }
         }
+        lastHadPoses = hasPoses;
       }
       rafId = window.requestAnimationFrame(renderLoop);
     };
@@ -251,7 +278,7 @@ export const InstantCameraPage: React.FC = () => {
 
     return () => {
       cancelled = true;
-      window.clearInterval(detectInterval);
+      window.clearTimeout(detectTimer);
       window.cancelAnimationFrame(rafId);
     };
   }, [activeFilter, canUseCamera, facingMode]);
@@ -272,9 +299,9 @@ export const InstantCameraPage: React.FC = () => {
 
   useEffect(() => {
     if (!eventId) return;
-    const { restoredName } = absorbUrlTokens(eventId);
+    const { restoredName, lockedProfile } = absorbUrlTokens(eventId);
     const stored = getStoredSession(eventId);
-    const name = restoredName || stored?.displayName || '';
+    const name = lockedProfile?.displayName || restoredName || stored?.displayName || '';
     setGuestName(name);
     setNeedsNamePrompt(!name);
     requestPersistentStorage().then((s) => setLowStorage(s.lowSpace));
@@ -318,9 +345,13 @@ export const InstantCameraPage: React.FC = () => {
 
   const startCamera = useCallback(async () => {
     if (!canUseCamera) return;
+    const seq = ++cameraStartSeqRef.current;
     setCameraError(null);
     streamRef.current?.getTracks().forEach((tr) => tr.stop());
     streamRef.current = null;
+    hardwareZoomRangeRef.current = null;
+    setCurrentZoom(1);
+    setDigitalZoom(1);
     if (!navigator.mediaDevices?.getUserMedia) {
       setCameraError('Camera API unavailable');
       return;
@@ -329,6 +360,12 @@ export const InstantCameraPage: React.FC = () => {
     // 1. Hand off already-warmed stream in 0ms if booted on GuestInstallPage, else fast single-shot acquisition
     const stream =
       (await consumePrewarmedStream(facingMode)) || (await acquireFastCameraStream(facingMode));
+
+    // Bail out if user flipped camera or unmounted while getUserMedia was pending
+    if (seq !== cameraStartSeqRef.current) {
+      stream?.getTracks().forEach((tr) => tr.stop());
+      return;
+    }
 
     if (!stream) {
       setCameraError('Camera permission denied or no camera available');
@@ -343,17 +380,37 @@ export const InstantCameraPage: React.FC = () => {
     const track = stream.getVideoTracks()[0];
     const caps = (track?.getCapabilities ? track.getCapabilities() : {}) as Record<string, any>;
     setTorchAvailable(!!caps.torch);
-    if (caps.zoom) {
-      const chips = [0.5, 1, 2].filter((z) => z >= (caps.zoom.min || 1) && z <= (caps.zoom.max || 1));
-      setZoomLevels(chips.length > 0 ? chips : [1]);
+    if (caps.zoom && typeof caps.zoom.min === 'number' && typeof caps.zoom.max === 'number') {
+      hardwareZoomRangeRef.current = { min: caps.zoom.min, max: caps.zoom.max };
+      const chips = [0.5, 1, 2].filter((z) => z >= caps.zoom.min && z <= caps.zoom.max);
+      setZoomLevels(chips.length >= 2 ? chips : [1, 1.5, 2]);
+    } else {
+      setZoomLevels([1, 1.5, 2]);
     }
   }, [facingMode, canUseCamera]);
+
+  const handleSelectZoom = useCallback(async (z: number) => {
+    setCurrentZoom(z);
+    const track = streamRef.current?.getVideoTracks()[0];
+    const range = hardwareZoomRangeRef.current;
+    if (track && range && z >= range.min && z <= range.max) {
+      try {
+        await track.applyConstraints({ advanced: [{ zoom: z } as any] });
+        setDigitalZoom(1);
+        return;
+      } catch {
+        // Fall through to smooth CSS + crop digital zoom
+      }
+    }
+    setDigitalZoom(Math.max(1, z));
+  }, []);
 
   useEffect(() => {
     startCamera();
     // Preload Gallery chunk quietly during idle time so switching to Album is instant
     const idleTimer = window.setTimeout(() => preloadGalleryPage(), 1200);
     return () => {
+      cameraStartSeqRef.current++;
       window.clearTimeout(idleTimer);
       streamRef.current?.getTracks().forEach((tr) => tr.stop());
     };
@@ -373,36 +430,77 @@ export const InstantCameraPage: React.FC = () => {
   };
 
   const handleShutterTap = useCallback(async () => {
-    playMechanicalShutterSound();
-    if (flashOn && (facingMode === 'user' || !torchAvailable)) {
-      setScreenFlashActive(true);
-      setTimeout(() => setScreenFlashActive(false), 160);
-    }
+    shutterCooldownUntilRef.current = performance.now() + 350;
+    const lockedName = getLockedDeviceIdentity()?.displayName || guestName.trim() || 'Guest';
 
     if (cameraMode === 'booth') {
       if (boothStep !== null) return;
-      const { blob, thumbDataUrl } = await capturePhotoBoothStrip(
-        videoRef.current,
-        `${activeMoment} • ${guestName.trim() || 'Guest'}`,
-        (shot) => setBoothStep(shot)
-      );
-      setBoothStep(null);
-      setFlyThumb(thumbDataUrl);
-      setLastThumb(thumbDataUrl);
-      setTimeout(() => setFlyThumb(null), 280);
-      await persistCameraShotInBackground({
-        eventId,
-        clientId: crypto.randomUUID(),
-        capturedAt: new Date().toISOString(),
-        uploaderName: guestName.trim() || 'Guest',
-        instantThumbUrl: thumbDataUrl,
-        video: videoRef.current,
-        stream: streamRef.current,
-        moment: activeMoment,
-        customBlob: blob,
-        onUpdated: refreshQueueList
-      });
+      try {
+        const triggerBoothShotFlash = async () => {
+          playMechanicalShutterSound();
+          // Bright studio flash burst on every single booth shot
+          setBoothFlashCount((c) => c + 1);
+          setScreenFlashActive(true);
+          const track = streamRef.current?.getVideoTracks()[0];
+          const useTorch = Boolean(track && torchAvailable && facingMode === 'environment');
+          if (useTorch && track) {
+            try {
+              await track.applyConstraints({ advanced: [{ torch: true } as any] });
+            } catch {
+              /* screen flash still fires */
+            }
+          }
+          window.setTimeout(() => {
+            setScreenFlashActive(false);
+            if (useTorch && track && !flashOn) {
+              void track.applyConstraints({ advanced: [{ torch: false } as any] }).catch(() => {});
+            }
+          }, 260);
+        };
+
+        const { blob, thumbDataUrl } = await capturePhotoBoothStrip(videoRef.current, {
+          footerTitle: `${activeMoment} • ${lockedName}`,
+          filterId: activeFilter,
+          mirrorX: facingMode === 'user',
+          digitalZoom,
+          getDogPoses: () => [...dogPosesRef.current],
+          countdownStepMs: 650,
+          onProgress: ({ shot, countdown }) => {
+            setBoothStep(shot);
+            setBoothCountdown(countdown);
+          },
+          onShotFlash: triggerBoothShotFlash
+        });
+        setBoothStep(null);
+        setBoothCountdown(null);
+        setFlyThumb(thumbDataUrl);
+        setLastThumb(thumbDataUrl);
+        window.setTimeout(() => setFlyThumb(null), 280);
+        await persistCameraShotInBackground({
+          eventId,
+          clientId: crypto.randomUUID(),
+          capturedAt: new Date().toISOString(),
+          uploaderName: lockedName,
+          instantThumbUrl: thumbDataUrl,
+          video: videoRef.current,
+          stream: streamRef.current,
+          moment: activeMoment,
+          customBlob: blob,
+          onUpdated: refreshQueueList
+        });
+      } catch {
+        setBoothStep(null);
+        setBoothCountdown(null);
+      }
       return;
+    }
+
+    playMechanicalShutterSound();
+    setShutterBlink(true);
+    window.setTimeout(() => setShutterBlink(false), 90);
+    if (flashOn && (facingMode === 'user' || !torchAvailable)) {
+      setScreenFlashActive(true);
+      window.setTimeout(() => setScreenFlashActive(false), 150);
     }
 
     const t0 = performance.now();
@@ -421,7 +519,13 @@ export const InstantCameraPage: React.FC = () => {
         qCtx.translate(160, 0);
         qCtx.scale(-1, 1);
       }
-      qCtx.drawImage(video, 0, 0, 160, 120);
+      if (digitalZoom > 1.02 && video.videoWidth > 0 && video.videoHeight > 0) {
+        const cw = video.videoWidth / digitalZoom;
+        const ch = video.videoHeight / digitalZoom;
+        qCtx.drawImage(video, (video.videoWidth - cw) / 2, (video.videoHeight - ch) / 2, cw, ch, 0, 0, 160, 120);
+      } else {
+        qCtx.drawImage(video, 0, 0, 160, 120);
+      }
       qCtx.restore();
     } else if (qCtx) {
       qCtx.fillStyle = '#C97A63';
@@ -431,15 +535,15 @@ export const InstantCameraPage: React.FC = () => {
     setFlyThumb(instantThumbUrl);
     setLastThumb(instantThumbUrl);
     setLastCaptureLatencyMs(Math.round(performance.now() - t0));
-    setTimeout(() => setFlyThumb(null), 280);
+    window.setTimeout(() => setFlyThumb(null), 280);
 
     const posesSnapshot = activeFilter === 'dog' ? [...dogPosesRef.current] : undefined;
 
-    persistCameraShotInBackground({
+    void persistCameraShotInBackground({
       eventId,
       clientId: crypto.randomUUID(),
       capturedAt: new Date().toISOString(),
-      uploaderName: guestName.trim() || 'Guest',
+      uploaderName: lockedName,
       instantThumbUrl,
       video,
       stream: streamRef.current,
@@ -448,8 +552,9 @@ export const InstantCameraPage: React.FC = () => {
       polaroidFrame,
       dogPoses: posesSnapshot,
       mirrorX: facingMode === 'user',
+      digitalZoom,
       onUpdated: refreshQueueList
-    });
+    }).catch(() => {});
   }, [
     eventId,
     guestName,
@@ -461,7 +566,8 @@ export const InstantCameraPage: React.FC = () => {
     polaroidFrame,
     flashOn,
     facingMode,
-    torchAvailable
+    torchAvailable,
+    digitalZoom
   ]);
 
   const currentFilterObj = FILM_FILTERS.find((f) => f.id === activeFilter) || FILM_FILTERS[0];
@@ -548,10 +654,17 @@ export const InstantCameraPage: React.FC = () => {
   }
 
   return (
-    <div className="fixed inset-0 bg-black text-white flex flex-col select-none overflow-hidden">
-      {/* Retina Front-Screen Selfie Flash Overlay */}
+    <div
+      className="fixed inset-0 bg-black text-white flex flex-col select-none overflow-hidden"
+      data-booth-flashes={boothFlashCount}
+      data-testid="instant-camera-root"
+    >
+      {/* Retina Front-Screen / Photo Booth Studio Flash Overlay */}
       {screenFlashActive && (
-        <div className="fixed inset-0 z-50 bg-[#FFF8E7] pointer-events-none transition-opacity" />
+        <div
+          data-testid="camera-flash-overlay"
+          className="fixed inset-0 z-50 bg-[#FFFDF5] pointer-events-none transition-opacity"
+        />
       )}
 
       {/* Minimal Top Bar (Back + Live Upload Status Pill + Voice Guide) */}
@@ -602,7 +715,15 @@ export const InstantCameraPage: React.FC = () => {
         className="relative flex-1 flex items-center justify-center overflow-hidden bg-neutral-950 p-2 touch-none"
         data-testid="camera-swipe-surface"
         onPointerDown={(e) => {
-          if ((e.target as HTMLElement).closest('button')) return;
+          const target = e.target as HTMLElement | null;
+          if (
+            target?.closest(
+              'button, input, [data-testid="film-filter-bar"], [data-testid="camera-effects-tray"], [data-testid="use-vintage-popup"], [data-testid="camera-see-likes-hook"]'
+            )
+          ) {
+            swipeStartRef.current = null;
+            return;
+          }
           swipeStartRef.current = { x: e.clientX, y: e.clientY };
         }}
         onPointerUp={(e) => {
@@ -610,7 +731,7 @@ export const InstantCameraPage: React.FC = () => {
           const dx = e.clientX - swipeStartRef.current.x;
           const dy = e.clientY - swipeStartRef.current.y;
           swipeStartRef.current = null;
-          if (Math.abs(dx) >= 42 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+          if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.25) {
             stepFilter(dx < 0 ? 1 : -1);
           }
         }}
@@ -630,10 +751,18 @@ export const InstantCameraPage: React.FC = () => {
             autoPlay
             playsInline
             muted
-            style={{ filter: currentFilterObj.cssFilter }}
-            className={`w-full h-full object-cover rounded-xl ${facingMode === 'user' ? 'scale-x-[-1]' : ''}`}
+            style={{
+              filter: currentFilterObj.cssFilter,
+              transform: `${facingMode === 'user' ? 'scaleX(-1) ' : ''}scale(${digitalZoom})`.trim()
+            }}
+            className="w-full h-full object-cover rounded-xl transition-transform duration-150"
             data-testid="camera-viewfinder"
           />
+
+          {/* Crisp 90ms Shutter Feedback Blink */}
+          {shutterBlink && (
+            <div className="pointer-events-none absolute inset-0 bg-white/25 rounded-xl z-20" />
+          )}
 
           {/* Viral Snapchat Dog AR Live Canvas Overlay */}
           {activeFilter === 'dog' && (
@@ -653,7 +782,7 @@ export const InstantCameraPage: React.FC = () => {
             </div>
           )}
 
-          {/* Live 60FPS Studio Film Overlays (Instants Vintage LUT + Grain + Quartz Time, Dog Glow, Vivid, B&W) */}
+          {/* Live 60FPS Studio Film Overlays (Instants Vintage + Quartz Time, Dog Glow, Vivid, B&W) */}
           <CameraFilterOverlays filterId={activeFilter} liveVintageStamp={liveVintageStamp} />
           {polaroidFrame && (
             <div className="pointer-events-none absolute bottom-3 inset-x-0 text-center text-black font-semibold text-xs tracking-wide">
@@ -662,45 +791,59 @@ export const InstantCameraPage: React.FC = () => {
           )}
         </div>
 
-        {/* Center Instants-Style Filter Toast when Swiping or Selecting */}
-        {filterToast && (
+        {/* Big Crisp 3 · 2 · 1 Photo Booth Countdown Center Overlay */}
+        {boothStep !== null && boothCountdown !== null && (
+          <div
+            data-testid="booth-countdown-overlay"
+            className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center z-30"
+          >
+            <div className="w-28 h-28 rounded-full bg-black/55 backdrop-blur-md border-2 border-white/40 flex items-center justify-center shadow-2xl">
+              <span className="text-6xl font-black text-white tabular-nums tracking-tight drop-shadow">
+                {boothCountdown}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* Center Instants-Style Filter Toast when Swiping or Selecting (hidden during booth countdown) */}
+        {filterToast && boothStep === null && (
           <div
             data-testid="filter-swipe-toast"
             className="pointer-events-none absolute inset-0 flex items-center justify-center z-30"
           >
-            <div className="px-5 py-2.5 rounded-full bg-black/65 backdrop-blur-xl border border-white/20 text-white text-lg font-bold tracking-tight shadow-2xl">
+            <div className="px-4 py-1.5 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-white text-sm font-bold tracking-tight shadow-xl">
               {filterToast}
             </div>
           </div>
         )}
 
-        {/* Helpful Top Context Pill for Viral Dog Filter */}
+        {/* Compact Top Pill for Dog Filter */}
         {activeFilter === 'dog' && (
-          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
+          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5">
             <div
               data-testid="dog-filter-hint"
-              className="px-3.5 py-1.5 rounded-full bg-black/65 backdrop-blur-xl border border-white/15 text-[11px] font-semibold text-white flex items-center gap-1.5 shadow-lg whitespace-nowrap"
+              className="px-3 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-[11px] font-semibold text-white flex items-center gap-1.5 shadow-lg whitespace-nowrap"
             >
               <span>🐶</span>
               <span>
                 {!dogModelReady
                   ? lang === 'ne'
-                    ? 'डग फिल्टर खुल्दैछ...'
-                    : 'Loading Dog lens...'
+                    ? 'लोड हुँदै...'
+                    : 'Loading...'
                   : dogFaceDetected
                     ? lang === 'ne'
-                      ? 'जिब्रो निकाल्न मुख खोल्नुहोस्!'
-                      : 'Open mouth for tongue!'
+                      ? 'मुख खोल्नुहोस्'
+                      : 'Open mouth'
                     : lang === 'ne'
-                      ? 'क्यामेरा अनुहारतिर फर्काउनुहोस्'
-                      : 'Point camera at a face'}
+                      ? 'अनुहार देखाउनुहोस्'
+                      : 'Find a face'}
               </span>
             </div>
             {facingMode === 'environment' && (
               <button
                 type="button"
                 onClick={() => setFacingMode('user')}
-                className="px-3 py-1.5 rounded-full bg-[#FFD60A] text-black text-[11px] font-bold shadow-lg cursor-pointer active:scale-95 transition whitespace-nowrap"
+                className="px-2.5 py-1 rounded-full bg-[#FFD60A] text-black text-[11px] font-bold shadow cursor-pointer active:scale-95 transition whitespace-nowrap"
               >
                 {lang === 'ne' ? 'सेल्फी' : 'Selfie'}
               </button>
@@ -708,25 +851,23 @@ export const InstantCameraPage: React.FC = () => {
           </div>
         )}
 
-        {/* Post-Upload Glowing "See Your Likes Here" Hook Pill */}
-        {showSeeLikesHook && !showVintagePopup && !showToolsTray && (
+        {/* Post-Upload Glowing "See Likes" Hook Pill (never collides with Dog pill) */}
+        {showSeeLikesHook && activeFilter !== 'dog' && !showVintagePopup && !showToolsTray && (
           <div
             data-testid="camera-see-likes-hook"
-            className="absolute top-4 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-5.5rem)] max-w-xs"
+            className="absolute top-4 left-1/2 -translate-x-1/2 z-30 max-w-[260px]"
           >
-            <div className="rounded-full bg-black/82 backdrop-blur-xl border border-rose-400/45 pl-2 pr-2.5 py-1.5 shadow-2xl flex items-center justify-between gap-2">
+            <div className="rounded-full bg-black/80 backdrop-blur-xl border border-rose-400/45 pl-1.5 pr-2 py-1 shadow-2xl flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => navigate(`/w/${eventId}/album?view=my-likes`)}
-                className="flex items-center gap-2 min-w-0 text-left cursor-pointer flex-1"
+                className="flex items-center gap-1.5 min-w-0 text-left cursor-pointer"
               >
-                <span className="relative w-7 h-7 rounded-full bg-gradient-to-tr from-[#FE2C55] to-[#FF9500] flex items-center justify-center shrink-0 shadow-[0_0_12px_rgba(254,44,85,0.85)] animate-pulse">
-                  <Heart className="w-3.5 h-3.5 fill-white text-white" />
+                <span className="w-6 h-6 rounded-full bg-gradient-to-tr from-[#FE2C55] to-[#FF9500] flex items-center justify-center shrink-0 shadow-[0_0_10px_rgba(254,44,85,0.8)] animate-pulse">
+                  <Heart className="w-3 h-3 fill-white text-white" />
                 </span>
                 <span className="text-[11px] font-bold text-white leading-tight truncate">
-                  {lang === 'ne'
-                    ? 'यहाँ हजुरको फोटोमा आएको लाइकहरू हेर्न सकिन्छ →'
-                    : 'Photo live! See your likes here →'}
+                  {lang === 'ne' ? 'लाइकहरू हेर्नुहोस् →' : 'See your likes →'}
                 </span>
               </button>
               <button
@@ -741,46 +882,37 @@ export const InstantCameraPage: React.FC = () => {
           </div>
         )}
 
-        {/* Friendly Instants-Style "Use Vintage" Activation Popup */}
+        {/* Compact Minimal "Use Vintage" Pill */}
         {showVintagePopup && activeFilter === 'natural' && !showToolsTray && (
           <div
             data-testid="use-vintage-popup"
-            className="absolute bottom-[106px] left-1/2 -translate-x-1/2 z-30 w-[calc(100%-2rem)] max-w-xs"
+            className="absolute bottom-[102px] left-1/2 -translate-x-1/2 z-30"
           >
-            <div className="rounded-2xl bg-black/82 backdrop-blur-xl border border-amber-300/35 px-3.5 py-2.5 shadow-2xl flex items-center justify-between gap-2.5">
-              <div className="min-w-0 space-y-0.5">
-                <p className="text-[12px] font-bold text-amber-200 leading-tight">
-                  {lang === 'ne' ? '✦ भिन्टेज लुक + समय' : '✦ Instants Vintage 35mm'}
-                </p>
-                <div className="flex items-center gap-1.5 opacity-95">
-                  <QuartzLedStamp text={liveVintageStamp} compact />
-                </div>
-              </div>
-              <div className="flex items-center gap-1 shrink-0">
-                <button
-                  type="button"
-                  data-testid="use-vintage-popup-btn"
-                  onClick={() => selectFilter('vintage')}
-                  className="px-3 py-1.5 rounded-full bg-gradient-to-r from-[#FF7A1A] to-[#FFD60A] text-black text-[11px] font-bold shadow cursor-pointer active:scale-95 transition whitespace-nowrap"
-                >
-                  {lang === 'ne' ? 'भिन्टेज लगाउनुहोस्' : 'Use Vintage'}
-                </button>
-                <button
-                  type="button"
-                  aria-label="Dismiss Vintage suggestion"
-                  onClick={() => {
-                    setShowVintagePopup(false);
-                    try {
-                      sessionStorage.setItem('wc_vintage_prompt_seen', '1');
-                    } catch {
-                      /* ignore */
-                    }
-                  }}
-                  className="w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/75 cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
+            <div className="rounded-full bg-black/80 backdrop-blur-xl border border-amber-300/35 pl-3 pr-1.5 py-1.5 shadow-2xl flex items-center gap-2">
+              <QuartzLedStamp text={liveVintageStamp} compact />
+              <button
+                type="button"
+                data-testid="use-vintage-popup-btn"
+                onClick={() => selectFilter('vintage')}
+                className="px-3 py-1 rounded-full bg-gradient-to-r from-[#FF7A1A] to-[#FFD60A] text-black text-[11px] font-bold shadow cursor-pointer active:scale-95 transition whitespace-nowrap"
+              >
+                {lang === 'ne' ? '✦ भिन्टेज' : '✦ Vintage'}
+              </button>
+              <button
+                type="button"
+                aria-label="Dismiss Vintage suggestion"
+                onClick={() => {
+                  setShowVintagePopup(false);
+                  try {
+                    sessionStorage.setItem('wc_vintage_prompt_seen', '1');
+                  } catch {
+                    /* ignore */
+                  }
+                }}
+                className="w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/75 cursor-pointer"
+              >
+                <X className="w-3 h-3" />
+              </button>
             </div>
           </div>
         )}
@@ -805,63 +937,64 @@ export const InstantCameraPage: React.FC = () => {
           </div>
         )}
 
-        {/* TikTok Right-Edge Vertical Camera Rail (Flip, Flash, More Tools) */}
-        <div className="absolute right-3 top-4 z-20 flex flex-col items-center gap-3.5">
+        {/* Minimal Icon-Only Right Camera Rail (Flip, Flash, Tools) */}
+        <div className="absolute right-3 top-4 z-20 flex flex-col items-center gap-2.5">
           <button
             type="button"
             onClick={() => setFacingMode((f) => (f === 'environment' ? 'user' : 'environment'))}
-            className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition"
+            className="w-10 h-10 rounded-full bg-black/45 backdrop-blur-md flex items-center justify-center cursor-pointer active:scale-90 transition"
             aria-label="Flip Camera"
             data-testid="flip-camera-btn"
           >
-            <span className="w-10 h-10 rounded-full bg-black/45 backdrop-blur-md flex items-center justify-center">
-              <RefreshCw className="w-4 h-4" />
-            </span>
-            <span className="text-[10px] font-semibold drop-shadow">{lang === 'ne' ? 'घुमाउनु' : 'Flip'}</span>
+            <RefreshCw className="w-4 h-4" />
           </button>
 
           <button
             type="button"
             onClick={handleToggleFlash}
-            className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition"
+            className={`w-10 h-10 rounded-full backdrop-blur-md flex items-center justify-center cursor-pointer active:scale-90 transition ${
+              flashOn ? 'bg-[#FFD60A] text-black' : 'bg-black/45 text-white'
+            }`}
             aria-label="Toggle Flash"
           >
-            <span
-              className={`w-10 h-10 rounded-full backdrop-blur-md flex items-center justify-center ${
-                flashOn ? 'bg-[#FFD60A] text-black' : 'bg-black/45 text-white'
-              }`}
-            >
-              <Zap className="w-4 h-4" />
-            </span>
-            <span className="text-[10px] font-semibold drop-shadow">{lang === 'ne' ? 'फ्ल्यास' : 'Flash'}</span>
+            <Zap className="w-4 h-4" />
           </button>
 
           <button
             type="button"
             onClick={() => setShowToolsTray((s) => !s)}
             data-testid="toggle-effects-tray-btn"
-            className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition"
+            className={`w-10 h-10 rounded-full backdrop-blur-md flex items-center justify-center cursor-pointer active:scale-90 transition ${
+              showToolsTray || polaroidFrame || showGrid ? 'bg-[#FE2C55] text-white' : 'bg-black/45 text-white'
+            }`}
             aria-label="Camera Tools & Frame"
           >
-            <span
-              className={`w-10 h-10 rounded-full backdrop-blur-md flex items-center justify-center ${
-                showToolsTray || polaroidFrame || showGrid ? 'bg-[#FE2C55] text-white' : 'bg-black/45 text-white'
-              }`}
-            >
-              <Sparkles className="w-4 h-4" />
-            </span>
-            <span className="text-[10px] font-semibold drop-shadow">{lang === 'ne' ? 'फ्रेम' : 'Tools'}</span>
+            <Sparkles className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Bottom Viewfinder Deck: Optional Tools Tray + 1-Tap Swipeable 4-Filter Strip + Zoom/Mode */}
+        {/* Bottom Viewfinder Deck: Optional Tools Tray + 1-Tap Swipeable Filter Strip + Zoom/Mode */}
         <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 z-20 w-full px-3">
           {boothStep !== null && (
             <div
-              className="px-4 py-1.5 rounded-full bg-white text-black text-xs font-bold shadow-lg animate-pulse"
+              className="px-4 py-1.5 rounded-full bg-black/75 backdrop-blur-md border border-white/20 text-white text-xs font-bold shadow-lg flex items-center gap-2.5"
               data-testid="booth-progress-pill"
             >
-              Booth Strip Shot {boothStep} of 4...
+              <span>{lang === 'ne' ? `फोटो ${boothStep}/4` : `Shot ${boothStep}/4`}</span>
+              <span className="flex items-center gap-1">
+                {[1, 2, 3, 4].map((dot) => (
+                  <span
+                    key={dot}
+                    className={`w-2 h-2 rounded-full transition-colors ${
+                      dot < boothStep
+                        ? 'bg-[#30D158]'
+                        : dot === boothStep
+                          ? 'bg-[#FFD60A] animate-pulse'
+                          : 'bg-white/30'
+                    }`}
+                  />
+                ))}
+              </span>
             </div>
           )}
 
@@ -924,17 +1057,12 @@ export const InstantCameraPage: React.FC = () => {
             </div>
           )}
 
-          {/* Friendly auto-fading swipe hint */}
-          {showSwipeHint && !showVintagePopup && !showToolsTray && (
-            <div className="pointer-events-none px-3 py-0.5 rounded-full bg-black/50 backdrop-blur-md text-[10px] font-medium text-white/80 tracking-wide">
-              {lang === 'ne' ? '← स्वाइप गरेर फिल्टर फेर्नुहोस् →' : '← Swipe screen for filters →'}
-            </div>
-          )}
-
-          {/* Always-Accessible 1-Tap Instants Filter Bar (Normal + 4 Filters: Vintage, Dog, Vivid, B&W) */}
+          {/* Always-Accessible 1-Tap Filter Bar (touch-pan-x isolated from viewfinder swipe) */}
           <div
-            className="flex items-center gap-1 bg-black/55 backdrop-blur-xl px-1.5 py-1 rounded-full border border-white/15 max-w-full overflow-x-auto"
+            className="flex items-center gap-1 bg-black/55 backdrop-blur-xl px-1.5 py-1 rounded-full border border-white/15 max-w-full overflow-x-auto touch-pan-x"
             data-testid="film-filter-bar"
+            onPointerDown={(e) => e.stopPropagation()}
+            onPointerUp={(e) => e.stopPropagation()}
           >
             {FILM_FILTERS.map((f) => {
               const selected = activeFilter === f.id;
@@ -942,9 +1070,12 @@ export const InstantCameraPage: React.FC = () => {
                 <button
                   key={f.id}
                   type="button"
-                  onClick={() => selectFilter(f.id)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    selectFilter(f.id);
+                  }}
                   data-testid={`filter-chip-${f.id}`}
-                  className={`px-3 py-1 rounded-full text-[11px] font-semibold shrink-0 transition cursor-pointer flex items-center gap-1 ${
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0 transition cursor-pointer flex items-center gap-1 ${
                     selected
                       ? f.id === 'vintage'
                         ? 'bg-gradient-to-r from-[#FF942E] to-[#FFD60A] text-black shadow'
@@ -959,15 +1090,16 @@ export const InstantCameraPage: React.FC = () => {
             })}
           </div>
 
-          {/* Whisper-Clean Zoom + Photo/4-Strip Bar */}
+          {/* Working Zoom + Photo/4-Strip Bar */}
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-0.5 bg-black/55 backdrop-blur-md px-1.5 py-0.5 rounded-full border border-white/15">
-              {(zoomLevels.length > 1 ? zoomLevels : [0.5, 1, 2]).map((z) => (
+              {zoomLevels.map((z) => (
                 <button
                   key={z}
                   type="button"
-                  onClick={() => setCurrentZoom(z)}
-                  className={`w-7 h-7 rounded-full text-[10px] font-semibold cursor-pointer ${
+                  data-testid={`zoom-btn-${z}`}
+                  onClick={() => void handleSelectZoom(z)}
+                  className={`w-7 h-7 rounded-full text-[10px] font-semibold cursor-pointer transition ${
                     currentZoom === z ? 'bg-white text-black' : 'text-white/75'
                   }`}
                 >
@@ -1042,27 +1174,29 @@ export const InstantCameraPage: React.FC = () => {
           type="button"
           data-testid="shutter-btn"
           aria-label="Take Photo"
-          onClick={handleShutterTap}
+          onClick={() => {
+            if (burstFiredRef.current) {
+              burstFiredRef.current = false;
+              return;
+            }
+            void handleShutterTap();
+          }}
           onPointerDown={() => {
-            if (burstDelayRef.current) clearTimeout(burstDelayRef.current);
-            if (burstTimerRef.current) clearInterval(burstTimerRef.current);
+            clearBurstTimers();
+            burstFiredRef.current = false;
+            if (cameraMode !== 'photo') return;
             burstDelayRef.current = window.setTimeout(() => {
-              burstTimerRef.current = window.setInterval(handleShutterTap, 280);
-            }, 450);
+              burstFiredRef.current = true;
+              void handleShutterTap();
+              burstTimerRef.current = window.setInterval(() => {
+                void handleShutterTap();
+              }, 280);
+            }, 480);
           }}
-          onPointerUp={() => {
-            if (burstDelayRef.current) clearTimeout(burstDelayRef.current);
-            if (burstTimerRef.current) clearInterval(burstTimerRef.current);
-          }}
-          onPointerLeave={() => {
-            if (burstDelayRef.current) clearTimeout(burstDelayRef.current);
-            if (burstTimerRef.current) clearInterval(burstTimerRef.current);
-          }}
-          onPointerCancel={() => {
-            if (burstDelayRef.current) clearTimeout(burstDelayRef.current);
-            if (burstTimerRef.current) clearInterval(burstTimerRef.current);
-          }}
-          className="w-20 h-20 rounded-full p-1.5 border-[4px] border-white flex items-center justify-center active:scale-90 transition-transform cursor-pointer shrink-0"
+          onPointerUp={clearBurstTimers}
+          onPointerLeave={clearBurstTimers}
+          onPointerCancel={clearBurstTimers}
+          className="w-20 h-20 rounded-full p-1.5 border-[4px] border-white flex items-center justify-center active:scale-90 transition-transform cursor-pointer shrink-0 touch-manipulation"
         >
           <span className="w-full h-full rounded-full bg-[#FE2C55] block shadow-inner" />
         </button>

@@ -71,7 +71,7 @@ export async function detectDogFacesFromVideo(video: HTMLVideoElement): Promise<
     const detections = await faceapi
       .detectAllFaces(
         video,
-        new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.3 })
+        new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.3 })
       )
       .withFaceLandmarks(true);
 

@@ -1,16 +1,26 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Sparkles, MessageCircle, PlayCircle, MapPin, Download } from 'lucide-react';
 import { LanguageToggle } from '../design/components';
 import { useI18n } from '../lib/i18n';
 import { WHATSAPP_NUMBER, getWhatsAppUrl } from '../lib/conciergeData';
 import { usePwaInstall } from '../lib/pwaInstall';
+import { AddToHomePopup } from './AddToHomePopup';
 
 export const SiteNavbar: React.FC = () => {
   const { lang } = useI18n();
   const location = useLocation();
   const isNe = lang === 'ne';
   const { canOneClickInstall, isInstalled, triggerInstall } = usePwaInstall();
+  const [showSafariInstallPopup, setShowSafariInstallPopup] = useState(false);
+
+  const handleInstallClick = async () => {
+    if (canOneClickInstall) {
+      const outcome = await triggerInstall();
+      if (outcome !== 'unavailable') return;
+    }
+    setShowSafariInstallPopup(true);
+  };
 
   const isWhy = location.pathname === '/why';
   const isVenues =
@@ -21,10 +31,11 @@ export const SiteNavbar: React.FC = () => {
   const waHref = getWhatsAppUrl(undefined, lang);
 
   return (
-    <header
-      className="apple-glass-nav bg-[#F5F5F7]/85 dark:bg-[#000000]/80 border-b border-black/[0.07] dark:border-white/[0.09] sticky top-0 z-30"
-      data-testid="site-navbar"
-    >
+    <>
+      <header
+        className="apple-glass-nav bg-[#F5F5F7]/85 dark:bg-[#000000]/80 border-b border-black/[0.07] dark:border-white/[0.09] sticky top-0 z-30"
+        data-testid="site-navbar"
+      >
       <div className="max-w-5xl mx-auto px-3.5 sm:px-6 py-2 sm:py-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-y-2 gap-x-2">
         {/* Brand Logo */}
         <Link
@@ -40,17 +51,18 @@ export const SiteNavbar: React.FC = () => {
           <span className="font-bold text-[15px] sm:text-[16px] tracking-[-0.02em]">WedCam</span>
         </Link>
 
-        {/* Right Actions: 1-Click Install (when supported) + WhatsApp + Language Toggle */}
-        <div className="order-2 sm:order-3 flex items-center gap-1.5 sm:gap-2 shrink-0">
-          {canOneClickInstall && !isInstalled && (
+        {/* Right Actions: Add to Home Screen (works on Chrome 1-click & Safari!) + WhatsApp + Language Toggle */}
+        <div className="order-2 sm:order-3 flex items-center gap-1 sm:gap-2 shrink-0">
+          {!isInstalled && (
             <button
               type="button"
-              onClick={() => void triggerInstall()}
+              onClick={() => void handleInstallClick()}
               data-testid="nav-install-app-btn"
-              className="min-h-[32px] sm:min-h-[34px] px-2.5 sm:px-3 rounded-full bg-[#1D1D1F] dark:bg-white text-white dark:text-[#1D1D1F] text-[11.5px] sm:text-[12.5px] font-semibold inline-flex items-center gap-1 shadow-2xs transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
+              className="min-h-[30px] sm:min-h-[34px] px-2 sm:px-3 rounded-full bg-[#1D1D1F] dark:bg-white text-white dark:text-[#1D1D1F] text-[11px] sm:text-[12.5px] font-semibold inline-flex items-center gap-1 shadow-2xs transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
             >
-              <Download className="w-3.5 h-3.5 shrink-0" />
-              <span>{isNe ? 'एप राख्नुहोस्' : 'Add App'}</span>
+              <Download className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+              <span className="sm:hidden">{isNe ? 'राख्नु' : 'App'}</span>
+              <span className="hidden sm:inline">{isNe ? 'होममा राख्नुहोस्' : 'Add App'}</span>
             </button>
           )}
           <a
@@ -58,9 +70,9 @@ export const SiteNavbar: React.FC = () => {
             target="_blank"
             rel="noopener noreferrer"
             data-testid="nav-whatsapp-link"
-            className="min-h-[32px] sm:min-h-[34px] px-2.5 sm:px-3.5 rounded-full bg-[#25D366] hover:bg-[#1FB858] text-white text-[12px] sm:text-[13px] font-semibold inline-flex items-center gap-1.5 shadow-[0_1px_3px_rgba(37,211,102,0.35)] transition active:scale-[0.98] no-underline whitespace-nowrap"
+            className="min-h-[30px] sm:min-h-[34px] px-2 sm:px-3.5 rounded-full bg-[#25D366] hover:bg-[#1FB858] text-white text-[11px] sm:text-[13px] font-semibold inline-flex items-center gap-1 sm:gap-1.5 shadow-[0_1px_3px_rgba(37,211,102,0.35)] transition active:scale-[0.98] no-underline whitespace-nowrap"
           >
-            <MessageCircle className="w-3.5 h-3.5 fill-white/20 shrink-0" />
+            <MessageCircle className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-white/20 shrink-0" />
             <span>{WHATSAPP_NUMBER}</span>
           </a>
           <LanguageToggle />
@@ -109,6 +121,14 @@ export const SiteNavbar: React.FC = () => {
           </Link>
         </nav>
       </div>
-    </header>
+      </header>
+      {showSafariInstallPopup && (
+        <AddToHomePopup
+          coupleNames="WedCam Nepal"
+          fullScreenBackdrop
+          onClose={() => setShowSafariInstallPopup(false)}
+        />
+      )}
+    </>
   );
 };

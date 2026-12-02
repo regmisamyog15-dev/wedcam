@@ -69,10 +69,11 @@ test('Wave 2 Sharp Slug URLs (/w/:slug/...) + backwards-compatible /e/:id/... ro
   await page.goto(`/w/${slug}/live`);
   await expect(page).toHaveURL(new RegExp(`/w/${slug}/live`));
 
-  // 2. Backwards-compatible legacy /e/:id/... routes still work seamlessly (before owner cookie is set)
+  // 2. Backwards-compatible legacy /e/:id/... routes still work seamlessly & preserve permanent device lock
   await page.goto(`/e/${eventId}?t=${encodeURIComponent(guestToken)}`);
   await expect(page.getByTestId('install-title')).toBeVisible();
-  await page.getByTestId('guest-name-input').fill('Binita Didi');
+  await expect(page.getByTestId('device-locked-badge')).toBeVisible();
+  await expect(page.getByTestId('guest-name-input')).toHaveValue('Binita Didi');
   await page.getByTestId('continue-camera-btn').click();
   await expect(page.getByTestId('shutter-btn')).toBeVisible();
   await page.goto(`/e/${eventId}/gallery`);

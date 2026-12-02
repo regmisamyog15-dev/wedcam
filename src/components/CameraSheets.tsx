@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useI18n } from '../lib/i18n';
-import { getStoredSession, saveStoredSession } from '../lib/session';
+import { getStoredSession, lockDeviceIdentity, saveStoredSession } from '../lib/session';
 import { uploadHdOriginalsForEvent } from '../lib/uploadEngine';
 import { ELDER_KINSHIP_CHIPS } from '../lib/elderHelper';
 
@@ -80,12 +80,13 @@ export const FallbackNameSheet: React.FC<{
 
   const saveAndClose = async (nameVal: string) => {
     const clean = nameVal.trim() || (lang === 'ne' ? 'पाहुना' : 'Wedding Guest');
-    setGuestName(clean);
+    const locked = lockDeviceIdentity(clean);
+    setGuestName(locked.displayName);
     setSaving(true);
     const existing = getStoredSession(eventId);
     const activeToken = existing?.token || '';
     let finalToken = activeToken;
-    let finalSessionId = existing?.sessionId || 'local';
+    let finalSessionId = existing?.sessionId && existing.sessionId !== 'local' ? existing.sessionId : locked.deviceId;
 
     if (activeToken) {
       try {
@@ -93,9 +94,10 @@ export const FallbackNameSheet: React.FC<{
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            display_name: clean,
+            display_name: locked.displayName,
             token: activeToken,
-            consent_face: existing?.consentFace || false
+            consent_face: existing?.consentFace || false,
+            device_id: locked.deviceId
           })
         });
         if (res.ok) {
@@ -111,7 +113,7 @@ export const FallbackNameSheet: React.FC<{
     saveStoredSession({
       eventId,
       token: finalToken,
-      displayName: clean,
+      displayName: locked.displayName,
       sessionId: finalSessionId,
       consentFace: existing?.consentFace || false
     });

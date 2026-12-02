@@ -123,34 +123,17 @@ export const CameraFilterOverlays: React.FC<{
     <>
       {filterId === 'vintage' && (
         <>
-          {/* 1. Lifted emerald-olive shadow toe (Fuji Superia / 90s disposable film) */}
-          <div className="pointer-events-none absolute inset-0 bg-[#10291F]/35 mix-blend-lighten" />
-
-          {/* 2. Creamy golden-amber highlight rolloff */}
-          <div className="pointer-events-none absolute inset-0 bg-[#FFF0D4]/28 mix-blend-multiply" />
-
-          {/* 3. Subtle warm analog corner light leak + bottom-right emulsion edge kiss */}
-          <div
-            className="pointer-events-none absolute inset-0 mix-blend-screen"
-            style={{
-              background:
-                'radial-gradient(circle at 6% 18%, rgba(255,108,28,0.28) 0%, rgba(255,160,56,0.09) 34%, transparent 62%), linear-gradient(320deg, rgba(255,130,45,0.12) 0%, transparent 32%)'
-            }}
-          />
-
-          {/* 4. Authentic 32mm f/11 plastic lens optical vignette */}
+          {/* Fast 2-layer GPU vintage grade: warm highlight kiss + corner light leak + lens vignette */}
           <div
             className="pointer-events-none absolute inset-0"
             style={{
               background:
-                'radial-gradient(circle, rgba(10,14,11,0) 44%, rgba(10,14,11,0.18) 74%, rgba(8,12,9,0.56) 100%)'
+                'radial-gradient(circle at 8% 18%, rgba(255,112,32,0.24) 0%, rgba(255,168,64,0.07) 34%, transparent 60%), radial-gradient(circle, rgba(16,40,30,0.06) 44%, rgba(10,16,12,0.18) 74%, rgba(8,12,9,0.52) 100%)'
             }}
           />
+          <div className="pointer-events-none absolute inset-0 film-grain-overlay opacity-[0.14]" />
 
-          {/* 5. Live subtle animated 35mm organic film grain */}
-          <div className="pointer-events-none absolute inset-0 film-grain-overlay opacity-[0.16] mix-blend-overlay" />
-
-          {/* 6. Authentic Glowing Triple-Layer Quartz LED Date + Time Stamp */}
+          {/* Authentic Glowing Triple-Layer Quartz LED Date + Time Stamp */}
           <div className="pointer-events-none absolute bottom-24 right-4 z-20" data-testid="retro-date-stamp">
             <QuartzLedStamp text={liveVintageStamp} />
           </div>
@@ -160,10 +143,10 @@ export const CameraFilterOverlays: React.FC<{
       {filterId === 'dog' && (
         /* Classic Snapchat subtle golden center beauty-glow */
         <div
-          className="pointer-events-none absolute inset-0 mix-blend-soft-light"
+          className="pointer-events-none absolute inset-0"
           style={{
             background:
-              'radial-gradient(circle at 50% 42%, rgba(255,232,200,0.28) 0%, rgba(255,205,160,0.08) 55%, transparent 85%)'
+              'radial-gradient(circle at 50% 42%, rgba(255,232,200,0.16) 0%, rgba(255,205,160,0.05) 55%, transparent 85%)'
           }}
         />
       )}
@@ -171,17 +154,16 @@ export const CameraFilterOverlays: React.FC<{
       {filterId === 'vivid' && (
         /* Subtle Ektar editorial polish */
         <div
-          className="pointer-events-none absolute inset-0 mix-blend-soft-light opacity-35"
+          className="pointer-events-none absolute inset-0 opacity-25"
           style={{
-            background: 'linear-gradient(160deg, rgba(255,244,225,0.18) 0%, rgba(255,180,140,0.06) 55%, rgba(15,24,48,0.22) 100%)'
+            background: 'linear-gradient(160deg, rgba(255,244,225,0.16) 0%, transparent 55%, rgba(15,24,48,0.18) 100%)'
           }}
         />
       )}
 
       {filterId === 'bw' && (
         <>
-          {/* Ilford HP5 400 matte silver-gelatin toe + rangefinder vignette + fine halide grain */}
-          <div className="pointer-events-none absolute inset-0 bg-[#141413]/28 mix-blend-lighten" />
+          {/* Ilford HP5 rangefinder vignette + static micro grain */}
           <div
             className="pointer-events-none absolute inset-0"
             style={{
@@ -189,7 +171,7 @@ export const CameraFilterOverlays: React.FC<{
                 'radial-gradient(circle, rgba(0,0,0,0) 48%, rgba(0,0,0,0.14) 76%, rgba(0,0,0,0.44) 100%)'
             }}
           />
-          <div className="pointer-events-none absolute inset-0 film-grain-overlay opacity-[0.14] mix-blend-overlay" />
+          <div className="pointer-events-none absolute inset-0 film-grain-overlay opacity-[0.12]" />
         </>
       )}
     </>

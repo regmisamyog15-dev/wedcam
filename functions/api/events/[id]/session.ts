@@ -24,14 +24,24 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return errorResponse(parsed.error.issues[0]?.message || 'Invalid session input', 400);
   }
 
-  const { display_name, token, consent_face } = parsed.data;
+  const { display_name, token, consent_face, device_id } = parsed.data;
   const verified = await verifyGuestToken(token, event.token_secret, eventId);
   if (!verified) {
     return errorResponse('Invalid or expired event token', 401, 'INVALID_TOKEN');
   }
 
-  const cleanName = display_name.trim().replace(/[<>]/g, '').slice(0, 60) || 'Guest';
-  const sessionId = verified.sid || generateId128();
+  const cleanDeviceId = device_id ? device_id.trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64) : '';
+  // Derive a constant, deterministic per-event session ID from device_id so a device keeps its
+  // locked ID forever on this event without colliding with other events.
+  const derivedSessionId = cleanDeviceId ? (await sha256Hex(`${eventId}:${cleanDeviceId}`)).slice(0, 32) : '';
+  const sessionId = verified.sid || derivedSessionId || generateId128();
+
+  // If this device already locked a session row on this event, preserve its locked display_name
+  const existingRow = await env.DB.prepare('SELECT display_name FROM sessions WHERE id = ? AND event_id = ?')
+    .bind(sessionId, eventId)
+    .first<{ display_name: string }>();
+
+  const cleanName = existingRow?.display_name || display_name.trim().replace(/[<>]/g, '').slice(0, 60) || 'Guest';
   const exp = Date.parse(event.expires_at) || Date.now() + 30 * 86400 * 1000;
 
   const installToken = await signGuestToken(
@@ -52,7 +62,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
      VALUES (?, ?, ?, ?, ?, 0, ?)
      ON CONFLICT(id) DO UPDATE SET
        token_hash = excluded.token_hash,
-       display_name = excluded.display_name,
        consent_face = excluded.consent_face`
   )
     .bind(sessionId, eventId, tokenHash, cleanName, consent_face ? 1 : 0, nowIso)

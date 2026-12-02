@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Camera, Download, ChevronRight, Volume2, Square, FolderPlus } from 'lucide-react';
+import { Camera, Download, ChevronRight, Volume2, Square, FolderPlus, Lock } from 'lucide-react';
 import { GlassBar, GlassCard, PrimaryButton, LanguageToggle, StateBanner, AppleBackButton } from '../design/components';
 import { useI18n } from '../lib/i18n';
 import { AddToHomeBanner, AddToHomePopup } from '../components/AddToHomePopup';
@@ -8,7 +8,11 @@ import { ELDER_KINSHIP_CHIPS, speakVoiceGuide, stopVoiceGuide } from '../lib/eld
 import { importGalleryFilesToQueue } from '../lib/cameraCapture';
 import {
   absorbUrlTokens,
+  getLockedDeviceIdentity,
+  getShortDeviceTag,
   getStoredSession,
+  lockDeviceIdentity,
+  LockedDeviceIdentity,
   saveStoredSession,
   updateManifestLink,
   isStandaloneMode
@@ -31,7 +35,8 @@ export const GuestInstallPage: React.FC = () => {
     couple_names: string;
     gallery_state: 'collecting' | 'published';
   } | null>(null);
-  const [guestName, setGuestName] = useState('');
+  const [lockedProfile, setLockedProfile] = useState<LockedDeviceIdentity | null>(() => getLockedDeviceIdentity());
+  const [guestName, setGuestName] = useState(() => getLockedDeviceIdentity()?.displayName || '');
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -68,11 +73,16 @@ export const GuestInstallPage: React.FC = () => {
 
   useEffect(() => {
     if (!eventId) return;
-    const { token: urlOrStoredToken, restoredName } = absorbUrlTokens(eventId);
+    const { token: urlOrStoredToken, restoredName, lockedProfile: locked } = absorbUrlTokens(eventId);
     setToken(urlOrStoredToken);
-    if (restoredName) setGuestName(restoredName);
+    if (locked) {
+      setLockedProfile(locked);
+      setGuestName(locked.displayName);
+    } else if (restoredName) {
+      setGuestName(restoredName);
+    }
     updateManifestLink(eventId, urlOrStoredToken);
-    if (isStandaloneMode() && restoredName) {
+    if (isStandaloneMode() && (locked?.displayName || restoredName)) {
       navigate(`/w/${eventId}/camera`, { replace: true });
       return;
     }
@@ -90,7 +100,7 @@ export const GuestInstallPage: React.FC = () => {
           setToken(data.session.token);
           updateManifestLink(eventId, data.session.token);
         }
-        if (data.session?.name && !restoredName) {
+        if (!locked && data.session?.name && !restoredName) {
           setGuestName(data.session.name);
         }
       })
@@ -98,7 +108,12 @@ export const GuestInstallPage: React.FC = () => {
       .finally(() => setLoading(false));
   }, [eventId, navigate]);
 
-  const syncSessionInBackground = (effectiveName: string, activeToken: string, consentFace: boolean) => {
+  const syncSessionInBackground = (
+    effectiveName: string,
+    activeToken: string,
+    consentFace: boolean,
+    deviceId: string
+  ) => {
     if (!activeToken) return;
     fetch(`/api/events/${eventId}/session`, {
       method: 'POST',
@@ -106,7 +121,8 @@ export const GuestInstallPage: React.FC = () => {
       body: JSON.stringify({
         display_name: effectiveName,
         token: activeToken,
-        consent_face: consentFace
+        consent_face: consentFace,
+        device_id: deviceId
       })
     })
       .then(async (res) => {
@@ -133,71 +149,41 @@ export const GuestInstallPage: React.FC = () => {
   };
 
   const handleSaveNameAndProceed = async (goDirectToCamera: boolean, nameOverride?: string) => {
-    const effectiveName = (nameOverride ?? guestName).trim() || (lang === 'ne' ? 'पाहुना' : 'Wedding Guest');
-    if (!guestName.trim()) setGuestName(effectiveName);
+    const rawName = (nameOverride ?? guestName).trim() || (lang === 'ne' ? 'पाहुना' : 'Wedding Guest');
+    // Permanently lock device identity (immutable once set!)
+    const locked = lockDeviceIdentity(rawName);
+    setLockedProfile(locked);
+    setGuestName(locked.displayName);
 
     const existing = getStoredSession(eventId);
     const activeToken = token || existing?.token || '';
 
-    // Save local session immediately so navigation & camera open in 0ms with zero network wait!
+    // Save local session immediately so navigation & Add-to-Home open in 0ms!
     saveStoredSession({
       eventId,
       token: activeToken,
-      displayName: effectiveName,
-      sessionId: existing?.sessionId || 'local',
+      displayName: locked.displayName,
+      sessionId: existing?.sessionId && existing.sessionId !== 'local' ? existing.sessionId : locked.deviceId,
       consentFace: existing?.consentFace || false
     });
+    syncSessionInBackground(locked.displayName, activeToken, existing?.consentFace || false, locked.deviceId);
 
     if (goDirectToCamera) {
       if (isHandheldDevice()) prewarmCameraStream('environment');
-      syncSessionInBackground(effectiveName, activeToken, existing?.consentFace || false);
       navigate(`/w/${eventId}/camera`);
       return;
     }
 
-    // Direct 1-click native Add to Home Screen if browser supports it
+    // Direct 1-click native Add to Home Screen if browser supports beforeinstallprompt (Chrome/Android/Edge)
     if (canOneClickInstall) {
-      syncSessionInBackground(effectiveName, activeToken, existing?.consentFace || false);
       const outcome = await triggerInstall();
       if (outcome !== 'unavailable') return;
     }
 
-    // Otherwise sync install token for dynamic iOS manifest & open floating-arrow popup + voice
-    setSaving(true);
-    try {
-      if (activeToken) {
-        const res = await fetch(`/api/events/${eventId}/session`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            display_name: effectiveName,
-            token: activeToken,
-            consent_face: existing?.consentFace || false
-          })
-        });
-        if (res.ok) {
-          const data = (await res.json()) as {
-            install_token: string;
-            display_name: string;
-            session_id: string;
-            consent_face: boolean;
-          };
-          saveStoredSession({
-            eventId,
-            token: data.install_token,
-            displayName: data.display_name,
-            sessionId: data.session_id,
-            consentFace: data.consent_face
-          });
-          setToken(data.install_token);
-          updateManifestLink(eventId, data.install_token);
-        }
-      }
-      setShowAddHomePopup(true);
-      void speakVoiceGuide(lang, undefined, 'addhome');
-    } finally {
-      setSaving(false);
-    }
+    // On Safari / iOS: open ultra-fast visual Add-to-Home popup in 0ms (manifest already updating in background)
+    setSaving(false);
+    setShowAddHomePopup(true);
+    void speakVoiceGuide(lang, undefined, 'addhome');
   };
 
   const handleDirectGalleryUpload = async (files: FileList | null) => {
@@ -267,46 +253,81 @@ export const GuestInstallPage: React.FC = () => {
                 {t('installTitle')}
               </h1>
               <p className="text-[13px] text-[#86868B]">
-                {lang === 'ne' ? 'आफ्नो नाम लेख्नुहोस् वा समूह छान्नुहोस्' : 'Enter your name or choose your group'}
+                {lockedProfile
+                  ? lang === 'ne'
+                    ? 'यो डिभाइसमा तपाईंको नाम सुरक्षित रूपमा लक भएको छ'
+                    : 'Your identity is permanently locked to this device'
+                  : lang === 'ne'
+                    ? 'आफ्नो नाम लेख्नुहोस् वा समूह छान्नुहोस्'
+                    : 'Enter your name or choose your group'}
               </p>
             </div>
 
-            {/* Name Input + 1-Tap Relation Chips */}
+            {/* Name Input (or Permanently Locked Device Identity Card) */}
             <div className="space-y-2.5">
-              <input
-                id="guest-name-input"
-                data-testid="guest-name-input"
-                type="text"
-                value={guestName}
-                onChange={(e) => setGuestName(e.target.value)}
-                placeholder={t('yourNamePlaceholder')}
-                className="w-full min-h-[48px] px-4 rounded-[14px] bg-[#F5F5F7] dark:bg-[#2C2C2E] text-[15px] focus:outline-none focus:ring-2 focus:ring-[#0071E3]"
-              />
-              <div
-                className="flex flex-wrap justify-center gap-1.5"
-                data-testid="elder-kinship-chips"
-              >
-                {ELDER_KINSHIP_CHIPS.map((chip) => {
-                  const chipVal = lang === 'ne' ? chip.valueNe : chip.valueEn;
-                  const active = guestName === chipVal;
-                  return (
-                    <button
-                      key={chip.id}
-                      type="button"
-                      data-testid={`kinship-chip-${chip.id}`}
-                      onClick={() => setGuestName(chipVal)}
-                      className={`min-h-[34px] px-3 rounded-full text-[12px] font-semibold flex items-center gap-1 transition cursor-pointer ${
-                        active
-                          ? 'bg-[#0071E3] text-white shadow-xs'
-                          : 'bg-[#F5F5F7] dark:bg-[#2C2C2E] text-[#6E6E73] dark:text-[#A1A1A6]'
-                      }`}
-                    >
-                      <span>{chip.emoji}</span>
-                      <span>{lang === 'ne' ? chip.ne : chip.en}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              {lockedProfile ? (
+                <div
+                  data-testid="device-locked-badge"
+                  className="rounded-[16px] bg-[#F5F5F7] dark:bg-[#2C2C2E] border border-emerald-500/30 px-4 py-3 flex items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-8 h-8 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                      <Lock className="w-4 h-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <input
+                        id="guest-name-input"
+                        data-testid="guest-name-input"
+                        type="text"
+                        value={lockedProfile.displayName}
+                        readOnly
+                        aria-readonly="true"
+                        className="w-full bg-transparent text-[15px] font-bold text-[#1D1D1F] dark:text-[#F5F5F7] focus:outline-none truncate cursor-default"
+                      />
+                      <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                        {lang === 'ne' ? 'डिभाइस लक' : 'Locked to device'} · ID {getShortDeviceTag(lockedProfile.deviceId)}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <input
+                    id="guest-name-input"
+                    data-testid="guest-name-input"
+                    type="text"
+                    value={guestName}
+                    onChange={(e) => setGuestName(e.target.value)}
+                    placeholder={t('yourNamePlaceholder')}
+                    className="w-full min-h-[48px] px-4 rounded-[14px] bg-[#F5F5F7] dark:bg-[#2C2C2E] text-[15px] focus:outline-none focus:ring-2 focus:ring-[#0071E3]"
+                  />
+                  <div
+                    className="flex flex-wrap justify-center gap-1.5"
+                    data-testid="elder-kinship-chips"
+                  >
+                    {ELDER_KINSHIP_CHIPS.map((chip) => {
+                      const chipVal = lang === 'ne' ? chip.valueNe : chip.valueEn;
+                      const active = guestName === chipVal;
+                      return (
+                        <button
+                          key={chip.id}
+                          type="button"
+                          data-testid={`kinship-chip-${chip.id}`}
+                          onClick={() => setGuestName(chipVal)}
+                          className={`min-h-[34px] px-3 rounded-full text-[12px] font-semibold flex items-center gap-1 transition cursor-pointer ${
+                            active
+                              ? 'bg-[#0071E3] text-white shadow-xs'
+                              : 'bg-[#F5F5F7] dark:bg-[#2C2C2E] text-[#6E6E73] dark:text-[#A1A1A6]'
+                          }`}
+                        >
+                          <span>{chip.emoji}</span>
+                          <span>{lang === 'ne' ? chip.ne : chip.en}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
             </div>
 
             {/* Clean Primary Actions: Instant Start Camera + Direct 1-Click Add to Home Screen */}
