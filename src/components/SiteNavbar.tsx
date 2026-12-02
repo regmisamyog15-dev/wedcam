@@ -1,14 +1,16 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Sparkles, MessageCircle, PlayCircle, MapPin } from 'lucide-react';
+import { Sparkles, MessageCircle, PlayCircle, MapPin, Download } from 'lucide-react';
 import { LanguageToggle } from '../design/components';
 import { useI18n } from '../lib/i18n';
 import { WHATSAPP_NUMBER, getWhatsAppUrl } from '../lib/conciergeData';
+import { usePwaInstall } from '../lib/pwaInstall';
 
 export const SiteNavbar: React.FC = () => {
   const { lang } = useI18n();
   const location = useLocation();
   const isNe = lang === 'ne';
+  const { canOneClickInstall, isInstalled, triggerInstall } = usePwaInstall();
 
   const isWhy = location.pathname === '/why';
   const isVenues =
@@ -31,15 +33,26 @@ export const SiteNavbar: React.FC = () => {
           className="order-1 flex items-center gap-2 shrink-0 no-underline text-[#1D1D1F] dark:text-[#F5F5F7] group"
         >
           <img
-            src="/icons/icon-192.png"
+            src="/icons/icon-192.png?v=2"
             alt="WedCam"
             className="w-7 h-7 rounded-[8px] shadow-2xs transition-transform group-hover:scale-[1.03]"
           />
           <span className="font-bold text-[15px] sm:text-[16px] tracking-[-0.02em]">WedCam</span>
         </Link>
 
-        {/* Right Actions: Prominent WhatsApp + Language Toggle */}
+        {/* Right Actions: 1-Click Install (when supported) + WhatsApp + Language Toggle */}
         <div className="order-2 sm:order-3 flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {canOneClickInstall && !isInstalled && (
+            <button
+              type="button"
+              onClick={() => void triggerInstall()}
+              data-testid="nav-install-app-btn"
+              className="min-h-[32px] sm:min-h-[34px] px-2.5 sm:px-3 rounded-full bg-[#1D1D1F] dark:bg-white text-white dark:text-[#1D1D1F] text-[11.5px] sm:text-[12.5px] font-semibold inline-flex items-center gap-1 shadow-2xs transition active:scale-[0.98] cursor-pointer whitespace-nowrap"
+            >
+              <Download className="w-3.5 h-3.5 shrink-0" />
+              <span>{isNe ? 'एप राख्नुहोस्' : 'Add App'}</span>
+            </button>
+          )}
           <a
             href={waHref}
             target="_blank"

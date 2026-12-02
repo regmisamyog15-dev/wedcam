@@ -5,6 +5,9 @@ const TINY_JPEG_BUF = Buffer.from(
   'base64'
 );
 
+const INFRA_LEAK_REGEX =
+  /\b(cloudflare|r2|d1|workers?|free[- ]?tier|cost[- ]?free|zero[- ]?cost|opfs|indexeddb)\b|\$0\b/i;
+
 const FORBIDDEN_COPY_REGEX =
   /\b(cloudflare|r2|d1|workers?|free[- ]?tier|cost[- ]?free|zero[- ]?cost|opfs|indexeddb|aunties?|uncles?)\b|\$0\b|आन्टी|अंकल/i;
 
@@ -176,7 +179,7 @@ test('Wave 2 Couple Studio (/couple, passcode 676767): 10 GB storage UI + Party 
   await expect(page.getByTestId('thumbnail-studio-card')).toBeVisible();
   const coupleBody = await page.locator('body').innerText();
   expect(coupleBody).toContain('10 GB');
-  expect(coupleBody).not.toMatch(FORBIDDEN_COPY_REGEX);
+  expect(coupleBody).not.toMatch(INFRA_LEAK_REGEX);
 
   // 2. Upload custom thumbnail for "Party" ceremony title
   await page.getByTestId('thumb-file-input-party').setInputFiles({

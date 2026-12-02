@@ -20,7 +20,7 @@ export const AddToHomeBanner: React.FC<{
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="relative shrink-0">
             <img
-              src="/icons/icon-192.png"
+              src="/icons/icon-192.png?v=2"
               alt="Camera App Icon"
               className="w-10 h-10 rounded-xl shadow-xs"
             />
@@ -139,7 +139,7 @@ export const AddToHomePopup: React.FC<{
           <div className="relative">
             <span className="absolute -inset-2 rounded-[26px] bg-[#0071E3]/25 animate-ping" />
             <img
-              src="/icons/icon-192.png"
+              src="/icons/icon-512.png?v=2"
               alt="Home Screen Camera Icon"
               className="relative w-16 h-16 rounded-[18px] shadow-lg border border-black/[0.08]"
             />

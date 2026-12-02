@@ -777,6 +777,15 @@ export const GuestGalleryPage: React.FC = () => {
                 >
                   <Trash2 className="w-3.5 h-3.5" /> {t('deleteMyData')}
                 </button>
+                <span className="text-black/15 dark:text-white/15">•</span>
+                <button
+                  type="button"
+                  onClick={() => navigate('/couple')}
+                  data-testid="footer-couple-admin-link"
+                  className="min-h-[36px] px-3 rounded-full text-[#6E6E73] dark:text-[#A1A1A6] hover:text-[#1C1C1E] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08] font-medium cursor-pointer transition"
+                >
+                  {lang === 'ne' ? 'जोडी एडमिन' : 'Couple Admin'}
+                </button>
               </div>
               {showHelp && <GuestFaqCard />}
             </div>

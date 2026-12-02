@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import QRCode from 'qrcode';
 import {
   Camera,
@@ -10,7 +10,9 @@ import {
   RotateCcw,
   SlidersHorizontal,
   Sparkles,
-  HelpCircle
+  HelpCircle,
+  Images,
+  ShieldCheck
 } from 'lucide-react';
 import { GlassCard, PrimaryButton } from '../design/components';
 import { SiteNavbar } from '../components/SiteNavbar';
@@ -18,6 +20,19 @@ import { SiteFooter } from '../components/SiteFooter';
 import { WedCamConcierge } from '../components/WedCamConcierge';
 import { GuestFaqCard } from '../components/GuestFaqCard';
 import { HostPitchDeckCard } from '../components/HostPitchDeckCard';
+import { useI18n } from '../lib/i18n';
+
+interface FeaturedWeddingEvent {
+  id: string;
+  slug: string | null;
+  route_key: string;
+  name: string;
+  couple_names: string;
+  event_date: string;
+  gallery_state: 'collecting' | 'published';
+  photo_count: number;
+  guest_token: string;
+}
 
 interface CreatedEventResponse {
   event: {
@@ -52,6 +67,8 @@ function getCleanOwnerUrl(item: CreatedEventResponse): string {
 
 export const CreateEventPage: React.FC = () => {
   const navigate = useNavigate();
+  const { lang } = useI18n();
+  const isNe = lang === 'ne';
   const [coupleNames, setCoupleNames] = useState('Aarav & Sita');
   const [customTitle, setCustomTitle] = useState('');
   const [eventDate, setEventDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -61,6 +78,7 @@ export const CreateEventPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<CreatedEventResponse | null>(null);
+  const [featuredEvent, setFeaturedEvent] = useState<FeaturedWeddingEvent | null>(null);
   const [recentEvents, setRecentEvents] = useState<CreatedEventResponse[]>(() => {
     try {
       const raw = localStorage.getItem(RECENT_EVENTS_KEY);
@@ -73,6 +91,27 @@ export const CreateEventPage: React.FC = () => {
   const [copiedOwner, setCopiedOwner] = useState(false);
 
   const effectiveEventName = customTitle.trim() || `${coupleNames.trim() || 'Wedding'} Reception`;
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/events/featured')
+      .then((res) =>
+        res.ok
+          ? (res.json() as Promise<{ event: FeaturedWeddingEvent | null }>)
+          : Promise.resolve({ event: null })
+      )
+      .then((data) => {
+        if (active && data.event) {
+          setFeaturedEvent(data.event);
+        }
+      })
+      .catch(() => {
+        // Non-blocking: home page works fine even when offline
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (created) {
@@ -130,6 +169,92 @@ export const CreateEventPage: React.FC = () => {
                 Create a private QR wedding camera in seconds. Guests scan on their phone — no app store, no login.
               </p>
             </div>
+
+            {featuredEvent && (
+              <GlassCard
+                data-testid="active-wedding-card"
+                className="p-5 space-y-4 border-[#C97A63]/25 bg-gradient-to-b from-white to-[#FAF8F5] dark:from-[#1C1C1E] dark:to-[#161618]"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-0.5 min-w-0">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#C97A63]">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#34C759]" />
+                      {isNe ? 'यस साइटको सक्रिय विवाह' : 'Active Wedding on This Site'}
+                    </span>
+                    <h2 className="text-[20px] font-bold tracking-[-0.02em] truncate">
+                      {featuredEvent.couple_names}
+                    </h2>
+                    <p className="text-[12px] text-[#86868B]">
+                      {featuredEvent.event_date} •{' '}
+                      {isNe
+                        ? `${featuredEvent.photo_count} पल सेयर गरियो`
+                        : `${featuredEvent.photo_count} ${featuredEvent.photo_count === 1 ? 'moment' : 'moments'} shared`}
+                    </p>
+                  </div>
+                  <span
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0 ${
+                      featuredEvent.gallery_state === 'published'
+                        ? 'bg-[#34C759]/15 text-[#248A3D] dark:text-[#30D158]'
+                        : 'bg-[#0071E3]/12 text-[#0071E3] dark:text-[#2997FF]'
+                    }`}
+                  >
+                    {featuredEvent.gallery_state === 'published'
+                      ? isNe
+                        ? 'लाइभ एल्बम'
+                        : 'Live Album'
+                      : isNe
+                        ? 'संकलन हुँदैछ'
+                        : 'Collecting'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <PrimaryButton
+                    type="button"
+                    variant="accent"
+                    data-testid="join-active-album-btn"
+                    onClick={() =>
+                      navigate(
+                        `/w/${featuredEvent.route_key}/album?t=${encodeURIComponent(featuredEvent.guest_token)}`
+                      )
+                    }
+                    className="w-full min-h-[44px] text-[14px]"
+                  >
+                    <Images className="w-4 h-4 shrink-0" />
+                    <span>{isNe ? 'विवाह एल्बम खोल्नुहोस्' : 'Open Wedding Album'}</span>
+                  </PrimaryButton>
+
+                  <PrimaryButton
+                    type="button"
+                    variant="secondary"
+                    data-testid="join-active-camera-btn"
+                    onClick={() =>
+                      navigate(
+                        `/w/${featuredEvent.route_key}?t=${encodeURIComponent(featuredEvent.guest_token)}`
+                      )
+                    }
+                    className="w-full min-h-[44px] text-[14px]"
+                  >
+                    <Camera className="w-4 h-4 shrink-0" />
+                    <span>{isNe ? 'क्यामेरा खोल्नुहोस्' : 'Open Camera'}</span>
+                  </PrimaryButton>
+                </div>
+
+                <div className="pt-2 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between text-[12px]">
+                  <span className="text-[#86868B]">
+                    {isNe ? 'बेहुला–बेहुली हुनुहुन्छ?' : 'Are you the couple?'}
+                  </span>
+                  <Link
+                    to="/couple"
+                    data-testid="active-wedding-couple-admin-link"
+                    className="inline-flex items-center gap-1 font-semibold text-[#0071E3] dark:text-[#2997FF] hover:underline no-underline"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <span>{isNe ? 'जोडी एडमिन' : 'Couple Admin'}</span>
+                  </Link>
+                </div>
+              </GlassCard>
+            )}
 
             {error && (
               <div className="p-3.5 rounded-2xl bg-[#FF3B30]/10 text-[#D70015] text-sm text-center">

@@ -34,8 +34,8 @@ test('Navbar, Floating AI Concierge, /ask page, and /why AI Voice Visual Explain
   await expect(navbar.locator('a[href="/admin"], a[href="/couple"]')).toHaveCount(0);
   await expect(navbar).not.toContainText(/admin/i);
 
-  // Couple Studio stays discreetly in page footer
-  await expect(page.locator('a[href="/couple"]')).toHaveCount(1);
+  // Couple Admin stays discreetly in page footer (never in navbar)
+  await expect(page.getByTestId('footer-couple-studio-link')).toBeVisible();
 
   // Zero forbidden copy on Home
   const homeText = await page.locator('body').innerText();

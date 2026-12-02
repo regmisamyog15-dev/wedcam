@@ -10,21 +10,53 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
-      manifest: false, // We serve dynamic per-event manifests at /api/events/:id/manifest.webmanifest
+      manifest: false, // Dynamic per-event manifests served at /api/events/:id/manifest.webmanifest
       workbox: {
         skipWaiting: true,
         clientsClaim: true,
         cleanupOutdatedCaches: true,
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,bin,json,mp3}'],
+        // Precache ONLY the lightweight core app + Instant Camera shell (<450 KB instead of 5.3 MB!)
+        // Heavy optional assets (face-api 1.3MB, heic2any 1.3MB, MP3 voiceovers, ML models, SEO/admin routes)
+        // are cached on-demand via runtimeCaching below so first load & camera launch are instant!
+        globPatterns: ['index.html', 'assets/index-*.{js,css}', 'icons/icon-*.png', 'icons/icon.svg'],
+        globIgnores: ['**/face-api*', '**/heic2any*', 'audio/**', 'models/**'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
-        maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         runtimeCaching: [
+          {
+            urlPattern: /^\/assets\/.+\.(?:js|css)$/,
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'lazy-app-chunks',
+              cacheableResponse: { statuses: [200] },
+              expiration: { maxEntries: 40, maxAgeSeconds: 86400 * 30 }
+            }
+          },
+          {
+            urlPattern: /^\/audio\/.+\.mp3$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'voice-guides-mp3',
+              cacheableResponse: { statuses: [200] },
+              expiration: { maxEntries: 20, maxAgeSeconds: 86400 * 30 }
+            }
+          },
+          {
+            urlPattern: /^\/models\/.+/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'ar-lens-models',
+              cacheableResponse: { statuses: [200] },
+              expiration: { maxEntries: 10, maxAgeSeconds: 86400 * 30 }
+            }
+          },
           {
             urlPattern: /^\/api\/tts/,
             handler: 'CacheFirst',
             options: {
               cacheName: 'voice-guides',
+              cacheableResponse: { statuses: [200] },
               expiration: { maxEntries: 6, maxAgeSeconds: 86400 * 30 }
             }
           },

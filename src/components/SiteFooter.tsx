@@ -40,14 +40,14 @@ export const SiteFooter: React.FC<{ compact?: boolean }> = ({ compact = false })
         </Link>
       </div>
 
-      {/* Subtle Utility & Couple Studio Links */}
+      {/* Subtle Utility & Couple Admin Links */}
       <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
         <Link
           to="/couple"
           data-testid="footer-couple-studio-link"
-          className="hover:text-[#1D1D1F] dark:hover:text-white transition no-underline"
+          className="font-semibold text-[#424245] dark:text-[#D1D1D6] hover:text-[#0071E3] dark:hover:text-[#2997FF] transition no-underline"
         >
-          {isNe ? 'कपल स्टुडियो' : 'Couple Studio'}
+          {isNe ? 'जोडी एडमिन' : 'Couple Admin'}
         </Link>
         <span aria-hidden="true">•</span>
         <Link

@@ -46,6 +46,8 @@ import { isHandheldDevice } from '../lib/deviceDetect';
 import { HandheldCameraGate } from '../components/HandheldCameraGate';
 import { VoiceGuidePill } from '../components/VoiceGuidePill';
 import { CameraFilterOverlays, QuartzLedStamp } from '../components/CameraFilterOverlays';
+import { acquireFastCameraStream, consumePrewarmedStream } from '../lib/cameraPrewarm';
+import { preloadGalleryPage } from '../App';
 
 export const InstantCameraPage: React.FC = () => {
   const { eventId = '' } = useParams<{ eventId: string }>();
@@ -323,41 +325,36 @@ export const InstantCameraPage: React.FC = () => {
       setCameraError('Camera API unavailable');
       return;
     }
-    const tiers = [
-      { width: { ideal: 4032 }, height: { ideal: 3024 } },
-      { width: { ideal: 3840 }, height: { ideal: 2160 } },
-      { width: { ideal: 1920 }, height: { ideal: 1080 } },
-      {}
-    ];
-    for (const res of tiers) {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          audio: false,
-          video: { facingMode: { ideal: facingMode }, ...res }
-        });
-        streamRef.current = stream;
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play().catch(() => {});
-        }
-        const track = stream.getVideoTracks()[0];
-        const caps = (track?.getCapabilities ? track.getCapabilities() : {}) as Record<string, any>;
-        setTorchAvailable(!!caps.torch);
-        if (caps.zoom) {
-          const chips = [0.5, 1, 2].filter((z) => z >= (caps.zoom.min || 1) && z <= (caps.zoom.max || 1));
-          setZoomLevels(chips.length > 0 ? chips : [1]);
-        }
-        return;
-      } catch {
-        /* next */
-      }
+
+    // 1. Hand off already-warmed stream in 0ms if booted on GuestInstallPage, else fast single-shot acquisition
+    const stream =
+      (await consumePrewarmedStream(facingMode)) || (await acquireFastCameraStream(facingMode));
+
+    if (!stream) {
+      setCameraError('Camera permission denied or no camera available');
+      return;
     }
-    setCameraError('Camera permission denied or no camera available');
+
+    streamRef.current = stream;
+    if (videoRef.current) {
+      videoRef.current.srcObject = stream;
+      await videoRef.current.play().catch(() => {});
+    }
+    const track = stream.getVideoTracks()[0];
+    const caps = (track?.getCapabilities ? track.getCapabilities() : {}) as Record<string, any>;
+    setTorchAvailable(!!caps.torch);
+    if (caps.zoom) {
+      const chips = [0.5, 1, 2].filter((z) => z >= (caps.zoom.min || 1) && z <= (caps.zoom.max || 1));
+      setZoomLevels(chips.length > 0 ? chips : [1]);
+    }
   }, [facingMode, canUseCamera]);
 
   useEffect(() => {
     startCamera();
+    // Preload Gallery chunk quietly during idle time so switching to Album is instant
+    const idleTimer = window.setTimeout(() => preloadGalleryPage(), 1200);
     return () => {
+      window.clearTimeout(idleTimer);
       streamRef.current?.getTracks().forEach((tr) => tr.stop());
     };
   }, [startCamera]);

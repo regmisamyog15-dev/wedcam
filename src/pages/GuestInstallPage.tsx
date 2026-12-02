@@ -13,17 +13,17 @@ import {
   updateManifestLink,
   isStandaloneMode
 } from '../lib/session';
-
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
-}
+import { usePwaInstall } from '../lib/pwaInstall';
+import { prewarmCameraIfAlreadyPermitted, prewarmCameraStream } from '../lib/cameraPrewarm';
+import { isHandheldDevice } from '../lib/deviceDetect';
+import { preloadGalleryPage } from '../App';
 
 export const GuestInstallPage: React.FC = () => {
   const { eventId = '' } = useParams<{ eventId: string }>();
   const navigate = useNavigate();
   const { lang, t } = useI18n();
   const quickGalleryInputRef = useRef<HTMLInputElement | null>(null);
+  const { canOneClickInstall, isInstalled, triggerInstall } = usePwaInstall();
 
   const [eventInfo, setEventInfo] = useState<{
     id: string;
@@ -37,7 +37,6 @@ export const GuestInstallPage: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [uploadingQuick, setUploadingQuick] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showAddHomePopup, setShowAddHomePopup] = useState(false);
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [voiceState, setVoiceState] = useState<'idle' | 'loading' | 'playing'>('idle');
@@ -45,6 +44,15 @@ export const GuestInstallPage: React.FC = () => {
   useEffect(() => {
     return () => stopVoiceGuide();
   }, [lang]);
+
+  // Silently pre-warm camera hardware if already permitted + preload gallery chunk in idle time
+  useEffect(() => {
+    if (isHandheldDevice()) {
+      void prewarmCameraIfAlreadyPermitted('environment');
+    }
+    const idleId = window.setTimeout(() => preloadGalleryPage(), 900);
+    return () => window.clearTimeout(idleId);
+  }, []);
 
   const handleToggleVoice = async () => {
     if (voiceState !== 'idle') {
@@ -57,15 +65,6 @@ export const GuestInstallPage: React.FC = () => {
     if (mode === 'unavailable') setVoiceState('idle');
     else setVoiceState('playing');
   };
-
-  useEffect(() => {
-    const handler = (e: Event) => {
-      e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
-    };
-    window.addEventListener('beforeinstallprompt', handler);
-    return () => window.removeEventListener('beforeinstallprompt', handler);
-  }, []);
 
   useEffect(() => {
     if (!eventId) return;
@@ -99,13 +98,73 @@ export const GuestInstallPage: React.FC = () => {
       .finally(() => setLoading(false));
   }, [eventId, navigate]);
 
+  const syncSessionInBackground = (effectiveName: string, activeToken: string, consentFace: boolean) => {
+    if (!activeToken) return;
+    fetch(`/api/events/${eventId}/session`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        display_name: effectiveName,
+        token: activeToken,
+        consent_face: consentFace
+      })
+    })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          install_token: string;
+          display_name: string;
+          session_id: string;
+          consent_face: boolean;
+        };
+        saveStoredSession({
+          eventId,
+          token: data.install_token,
+          displayName: data.display_name,
+          sessionId: data.session_id,
+          consentFace: data.consent_face
+        });
+        setToken(data.install_token);
+        updateManifestLink(eventId, data.install_token);
+      })
+      .catch(() => {
+        /* keep local session if offline */
+      });
+  };
+
   const handleSaveNameAndProceed = async (goDirectToCamera: boolean, nameOverride?: string) => {
     const effectiveName = (nameOverride ?? guestName).trim() || (lang === 'ne' ? 'पाहुना' : 'Wedding Guest');
     if (!guestName.trim()) setGuestName(effectiveName);
+
+    const existing = getStoredSession(eventId);
+    const activeToken = token || existing?.token || '';
+
+    // Save local session immediately so navigation & camera open in 0ms with zero network wait!
+    saveStoredSession({
+      eventId,
+      token: activeToken,
+      displayName: effectiveName,
+      sessionId: existing?.sessionId || 'local',
+      consentFace: existing?.consentFace || false
+    });
+
+    if (goDirectToCamera) {
+      if (isHandheldDevice()) prewarmCameraStream('environment');
+      syncSessionInBackground(effectiveName, activeToken, existing?.consentFace || false);
+      navigate(`/w/${eventId}/camera`);
+      return;
+    }
+
+    // Direct 1-click native Add to Home Screen if browser supports it
+    if (canOneClickInstall) {
+      syncSessionInBackground(effectiveName, activeToken, existing?.consentFace || false);
+      const outcome = await triggerInstall();
+      if (outcome !== 'unavailable') return;
+    }
+
+    // Otherwise sync install token for dynamic iOS manifest & open floating-arrow popup + voice
     setSaving(true);
     try {
-      const existing = getStoredSession(eventId);
-      const activeToken = token || existing?.token || '';
       if (activeToken) {
         const res = await fetch(`/api/events/${eventId}/session`, {
           method: 'POST',
@@ -133,25 +192,9 @@ export const GuestInstallPage: React.FC = () => {
           setToken(data.install_token);
           updateManifestLink(eventId, data.install_token);
         }
-      } else {
-        saveStoredSession({
-          eventId,
-          token: '',
-          displayName: effectiveName,
-          sessionId: existing?.sessionId || 'local',
-          consentFace: false
-        });
       }
-
-      if (goDirectToCamera) {
-        navigate(`/w/${eventId}/camera`);
-      } else if (deferredPrompt) {
-        await deferredPrompt.prompt();
-      } else {
-        setShowAddHomePopup(true);
-        // Play Nepali/English audio directly from the user's tap so phones never block audio!
-        void speakVoiceGuide(lang, undefined, 'addhome');
-      }
+      setShowAddHomePopup(true);
+      void speakVoiceGuide(lang, undefined, 'addhome');
     } finally {
       setSaving(false);
     }
@@ -214,8 +257,8 @@ export const GuestInstallPage: React.FC = () => {
         ) : (
           <GlassCard className="space-y-6 p-6">
             <div className="text-center space-y-2">
-              <div className="w-16 h-16 mx-auto rounded-[18px] overflow-hidden shadow-xs border border-black/[0.08]">
-                <img src="/icons/icon-512.png" alt="Wedding Camera Icon" className="w-full h-full object-cover" />
+              <div className="w-[72px] h-[72px] mx-auto rounded-[20px] overflow-hidden shadow-md border border-black/[0.08] dark:border-white/[0.12]">
+                <img src="/icons/icon-512.png?v=2" alt="WedCam App Icon" className="w-full h-full object-cover" />
               </div>
               <p className="text-[11px] font-semibold uppercase tracking-wider text-[#0071E3] dark:text-[#2997FF] pt-1">
                 {eventInfo?.name}
@@ -266,12 +309,15 @@ export const GuestInstallPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Clean Primary Action: Start Taking Photos */}
+            {/* Clean Primary Actions: Instant Start Camera + Direct 1-Click Add to Home Screen */}
             <div className="space-y-2.5">
               <PrimaryButton
                 type="button"
                 variant="accent"
                 disabled={saving}
+                onPointerDown={() => {
+                  if (isHandheldDevice()) prewarmCameraStream('environment');
+                }}
                 onClick={() => handleSaveNameAndProceed(true)}
                 className="w-full"
                 data-testid={showAddHomePopup ? 'continue-camera-btn-bg' : 'continue-camera-btn'}
@@ -279,6 +325,28 @@ export const GuestInstallPage: React.FC = () => {
                 <Camera className="w-5 h-5" />
                 <span>{lang === 'ne' ? 'फोटो खिच्न सुरु गर्नुहोस्' : 'Start Taking Photos'}</span>
               </PrimaryButton>
+
+              {!isInstalled && (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => handleSaveNameAndProceed(false)}
+                  data-testid="install-app-btn"
+                  className="w-full min-h-[48px] px-4 rounded-[14px] bg-[#1C1C1E] dark:bg-white text-white dark:text-[#1C1C1E] font-semibold text-[14px] flex items-center justify-center gap-2 shadow-xs hover:opacity-95 active:scale-[0.99] transition cursor-pointer"
+                >
+                  <img src="/icons/icon-192.png?v=2" alt="" className="w-5 h-5 rounded-[6px] shrink-0" />
+                  <Download className="w-4 h-4 shrink-0" />
+                  <span>
+                    {canOneClickInstall
+                      ? lang === 'ne'
+                        ? '१-ट्यापमा होम स्क्रिनमा राख्नुहोस्'
+                        : 'Add to Home Screen (1-Click)'
+                      : lang === 'ne'
+                        ? 'होम स्क्रिनमा राख्नुहोस्'
+                        : 'Add to Home Screen'}
+                  </span>
+                </button>
+              )}
 
               <input
                 ref={quickGalleryInputRef}
@@ -289,13 +357,13 @@ export const GuestInstallPage: React.FC = () => {
                 onChange={(e) => handleDirectGalleryUpload(e.target.files)}
               />
 
-              <div className={`grid gap-2 ${!isStandaloneMode() ? 'grid-cols-2' : 'grid-cols-1'}`}>
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   disabled={uploadingQuick}
                   onClick={() => quickGalleryInputRef.current?.click()}
                   data-testid="quick-auntie-upload-btn"
-                  className="min-h-[44px] px-3 rounded-[14px] bg-[#34C759]/15 hover:bg-[#34C759]/25 text-[#248A3D] dark:text-[#30D158] font-semibold text-[13px] flex items-center justify-center gap-1.5 transition cursor-pointer"
+                  className="min-h-[42px] px-3 rounded-[14px] bg-[#34C759]/15 hover:bg-[#34C759]/25 text-[#248A3D] dark:text-[#30D158] font-semibold text-[13px] flex items-center justify-center gap-1.5 transition cursor-pointer"
                 >
                   <FolderPlus className="w-4 h-4 shrink-0" />
                   <span className="truncate">
@@ -309,32 +377,30 @@ export const GuestInstallPage: React.FC = () => {
                   </span>
                 </button>
 
-                {!isStandaloneMode() && (
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => handleSaveNameAndProceed(false)}
-                    data-testid="install-app-btn"
-                    className="min-h-[44px] px-3 rounded-[14px] bg-black/[0.06] dark:bg-white/[0.1] hover:bg-black/[0.1] font-semibold text-[13px] flex items-center justify-center gap-1.5 transition cursor-pointer"
-                  >
-                    <Download className="w-4 h-4 shrink-0" />
-                    <span className="truncate">{lang === 'ne' ? 'होम स्क्रिनमा' : 'Add to Home'}</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => navigate(`/w/${eventId}/album`)}
+                  className="min-h-[42px] px-3 rounded-[14px] bg-black/[0.05] dark:bg-white/[0.08] hover:bg-black/[0.09] text-[13px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] flex items-center justify-center gap-1 cursor-pointer transition"
+                  data-testid="view-gallery-link"
+                >
+                  <span className="truncate">{t('mainGallery')}</span>
+                  <ChevronRight className="w-4 h-4 shrink-0" />
+                </button>
               </div>
-
-              <button
-                type="button"
-                onClick={() => navigate(`/w/${eventId}/album`)}
-                className="w-full min-h-[38px] text-[13px] font-semibold text-[#0071E3] dark:text-[#2997FF] hover:underline flex items-center justify-center gap-1 cursor-pointer pt-0.5"
-                data-testid="view-gallery-link"
-              >
-                <span>{t('mainGallery')}</span>
-                <ChevronRight className="w-4 h-4" />
-              </button>
             </div>
           </GlassCard>
         )}
+
+        <footer className="pt-5 text-center">
+          <button
+            type="button"
+            onClick={() => navigate('/couple')}
+            data-testid="footer-couple-admin-link"
+            className="text-[12px] font-medium text-[#86868B] hover:text-[#1D1D1F] dark:hover:text-white transition cursor-pointer"
+          >
+            {lang === 'ne' ? 'जोडी एडमिन' : 'Couple Admin'}
+          </button>
+        </footer>
       </main>
 
       {/* Non-blocking Floating Add-to-Home Prompt Bar */}

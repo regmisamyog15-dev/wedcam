@@ -141,7 +141,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     'Path=/',
     'HttpOnly',
     'SameSite=Lax',
-    `Max-Age=${7 * 86400}`
+    `Max-Age=${30 * 86400}`
   ];
   if (url.protocol === 'https:') cookieAttrs.push('Secure');
 
@@ -157,6 +157,18 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     200,
     { 'Set-Cookie': cookieAttrs.join('; ') }
   );
+};
+
+export const onRequestPost: PagesFunction<Env> = async (context) => {
+  const { request } = context;
+  const body = (await request.json().catch(() => ({}))) as { action?: string };
+  if (body.action === 'logout') {
+    const url = new URL(request.url);
+    const clearAttrs = ['wc_admin_session=', 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=0'];
+    if (url.protocol === 'https:') clearAttrs.push('Secure');
+    return jsonResponse({ logged_out: true }, 200, { 'Set-Cookie': clearAttrs.join('; ') });
+  }
+  return errorResponse('Unsupported action', 400);
 };
 
 export const onRequestPatch: PagesFunction<Env> = async (context) => {

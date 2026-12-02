@@ -1,17 +1,113 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#1E1C1A" />
-      <stop offset="100%" stop-color="#0E0D0C" />
+    <!-- Full-bleed rich obsidian velvet background (iOS & Android apply native squircle masks) -->
+    <radialGradient id="bg" cx="35%" cy="22%" r="85%">
+      <stop offset="0%" stop-color="#292320" />
+      <stop offset="55%" stop-color="#151211" />
+      <stop offset="100%" stop-color="#090808" />
+    </radialGradient>
+
+    <!-- Brushed champagne rose-gold camera body gradient -->
+    <linearGradient id="bodyGold" x1="12%" y1="10%" x2="88%" y2="90%">
+      <stop offset="0%" stop-color="#FCE2CC" />
+      <stop offset="35%" stop-color="#E2A487" />
+      <stop offset="72%" stop-color="#C2745A" />
+      <stop offset="100%" stop-color="#874836" />
     </linearGradient>
-    <linearGradient id="rose" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#E0947D" />
-      <stop offset="100%" stop-color="#C97A63" />
+
+    <!-- Inner camera chassis matte charcoal -->
+    <linearGradient id="chassis" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#24201E" />
+      <stop offset="100%" stop-color="#12100F" />
     </linearGradient>
+
+    <!-- Precision metallic lens barrel ring -->
+    <linearGradient id="lensRing" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#FFF4EA" />
+      <stop offset="40%" stop-color="#DFB195" />
+      <stop offset="80%" stop-color="#9A5C49" />
+      <stop offset="100%" stop-color="#F2C8AD" />
+    </linearGradient>
+
+    <!-- Multi-coated optical glass depth -->
+    <radialGradient id="glass" cx="38%" cy="34%" r="68%">
+      <stop offset="0%" stop-color="#364C6E" />
+      <stop offset="38%" stop-color="#172034" />
+      <stop offset="75%" stop-color="#0D101B" />
+      <stop offset="100%" stop-color="#05060A" />
+    </radialGradient>
+
+    <!-- Warm emerald/amber optical coating reflection -->
+    <radialGradient id="coating" cx="68%" cy="70%" r="48%">
+      <stop offset="0%" stop-color="#38D9C0" stop-opacity="0.45" />
+      <stop offset="50%" stop-color="#F4A261" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#000000" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Soft ambient gold glow behind camera -->
+    <radialGradient id="ambientGlow" cx="50%" cy="52%" r="46%">
+      <stop offset="0%" stop-color="#E59876" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#E59876" stop-opacity="0" />
+    </radialGradient>
+
+    <filter id="softShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000000" flood-opacity="0.6" />
+    </filter>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)" />
-  <path d="M188 136l20-28h96l20 28h52c26.5 0 48 21.5 48 48v176c0 26.5-21.5 48-48 48H136c-26.5 0-48-21.5-48-48V184c0-26.5 21.5-48 48-48h52z" fill="none" stroke="url(#rose)" stroke-width="24" stroke-linejoin="round"/>
-  <circle cx="256" cy="268" r="72" fill="none" stroke="#FAF9F6" stroke-width="24"/>
-  <circle cx="256" cy="268" r="32" fill="url(#rose)"/>
-  <circle cx="364" cy="196" r="14" fill="#FAF9F6"/>
+
+  <!-- Full-bleed background -->
+  <rect width="512" height="512" fill="url(#bg)" />
+  <circle cx="256" cy="264" r="220" fill="url(#ambientGlow)" />
+
+  <!-- Subtle outer luxury hairline frame -->
+  <rect x="26" y="26" width="460" height="460" rx="96" fill="none" stroke="url(#bodyGold)" stroke-opacity="0.16" stroke-width="2" />
+
+  <!-- Camera Body Group -->
+  <g filter="url(#softShadow)">
+    <!-- Shutter button nub on top-left -->
+    <rect x="122" y="132" width="42" height="18" rx="7" fill="url(#bodyGold)" />
+
+    <!-- Sculpted Leica-inspired camera silhouette -->
+    <path
+      d="M196 146 L216 116 C221 109 229 105 238 105 L274 105 C283 105 291 109 296 116 L316 146 L380 146 C408 146 430 168 430 196 L430 352 C430 380 408 402 380 402 L132 402 C104 402 82 380 82 352 L82 196 C82 168 104 146 132 146 Z"
+      fill="url(#chassis)"
+      stroke="url(#bodyGold)"
+      stroke-width="11"
+      stroke-linejoin="round"
+    />
+
+    <!-- Subtle top metal shoulder plate highlight -->
+    <path
+      d="M116 156 L396 156"
+      stroke="#FFF3E8"
+      stroke-opacity="0.22"
+      stroke-width="3"
+      stroke-linecap="round"
+    />
+
+    <!-- Champagne flash / viewfinder jewel -->
+    <circle cx="372" cy="196" r="13" fill="url(#bodyGold)" />
+    <circle cx="369" cy="193" r="4" fill="#FFF8F0" opacity="0.85" />
+
+    <!-- Precision Optical Lens Assembly -->
+    <circle cx="256" cy="274" r="96" fill="#0B0A0A" stroke="url(#lensRing)" stroke-width="11" />
+    <circle cx="256" cy="274" r="76" fill="url(#glass)" stroke="#332E2D" stroke-width="3" />
+    <circle cx="256" cy="274" r="74" fill="url(#coating)" />
+
+    <!-- Inner aperture ring -->
+    <circle cx="256" cy="274" r="42" fill="#070910" stroke="#7A8BA8" stroke-opacity="0.35" stroke-width="2" />
+    <circle cx="256" cy="274" r="18" fill="#020306" />
+
+    <!-- Crisp optical glass specular reflections -->
+    <ellipse cx="228" cy="242" rx="22" ry="12" transform="rotate(-32 228 242)" fill="#FFFFFF" opacity="0.52" />
+    <circle cx="284" cy="302" r="7" fill="#7BF1D8" opacity="0.55" />
+    <circle cx="212" cy="254" r="5" fill="#FFFFFF" opacity="0.72" />
+  </g>
+
+  <!-- Subtle champagne wedding star glint -->
+  <path
+    d="M398 94 L403 111 L420 116 L403 121 L398 138 L393 121 L376 116 L393 111 Z"
+    fill="#FCE2CC"
+    opacity="0.92"
+  />
 </svg>
