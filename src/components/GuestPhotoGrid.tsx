@@ -10,6 +10,7 @@ export const GuestPhotoGrid: React.FC<{
   guestName?: string;
   localThumbs?: Record<string, string>;
   likedIds?: Set<string>;
+  popularRankMap?: Record<string, number>;
   tab: 'main' | 'my' | 'family' | 'blessings';
   selectMode: boolean;
   selectedIds: Set<string>;
@@ -24,6 +25,7 @@ export const GuestPhotoGrid: React.FC<{
   guestName,
   localThumbs,
   likedIds,
+  popularRankMap,
   tab,
   selectMode,
   selectedIds,
@@ -85,6 +87,23 @@ export const GuestPhotoGrid: React.FC<{
                   isLoaded ? 'opacity-100' : 'opacity-0'
                 }`}
               />
+            )}
+
+            {/* Top-Left Popular Leaderboard Crown Badge (#1, #2, #3) */}
+            {popularRankMap && popularRankMap[p.id] && (
+              <div
+                data-testid={`popular-rank-badge-${popularRankMap[p.id]}`}
+                className={`absolute top-2 left-2 z-10 px-2 py-0.5 rounded-full text-[10px] font-extrabold shadow-md backdrop-blur-md flex items-center gap-1 ${
+                  popularRankMap[p.id] === 1
+                    ? 'bg-gradient-to-r from-amber-400 to-yellow-300 text-black'
+                    : popularRankMap[p.id] === 2
+                      ? 'bg-neutral-200/95 text-neutral-900'
+                      : 'bg-amber-700/90 text-white'
+                }`}
+              >
+                <span>{popularRankMap[p.id] === 1 ? '👑' : popularRankMap[p.id] === 2 ? '🥈' : '🥉'}</span>
+                <span>#{popularRankMap[p.id]}</span>
+              </div>
             )}
 
             {/* Top-Right Own-Photo Delete / Multi-Select Control (locked after 7 days) */}

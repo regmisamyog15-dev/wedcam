@@ -12,6 +12,7 @@ import {
   Frame,
   ChevronRight,
   Sparkles,
+  Heart,
   X
 } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
@@ -110,6 +111,8 @@ export const InstantCameraPage: React.FC = () => {
   });
   const [dogModelReady, setDogModelReady] = useState(false);
   const [dogFaceDetected, setDogFaceDetected] = useState(false);
+  const [showSeeLikesHook, setShowSeeLikesHook] = useState(false);
+  const prevUploadedRef = useRef<number>(0);
 
   const selectFilter = useCallback(
     (nextId: FilmFilterId, opts?: { silentToast?: boolean }) => {
@@ -504,7 +507,19 @@ export const InstantCameraPage: React.FC = () => {
   };
 
   const pendingCount = photos.filter((p) => p.state !== 'uploaded').length;
+  const uploadedCount = photos.filter((p) => p.state === 'uploaded').length;
   const failedCount = photos.filter((p) => p.state === 'failed').length;
+
+  // Show a glowing "See your likes here" hook right after a shot finishes uploading
+  useEffect(() => {
+    if (uploadedCount > prevUploadedRef.current) {
+      prevUploadedRef.current = uploadedCount;
+      setShowSeeLikesHook(true);
+      const tId = window.setTimeout(() => setShowSeeLikesHook(false), 7000);
+      return () => window.clearTimeout(tId);
+    }
+    prevUploadedRef.current = uploadedCount;
+  }, [uploadedCount]);
   const uploadingCount = photos.filter((p) => p.state === 'uploading').length;
   const hdPending = photos.filter((p) => p.hdState === 'pending' || p.hdState === 'failed');
   const hdTotalMB = Math.round((hdPending.reduce((a, p) => a + (p.originalSize || 0), 0) / 1048576) * 10) / 10;
@@ -693,6 +708,39 @@ export const InstantCameraPage: React.FC = () => {
                 {lang === 'ne' ? 'सेल्फी' : 'Selfie'}
               </button>
             )}
+          </div>
+        )}
+
+        {/* Post-Upload Glowing "See Your Likes Here" Hook Pill */}
+        {showSeeLikesHook && !showVintagePopup && !showToolsTray && (
+          <div
+            data-testid="camera-see-likes-hook"
+            className="absolute top-4 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-5.5rem)] max-w-xs"
+          >
+            <div className="rounded-full bg-black/82 backdrop-blur-xl border border-rose-400/45 pl-2 pr-2.5 py-1.5 shadow-2xl flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => navigate(`/w/${eventId}/album?view=my-likes`)}
+                className="flex items-center gap-2 min-w-0 text-left cursor-pointer flex-1"
+              >
+                <span className="relative w-7 h-7 rounded-full bg-gradient-to-tr from-[#FE2C55] to-[#FF9500] flex items-center justify-center shrink-0 shadow-[0_0_12px_rgba(254,44,85,0.85)] animate-pulse">
+                  <Heart className="w-3.5 h-3.5 fill-white text-white" />
+                </span>
+                <span className="text-[11px] font-bold text-white leading-tight truncate">
+                  {lang === 'ne'
+                    ? 'यहाँ हजुरको फोटोमा आएको लाइकहरू हेर्न सकिन्छ →'
+                    : 'Photo live! See your likes here →'}
+                </span>
+              </button>
+              <button
+                type="button"
+                aria-label="Dismiss likes prompt"
+                onClick={() => setShowSeeLikesHook(false)}
+                className="w-5 h-5 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/75 shrink-0 cursor-pointer"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
           </div>
         )}
 

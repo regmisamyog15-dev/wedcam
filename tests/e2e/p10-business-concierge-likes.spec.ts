@@ -213,6 +213,32 @@ test('Like/Heart toggle on photos + Eternal Blessings (0->1->0->1, never 2) & Au
   await expect(page.getByTestId(`heart-btn-${firstPhotoId}`)).toHaveAttribute('data-liked', 'true');
   await expect(page.getByTestId(`heart-btn-${firstPhotoId}`)).toContainText('1');
 
+  // 3b. Verify Glowing Likes Circle ("See your likes here") + Most Popular Leaderboard (#1 Crown) + Nepali copy
+  await expect(page.getByTestId('your-likes-glow-btn')).toBeVisible();
+  await expect(page.getByTestId('your-likes-count')).toHaveText('1');
+  await page.getByTestId('most-popular-btn').click();
+  await expect(page.getByTestId('popular-rank-badge-1')).toBeVisible();
+  await page.getByTestId('your-likes-glow-btn').click();
+
+  // Verify live New Like notification toast when another guest likes our photo
+  await request.post(`/api/events/${eventId}/guestbook`, {
+    headers: { 'Content-Type': 'application/json', 'X-Guest-Token': guestToken },
+    data: { action: 'heart', photo_id: firstPhotoId, delta: 1 }
+  });
+  await page.reload();
+  await expect(page.getByTestId('new-like-toast')).toBeVisible();
+  await expect(page.getByTestId('your-likes-count')).toHaveText('2');
+  // Toggle Nepali to confirm exact Nepali prompt text, then switch back to English for downstream assertions
+  await page.getByRole('button', { name: 'Toggle language' }).click();
+  await expect(page.getByTestId('your-likes-glow-btn')).toContainText('यहाँ हजुरको फोटोमा आएको लाइकहरू हेर्न सकिन्छ');
+  await page.getByRole('button', { name: 'Toggle language' }).click();
+  // Reset extra simulated heart so downstream Reel assertion sees 1 cleanly
+  await request.post(`/api/events/${eventId}/guestbook`, {
+    headers: { 'Content-Type': 'application/json', 'X-Guest-Token': guestToken },
+    data: { action: 'heart', photo_id: firstPhotoId, delta: -1 }
+  });
+  await page.reload();
+
   // 4. Verify prominent Auntie Reel CTA opens TikTok Reel cleanly
   const auntieReelCta = page.getByTestId('auntie-reel-cta-btn');
   await expect(auntieReelCta).toBeVisible();

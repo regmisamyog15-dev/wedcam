@@ -35,6 +35,7 @@ import { RecentStoriesStrip } from '../components/RecentStoriesStrip';
 import { VoiceGuidePill } from '../components/VoiceGuidePill';
 import { TikTokPhotoFeed } from '../components/TikTokPhotoFeed';
 import { MediaThumbnail } from '../components/ThumbnailStudioCard';
+import { EngagementHooksBar, NewLikeNotificationToast } from '../components/EngagementHooksBar';
 
 export const GuestGalleryPage: React.FC = () => {
   const { eventId = '' } = useParams<{ eventId: string }>();
@@ -48,7 +49,24 @@ export const GuestGalleryPage: React.FC = () => {
   const [photos, setPhotos] = useState<GalleryPhoto[]>([]);
   const [uploaders, setUploaders] = useState<string[]>([]);
   const [selectedUploader, setSelectedUploader] = useState('ALL');
-  const [selectedMoment, setSelectedMoment] = useState<'ALL' | 'MINE' | 'Party' | 'Mehendi' | 'Swayamvar' | 'Reception'>('ALL');
+  const [selectedMoment, setSelectedMoment] = useState<'ALL' | 'MINE' | 'Party' | 'Mehendi' | 'Swayamvar' | 'Reception'>(() => {
+    try {
+      const v = new URLSearchParams(window.location.search).get('view');
+      return v === 'my-likes' ? 'MINE' : 'ALL';
+    } catch {
+      return 'ALL';
+    }
+  });
+  const [sortBy, setSortBy] = useState<'recent' | 'popular'>(() => {
+    try {
+      const v = new URLSearchParams(window.location.search).get('view');
+      return v === 'popular' || v === 'my-likes' ? 'popular' : 'recent';
+    } catch {
+      return 'recent';
+    }
+  });
+  const [newLikesToastDelta, setNewLikesToastDelta] = useState(0);
+  const [unreadLikesCount, setUnreadLikesCount] = useState(0);
   const [ceremonyThumbs, setCeremonyThumbs] = useState<MediaThumbnail[]>([]);
   const [token, setToken] = useState('');
   const [guestName, setGuestName] = useState('');
@@ -263,6 +281,62 @@ export const GuestGalleryPage: React.FC = () => {
 
   const myUploadsCount = useMemo(() => photos.filter((p) => p.is_mine).length, [photos]);
   const myDeletableCount = useMemo(() => photos.filter((p) => canGuestDeletePhoto(p)).length, [photos]);
+  const myTotalLikes = useMemo(
+    () => photos.filter((p) => p.is_mine).reduce((sum, p) => sum + (p.hearts || 0), 0),
+    [photos]
+  );
+
+  // Detect new likes received on this guest's uploads (0 storage bytes, lightweight visibility-aware check)
+  useEffect(() => {
+    if (!eventId || myUploadsCount === 0) return;
+    const key = `wc_seen_likes_${eventId}`;
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw === null) {
+        localStorage.setItem(key, String(myTotalLikes));
+        return;
+      }
+      const prev = parseInt(raw, 10) || 0;
+      if (myTotalLikes > prev) {
+        const delta = myTotalLikes - prev;
+        setUnreadLikesCount((u) => Math.max(u, delta));
+        setNewLikesToastDelta(delta);
+        try {
+          navigator.vibrate?.(12);
+        } catch {
+          /* ignore */
+        }
+        const tId = window.setTimeout(() => setNewLikesToastDelta(0), 5500);
+        return () => window.clearTimeout(tId);
+      } else if (myTotalLikes < prev) {
+        localStorage.setItem(key, String(myTotalLikes));
+      }
+    } catch {
+      /* ignore storage restrictions */
+    }
+  }, [eventId, myUploadsCount, myTotalLikes]);
+
+  // Lightweight 25s visibility-gated poll ONLY when guest has uploads and tab is active
+  useEffect(() => {
+    if (!eventId || myUploadsCount === 0) return;
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void loadGallery(true);
+      }
+    }, 25000);
+    return () => window.clearInterval(id);
+  }, [eventId, myUploadsCount, loadGallery]);
+
+  const markLikesSeen = useCallback(() => {
+    if (!eventId) return;
+    setUnreadLikesCount(0);
+    setNewLikesToastDelta(0);
+    try {
+      localStorage.setItem(`wc_seen_likes_${eventId}`, String(myTotalLikes));
+    } catch {
+      /* ignore */
+    }
+  }, [eventId, myTotalLikes]);
 
   const localThumbMap = useMemo(() => {
     const map: Record<string, string> = {};
@@ -361,17 +435,39 @@ export const GuestGalleryPage: React.FC = () => {
     let base = photos;
     if (selectedMoment === 'MINE') base = base.filter((p) => p.is_mine);
     else if (selectedMoment !== 'ALL') base = base.filter((p) => (p.moment || 'Reception') === selectedMoment);
-    if (tab === 'main') return selectedUploader === 'ALL' ? base : base.filter((p) => p.uploader_name === selectedUploader);
-    if (tab === 'my') {
+    let filtered = base;
+    if (tab === 'main') {
+      filtered = selectedUploader === 'ALL' ? base : base.filter((p) => p.uploader_name === selectedUploader);
+    } else if (tab === 'my') {
       if (mySelfieEmbeddings.length === 0) return [];
       const matched = matchEmbeddingAgainstFaces(mySelfieEmbeddings, eventFaces, 0.58);
-      return base.filter((p) => matched.has(p.id) && !excludedMyPhotoIds.has(p.id));
+      filtered = base.filter((p) => matched.has(p.id) && !excludedMyPhotoIds.has(p.id));
+    } else {
+      const prof = familyProfiles.find((fp) => fp.id === activeProfileId) || familyProfiles[0];
+      if (!prof) return [];
+      const matched = matchEmbeddingAgainstFaces([new Int8Array(prof.embedding)], eventFaces, 0.58);
+      filtered = base.filter((p) => matched.has(p.id));
     }
-    const prof = familyProfiles.find((fp) => fp.id === activeProfileId) || familyProfiles[0];
-    if (!prof) return [];
-    const matched = matchEmbeddingAgainstFaces([new Int8Array(prof.embedding)], eventFaces, 0.58);
-    return base.filter((p) => matched.has(p.id));
-  }, [tab, photos, selectedMoment, selectedUploader, mySelfieEmbeddings, eventFaces, excludedMyPhotoIds, familyProfiles, activeProfileId]);
+    if (sortBy === 'popular') {
+      return [...filtered].sort((a, b) => (b.hearts || 0) - (a.hearts || 0));
+    }
+    return filtered;
+  }, [tab, photos, selectedMoment, selectedUploader, sortBy, mySelfieEmbeddings, eventFaces, excludedMyPhotoIds, familyProfiles, activeProfileId]);
+
+  const popularLeaderboard = useMemo(() => {
+    const sorted = [...photos]
+      .filter((p) => (p.hearts || 0) > 0)
+      .sort((a, b) => (b.hearts || 0) - (a.hearts || 0));
+    const rankMap: Record<string, number> = {};
+    sorted.slice(0, 3).forEach((p, idx) => {
+      rankMap[p.id] = idx + 1;
+    });
+    return {
+      rankMap,
+      topHearts: sorted[0]?.hearts || 0,
+      isTopOneMine: Boolean(sorted[0]?.is_mine)
+    };
+  }, [photos]);
 
   const activeViewerPhoto = viewerIndex !== null ? displayedPhotos[viewerIndex] || null : null;
   const ceremonyThumbMap = useMemo(() => {
@@ -395,6 +491,17 @@ export const GuestGalleryPage: React.FC = () => {
 
   return (
     <div className="min-h-dvh flex flex-col bg-[#F2F2F7] dark:bg-[#000000] text-[#1C1C1E] dark:text-white pb-24">
+      <NewLikeNotificationToast
+        delta={newLikesToastDelta}
+        totalLikes={myTotalLikes}
+        onViewMyLikes={() => {
+          markLikesSeen();
+          setTab('main');
+          setSelectedMoment('MINE');
+          setSortBy('popular');
+        }}
+        onDismiss={markLikesSeen}
+      />
       <GlassBar className="px-3 sm:px-4 py-2.5 flex items-center justify-between gap-1.5 sticky top-0 z-20">
         <div className="flex items-center gap-1.5 min-w-0">
           <AppleBackButton to="/" label="Home" />
@@ -597,7 +704,33 @@ export const GuestGalleryPage: React.FC = () => {
                     </div>
                   </button>
 
-                  <GuestPhotoGrid photos={displayedPhotos} token={token} guestName={guestName} localThumbs={localThumbMap} likedIds={likedPhotoIds} tab={tab} selectMode={selectMode} selectedIds={selectedDeleteIds} onToggleSelect={(id) => setSelectedDeleteIds((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; })} onOpenViewer={setViewerIndex} onHeart={handleHeartPhoto} onNotMe={(id) => setExcludedMyPhotoIds((s) => new Set(s).add(id))} onDeleteSingle={handleDeleteSingle} />
+                  {/* Glowing Circle "See Your Likes Here" + Most Popular Uploads Hooks */}
+                  {tab === 'main' && (
+                    <EngagementHooksBar
+                      myUploadsCount={myUploadsCount}
+                      myTotalLikes={myTotalLikes}
+                      unreadLikes={unreadLikesCount}
+                      isPopularActive={sortBy === 'popular' && selectedMoment !== 'MINE'}
+                      isMyLikesActive={selectedMoment === 'MINE' && sortBy === 'popular'}
+                      topPhotoHearts={popularLeaderboard.topHearts}
+                      isTopOneMine={popularLeaderboard.isTopOneMine}
+                      onClickYourLikes={() => {
+                        markLikesSeen();
+                        setSelectedMoment('MINE');
+                        setSortBy('popular');
+                      }}
+                      onTogglePopular={() => {
+                        if (sortBy === 'popular' && selectedMoment !== 'MINE') {
+                          setSortBy('recent');
+                        } else {
+                          setSelectedMoment('ALL');
+                          setSortBy('popular');
+                        }
+                      }}
+                    />
+                  )}
+
+                  <GuestPhotoGrid photos={displayedPhotos} token={token} guestName={guestName} localThumbs={localThumbMap} likedIds={likedPhotoIds} popularRankMap={sortBy === 'popular' ? popularLeaderboard.rankMap : undefined} tab={tab} selectMode={selectMode} selectedIds={selectedDeleteIds} onToggleSelect={(id) => setSelectedDeleteIds((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; })} onOpenViewer={setViewerIndex} onHeart={handleHeartPhoto} onNotMe={(id) => setExcludedMyPhotoIds((s) => new Set(s).add(id))} onDeleteSingle={handleDeleteSingle} />
                 </>
               )
             )}
