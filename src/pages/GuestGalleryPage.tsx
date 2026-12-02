@@ -776,6 +776,14 @@ export const GuestGalleryPage: React.FC = () => {
                   type="button"
                   data-testid="delete-my-uploads-btn"
                   onClick={async () => {
+                    if (
+                      !window.confirm(
+                        lang === 'ne'
+                          ? 'तपाईंले अपलोड गरेका सबै फोटो मेटिन्छन्। पक्का हो?'
+                          : 'Delete ALL photos you uploaded? This cannot be undone.'
+                      )
+                    )
+                      return;
                     const delRes = await fetch(`/api/events/${eventId}/photos`, {
                       method: 'DELETE',
                       headers: { 'Content-Type': 'application/json', 'X-Guest-Token': token },
