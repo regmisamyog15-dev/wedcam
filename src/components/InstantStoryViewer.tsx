@@ -15,6 +15,7 @@ export interface StorySlide {
   statusLabel: 'uploaded' | 'uploading' | 'offline' | 'failed';
   hdDone?: boolean;
   isMine: boolean;
+  canDelete?: boolean;
   hearts?: number;
 }
 
@@ -120,7 +121,7 @@ export const InstantStoryViewer: React.FC<{
         </div>
 
         <div className="flex items-center gap-2">
-          {current.isMine && onDeleteSlide && (
+          {(current.canDelete ?? current.isMine) && onDeleteSlide && (
             confirmDelete ? (
               <button
                 type="button"

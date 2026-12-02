@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { UserPlus, X, Download, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
-import { GalleryPhoto } from './GallerySections';
+import { UserPlus, X, Download, ChevronLeft, ChevronRight, Trash2, Lock } from 'lucide-react';
+import { GalleryPhoto, canGuestDeletePhoto } from './GallerySections';
 import { useI18n } from '../lib/i18n';
 import { buildPhotoFileUrl } from '../lib/session';
 
@@ -50,7 +50,21 @@ export const FullscreenPhotoViewer: React.FC<{
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {photo.is_mine && onDeletePhoto && (
+          {photo.is_mine && !canGuestDeletePhoto(photo) && (
+            <span
+              data-testid="viewer-delete-locked-badge"
+              title={
+                lang === 'ne'
+                  ? '७ दिनपछि फोटो जोडीको एल्बममा स्थायी रूपमा सुरक्षित हुन्छ'
+                  : 'Preserved permanently after 7 days'
+              }
+              className="min-h-[36px] px-3 rounded-full bg-white/10 text-white/75 text-xs font-medium flex items-center gap-1.5"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              <span>{lang === 'ne' ? 'सुरक्षित' : 'Archived'}</span>
+            </span>
+          )}
+          {canGuestDeletePhoto(photo) && onDeletePhoto && (
             confirmDelete ? (
               <button
                 type="button"

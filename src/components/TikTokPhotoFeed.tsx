@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Heart, Download, Share2, Trash2, ChevronUp, Grid2X2, Plus } from 'lucide-react';
-import { GalleryPhoto } from './GallerySections';
+import { GalleryPhoto, canGuestDeletePhoto } from './GallerySections';
 import { useI18n } from '../lib/i18n';
 import { VoiceGuidePill } from './VoiceGuidePill';
 import { buildPhotoFileUrl } from '../lib/session';
@@ -214,8 +214,8 @@ export const TikTokPhotoFeed: React.FC<{
                     </span>
                   </button>
 
-                  {/* Delete Own Upload */}
-                  {photo.is_mine && (
+                  {/* Delete Own Upload (locked after 7 days) */}
+                  {canGuestDeletePhoto(photo) && (
                     isConfirming ? (
                       <button
                         type="button"

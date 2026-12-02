@@ -12,8 +12,19 @@ const DeletePhotosSchema = z.object({
   uploader_name: z.string().max(60).optional()
 });
 
+export const GUEST_DELETE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000; // Guests may delete own uploads for 7 days only
+
 function normalizeGuestName(name: string): string {
   return name.replace(/&amp;/g, '&').trim();
+}
+
+export function isWithinGuestDeleteWindow(
+  p: Pick<PhotoRow, 'created_at' | 'captured_at'>,
+  nowMs = Date.now()
+): boolean {
+  const ts = Date.parse(p.created_at || p.captured_at || '');
+  if (!Number.isFinite(ts)) return true;
+  return nowMs - ts <= GUEST_DELETE_WINDOW_MS;
 }
 
 function isPhotoOwnedByGuest(p: PhotoRow, guestSid: string, guestName: string): boolean {
@@ -93,12 +104,15 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     photos = res.results || [];
   }
 
+  const nowMs = Date.now();
   const uploaderSet = new Set<string>();
   const enrichedPhotos = photos.map((p) => {
     uploaderSet.add(p.uploader_name);
+    const isMine = isPhotoOwnedByGuest(p, guestSid, guestName);
     return {
       ...p,
-      is_mine: isPhotoOwnedByGuest(p, guestSid, guestName)
+      is_mine: isMine,
+      can_delete: isMine && isWithinGuestDeleteWindow(p, nowMs)
     };
   });
 
@@ -141,6 +155,8 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
   const guestName = normalizeGuestName(verifiedGuest.name || body.uploader_name || '');
   const guestSid = verifiedGuest.sid || '';
 
+  const nowMs = Date.now();
+
   if (body.photo_id) {
     const p = await env.DB.prepare('SELECT * FROM photos WHERE id = ? AND event_id = ?')
       .bind(body.photo_id, eventId)
@@ -149,25 +165,44 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     if (!isPhotoOwnedByGuest(p, guestSid, guestName)) {
       return errorResponse('Cannot delete another guest’s photo', 403, 'FORBIDDEN');
     }
+    if (!isWithinGuestDeleteWindow(p, nowMs)) {
+      return errorResponse(
+        'Uploads older than 7 days are permanently preserved in the wedding archive and cannot be deleted by guests.',
+        403,
+        'DELETE_WINDOW_EXPIRED'
+      );
+    }
     await purgePhotoRow(env, p);
     return jsonResponse({ deleted: 1, deleted_ids: [p.id] });
   }
 
   if (body.photo_ids && body.photo_ids.length > 0) {
     const deletedIds: string[] = [];
+    let skippedLocked = 0;
     for (const pid of body.photo_ids) {
       const p = await env.DB.prepare('SELECT * FROM photos WHERE id = ? AND event_id = ?')
         .bind(pid, eventId)
         .first<PhotoRow>();
       if (p && p.status !== 'deleted' && isPhotoOwnedByGuest(p, guestSid, guestName)) {
+        if (!isWithinGuestDeleteWindow(p, nowMs)) {
+          skippedLocked++;
+          continue;
+        }
         await purgePhotoRow(env, p);
         deletedIds.push(p.id);
       }
     }
     if (deletedIds.length === 0) {
+      if (skippedLocked > 0) {
+        return errorResponse(
+          'Uploads older than 7 days are permanently preserved in the wedding archive and cannot be deleted by guests.',
+          403,
+          'DELETE_WINDOW_EXPIRED'
+        );
+      }
       return errorResponse('No matching photos owned by this guest were found', 403, 'FORBIDDEN');
     }
-    return jsonResponse({ deleted: deletedIds.length, deleted_ids: deletedIds });
+    return jsonResponse({ deleted: deletedIds.length, deleted_ids: deletedIds, skipped_locked: skippedLocked });
   }
 
   if (body.delete_all_mine) {
@@ -179,10 +214,16 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       .all<PhotoRow>();
 
     const rows = mine.results || [];
-    for (const p of rows) {
+    const deletable = rows.filter((p) => isWithinGuestDeleteWindow(p, nowMs));
+    const skippedLocked = rows.length - deletable.length;
+    for (const p of deletable) {
       await purgePhotoRow(env, p);
     }
-    return jsonResponse({ deleted: rows.length, deleted_ids: rows.map((r) => r.id) });
+    return jsonResponse({
+      deleted: deletable.length,
+      deleted_ids: deletable.map((r) => r.id),
+      skipped_locked: skippedLocked
+    });
   }
 
   return errorResponse('Specify photo_id, photo_ids, or delete_all_mine', 400);

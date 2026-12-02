@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Heart, Trash2, Check, Image as ImageIcon } from 'lucide-react';
-import { GalleryPhoto } from './GallerySections';
+import { GalleryPhoto, canGuestDeletePhoto } from './GallerySections';
 import { useI18n } from '../lib/i18n';
 import { buildPhotoFileUrl } from '../lib/session';
 
@@ -43,7 +43,8 @@ export const GuestPhotoGrid: React.FC<{
     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5" data-testid="guest-gallery-grid">
       {photos.map((p, idx) => {
         const isSelected = selectedIds.has(p.id);
-        const canSelect = selectMode && p.is_mine;
+        const canDelete = canGuestDeletePhoto(p);
+        const canSelect = selectMode && canDelete;
         const primaryUrl = buildPhotoFileUrl(p.id, token, {
           guestName: guestName || (p.is_mine ? p.uploader_name : undefined)
         });
@@ -86,8 +87,8 @@ export const GuestPhotoGrid: React.FC<{
               />
             )}
 
-            {/* Top-Right Own-Photo Delete / Multi-Select Control */}
-            {p.is_mine && (
+            {/* Top-Right Own-Photo Delete / Multi-Select Control (locked after 7 days) */}
+            {canDelete && (
               <div className="absolute top-2 right-2 z-10 flex items-center gap-1">
                 {selectMode ? (
                   <div

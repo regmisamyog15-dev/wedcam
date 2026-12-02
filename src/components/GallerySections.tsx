@@ -13,12 +13,24 @@ export interface GalleryPhoto {
   width: number;
   height: number;
   captured_at: string;
+  created_at?: string;
   uploader_name: string;
   status: string;
   moment?: string;
   caption?: string;
   hearts?: number;
   is_mine?: boolean;
+  can_delete?: boolean;
+}
+
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function canGuestDeletePhoto(photo: GalleryPhoto): boolean {
+  if (typeof photo.can_delete === 'boolean') return photo.can_delete;
+  if (!photo.is_mine) return false;
+  const ts = Date.parse(photo.created_at || photo.captured_at || '');
+  if (!Number.isFinite(ts)) return true;
+  return Date.now() - ts <= SEVEN_DAYS_MS;
 }
 
 export const FaceConsentGateCard: React.FC<{

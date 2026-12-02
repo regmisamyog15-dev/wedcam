@@ -21,6 +21,7 @@ import {
 } from '../lib/faceEngine';
 import {
   GalleryPhoto,
+  canGuestDeletePhoto,
   FaceConsentGateCard,
   MyPhotosSelfieBar,
   FamilyProfilesBar,
@@ -261,6 +262,7 @@ export const GuestGalleryPage: React.FC = () => {
   };
 
   const myUploadsCount = useMemo(() => photos.filter((p) => p.is_mine).length, [photos]);
+  const myDeletableCount = useMemo(() => photos.filter((p) => canGuestDeletePhoto(p)).length, [photos]);
 
   const localThumbMap = useMemo(() => {
     const map: Record<string, string> = {};
@@ -300,6 +302,7 @@ export const GuestGalleryPage: React.FC = () => {
                 : 'offline',
         hdDone: lp.hdState === 'done',
         isMine: true,
+        canDelete: serverMatch ? canGuestDeletePhoto(serverMatch) : Date.now() - Date.parse(lp.capturedAt) <= 7 * 86400 * 1000,
         hearts: serverMatch?.hearts || 0
       });
     }
@@ -316,6 +319,7 @@ export const GuestGalleryPage: React.FC = () => {
         capturedAt: p.captured_at,
         statusLabel: 'uploaded',
         isMine: true,
+        canDelete: canGuestDeletePhoto(p),
         hearts: p.hearts || 0
       });
     }
@@ -457,7 +461,7 @@ export const GuestGalleryPage: React.FC = () => {
                 })}
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
-                {myUploadsCount > 0 && (
+                {myDeletableCount > 0 && (
                   <button type="button" data-testid="toggle-select-delete-btn" onClick={() => { setSelectMode(!selectMode); setSelectedDeleteIds(new Set()); }} className={`min-h-[32px] px-2.5 rounded-full text-[12px] font-semibold flex items-center gap-1 cursor-pointer transition ${selectMode ? 'bg-[#FF3B30] text-white' : 'bg-white dark:bg-[#1C1C1E] text-[#6E6E73] dark:text-[#A1A1A6]'}`}>
                     <CheckSquare className="w-3.5 h-3.5" />
                     <span>{selectMode ? (lang === 'ne' ? 'रद्द' : 'Cancel') : (lang === 'ne' ? 'छान्नुहोस्' : 'Select')}</span>
@@ -613,16 +617,22 @@ export const GuestGalleryPage: React.FC = () => {
                   type="button"
                   data-testid="delete-my-uploads-btn"
                   onClick={async () => {
-                    await fetch(`/api/events/${eventId}/photos`, {
+                    const delRes = await fetch(`/api/events/${eventId}/photos`, {
                       method: 'DELETE',
                       headers: { 'Content-Type': 'application/json', 'X-Guest-Token': token },
                       body: JSON.stringify({ delete_all_mine: true, uploader_name: guestName })
                     });
-                    for (const p of photos.filter((x) => x.is_mine && x.client_id)) {
+                    const delData = delRes.ok
+                      ? ((await delRes.json().catch(() => ({}))) as { deleted_ids?: string[] })
+                      : {};
+                    const deletedIdSet = new Set(delData.deleted_ids || []);
+                    for (const p of photos.filter((x) => deletedIdSet.has(x.id) && x.client_id)) {
                       await deleteLocalPhotoRecord(p.client_id!).catch(() => {});
                     }
                     for (const lp of localPhotos) {
-                      await deleteLocalPhotoRecord(lp.clientId).catch(() => {});
+                      if (!lp.serverPhotoId || deletedIdSet.has(lp.serverPhotoId)) {
+                        await deleteLocalPhotoRecord(lp.clientId).catch(() => {});
+                      }
                     }
                     await clearLocalFaceCache(eventId);
                     setMySelfieEmbeddings([]);
