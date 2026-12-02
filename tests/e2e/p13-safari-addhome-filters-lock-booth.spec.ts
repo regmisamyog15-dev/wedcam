@@ -95,18 +95,28 @@ test('Phase 13: Safari Add-to-Home navbar button, permanent device identity lock
   const latencyMs = parseInt((await page.getByTestId('shutter-latency-ms').textContent()) || '999', 10);
   expect(latencyMs).toBeLessThan(150);
 
-  // 5. Upgraded 4-Strip Photo Booth: verify visible 3-2-1 countdown, progress pill, studio flash, and strip capture!
+  // 5. Upgraded 4-Strip Photo Booth: verify true 3-second (3 -> 2 -> 1) countdown BEFORE clicking + 4 screen flashes!
   await page.getByTestId('filter-chip-vintage').click();
   await page.getByTestId('mode-booth-btn').click();
+  const boothStartMs = Date.now();
   await page.getByTestId('shutter-btn').click();
 
   await expect(page.getByTestId('booth-countdown-overlay')).toBeVisible({ timeout: 2500 });
+  await expect(page.getByTestId('booth-countdown-number')).toHaveText('3');
+  // Must NOT have clicked or flashed yet while still on 3!
+  await expect(page.getByTestId('instant-camera-root')).toHaveAttribute('data-booth-flashes', '0');
   await expect(page.getByTestId('booth-progress-pill')).toContainText('Shot 1/4');
   await page.screenshot({ path: path.join(screenshotsDir, '16-photobooth-countdown-390x844.png') });
 
-  // Wait for all 4 countdown shots + 4 studio flashes to finish!
-  await expect(page.getByTestId('captured-count-badge')).toHaveText('4', { timeout: 18000 });
+  // Verify countdown actually steps 3 -> 2 -> 1 before first click
+  await expect(page.getByTestId('booth-countdown-number')).toHaveText('2', { timeout: 2200 });
+  await expect(page.getByTestId('booth-countdown-number')).toHaveText('1', { timeout: 2200 });
+
+  // Wait for all 4 x 3-second countdown shots + 4 full-screen flashes to finish!
+  await expect(page.getByTestId('captured-count-badge')).toHaveText('4', { timeout: 28000 });
   await expect(page.getByTestId('instant-camera-root')).toHaveAttribute('data-booth-flashes', '4');
+  // 4 shots x 3s countdown = at least 11.5 seconds total (never rushing!)
+  expect(Date.now() - boothStartMs).toBeGreaterThanOrEqual(11500);
 
   // 6. Verify live social proof now reflects active guest + uploaded photos on GuestInstallPage
   await page.goto(`/w/${slug}?t=${encodeURIComponent(guestToken)}`);

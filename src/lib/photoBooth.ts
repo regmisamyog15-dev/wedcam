@@ -1,7 +1,9 @@
 // Studio-Grade 4-Shot Wedding Photo Booth Strip Compositor
-// Features: 3-2-1 pose countdown between every shot, bright studio flash + shutter click per frame,
-// proper center-crop (no stretching), selfie mirror, active filter baking, and archival print layout.
+// Features: True 3-second (3 · 2 · 1) pose countdown before EVERY shot, bright full-screen flash
+// + shutter click ONLY after countdown finishes, exact viewfinder aspect-ratio crop (zero stretching),
+// selfie mirror, active filter baking, and archival cotton-paper print strip layout.
 import { FilmFilterId, applyCanvasEffects } from './cameraEffects';
+import { computeAspectCrop } from './cameraCapture';
 import { DogFacePose } from './dogFilterEngine';
 
 export interface PhotoBoothOptions {
@@ -9,10 +11,12 @@ export interface PhotoBoothOptions {
   filterId?: FilmFilterId;
   mirrorX?: boolean;
   digitalZoom?: number;
+  /** Exact aspect ratio (width / height) of the live viewfinder so strip frames match 1:1 */
+  targetAspect?: number;
   getDogPoses?: () => DogFacePose[];
-  /** Milliseconds per countdown tick (default 650ms -> ~2s per pose so guests can strike a pose!) */
+  /** Milliseconds per countdown tick (default 1000ms -> true 3-second 3-2-1 countdown per shot) */
   countdownStepMs?: number;
-  onProgress?: (state: { shot: number; countdown: number | null }) => void;
+  onProgress?: (state: { shot: number; countdown: number | null; justClicked?: boolean }) => void;
   onShotFlash?: (shot: number) => Promise<void> | void;
 }
 
@@ -39,13 +43,22 @@ export async function capturePhotoBoothStrip(
   const filterId = opts.filterId || 'natural';
   const mirrorX = !!opts.mirrorX;
   const digitalZoom = Math.max(1, opts.digitalZoom || 1);
-  const stepMs = opts.countdownStepMs ?? 650;
+  // True 3-second timer: 1000ms for "3", 1000ms for "2", 1000ms for "1" -> then click + flash!
+  const stepMs = opts.countdownStepMs ?? 1000;
 
-  const frameW = 720;
-  const frameH = 540; // Crisp 4:3 classic photo booth frame
-  const pad = 38;
-  const gap = 24;
-  const footerH = 148;
+  // Match each booth frame to the live viewfinder's exact aspect ratio (default 3:4 portrait on phones)
+  const fallbackAspect =
+    video && video.videoWidth > 0 && video.videoHeight > 0 ? video.videoWidth / video.videoHeight : 3 / 4;
+  const frameAspect =
+    opts.targetAspect && Number.isFinite(opts.targetAspect) && opts.targetAspect > 0.35 && opts.targetAspect < 2.2
+      ? opts.targetAspect
+      : fallbackAspect;
+
+  const frameW = 660;
+  const frameH = Math.max(320, Math.min(1100, Math.round(frameW / frameAspect)));
+  const pad = 36;
+  const gap = 22;
+  const footerH = 144;
   const stripW = frameW + pad * 2;
   const stripH = pad + 4 * frameH + 3 * gap + footerH;
 
@@ -73,39 +86,25 @@ export async function capturePhotoBoothStrip(
   for (let i = 0; i < 4; i++) {
     const shotNum = i + 1;
 
-    // 3 - 2 - 1 countdown so guests have plenty of time to pose for every single frame
+    // Strict 3 - 2 - 1 countdown (3 full seconds) BEFORE clicking & flashing!
     for (let c = 3; c >= 1; c--) {
-      opts.onProgress?.({ shot: shotNum, countdown: c });
+      opts.onProgress?.({ shot: shotNum, countdown: c, justClicked: false });
       await wait(stepMs);
     }
 
-    // Trigger bright studio flash + hardware torch + shutter click right as the frame snaps
-    opts.onProgress?.({ shot: shotNum, countdown: null });
+    // Countdown finished -> NOW click + bright screen flash to show the shot was taken!
+    opts.onProgress?.({ shot: shotNum, countdown: null, justClicked: true });
     await opts.onShotFlash?.(shotNum);
-    // Tiny pause (85ms) so screen flash / camera LED actually illuminates faces on real phones
-    await wait(85);
+    // 95ms illumination delay so the white screen flash lights up faces and visibly signals capture
+    await wait(95);
 
-    // Capture center-cropped 4:3 frame (never stretched!) respecting digital zoom
+    // Capture exact same aspect ratio as the viewfinder (never stretched!)
     fCtx.clearRect(0, 0, frameW, frameH);
+    const rawW = video?.videoWidth || frameW;
+    const rawH = video?.videoHeight || frameH;
     if (video && video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
-      const vw = video.videoWidth / digitalZoom;
-      const vh = video.videoHeight / digitalZoom;
-      const targetAspect = frameW / frameH;
-      const videoAspect = vw / vh;
-
-      let sx = (video.videoWidth - vw) / 2;
-      let sy = (video.videoHeight - vh) / 2;
-      let sw = vw;
-      let sh = vh;
-
-      if (videoAspect > targetAspect) {
-        sw = vh * targetAspect;
-        sx = (video.videoWidth - sw) / 2;
-      } else {
-        sh = vw / targetAspect;
-        sy = (video.videoHeight - sh) / 2;
-      }
-      fCtx.drawImage(video, sx, sy, sw, sh, 0, 0, frameW, frameH);
+      const crop = computeAspectCrop(rawW, rawH, frameW / frameH, digitalZoom, Math.max(frameW, frameH));
+      fCtx.drawImage(video, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, frameW, frameH);
     } else {
       fCtx.fillStyle = i % 2 === 0 ? '#1C1C1E' : '#2C2C2E';
       fCtx.fillRect(0, 0, frameW, frameH);
@@ -117,6 +116,9 @@ export async function capturePhotoBoothStrip(
             filterId,
             mirrorX,
             dogPoses: filterId === 'dog' ? opts.getDogPoses?.() : undefined,
+            videoWidth: rawW,
+            videoHeight: rawH,
+            objectCover: true,
             capturedAt: new Date()
           })
         : frameCanvas;
@@ -134,22 +136,22 @@ export async function capturePhotoBoothStrip(
     ctx.textAlign = 'right';
     ctx.fillText(`0${shotNum}`, stripW - 14, y + 18);
 
-    // Natural breather after flash so guests see the shot landed before next 3-2-1 starts
+    // Natural breather after flash so guests see "Clicked!" before the next 3-2-1 starts
     if (i < 3) {
-      await wait(420);
+      await wait(480);
     }
   }
 
   // Refined editorial footer typography
   const footerCenterY = stripH - footerH / 2;
   ctx.fillStyle = '#1D1D1F';
-  ctx.font = '700 25px -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif';
+  ctx.font = '700 24px -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText(footerTitle.toUpperCase().slice(0, 40), stripW / 2, footerCenterY - 6);
 
   ctx.fillStyle = '#86868B';
-  ctx.font = '600 15px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.fillText(`WEDCAM PHOTO BOOTH  ·  ${formatPrintDate(new Date())}`, stripW / 2, footerCenterY + 26);
+  ctx.font = '600 14px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.fillText(`WEDCAM PHOTO BOOTH  ·  ${formatPrintDate(new Date())}`, stripW / 2, footerCenterY + 24);
 
   const blob = await new Promise<Blob>((r) =>
     stripCanvas.toBlob((b) => r(b || new Blob([], { type: 'image/jpeg' })), 'image/jpeg', 0.92)

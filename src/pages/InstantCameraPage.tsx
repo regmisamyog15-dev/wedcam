@@ -28,7 +28,11 @@ import {
   requestPersistentStorage
 } from '../lib/storage';
 import { triggerUploadDrain, subscribeUploadQueue } from '../lib/uploadEngine';
-import { persistCameraShotInBackground, importGalleryFilesToQueue } from '../lib/cameraCapture';
+import {
+  computeAspectCrop,
+  persistCameraShotInBackground,
+  importGalleryFilesToQueue
+} from '../lib/cameraCapture';
 import { capturePhotoBoothStrip } from '../lib/photoBooth';
 import {
   FilmFilterId,
@@ -109,6 +113,7 @@ export const InstantCameraPage: React.FC = () => {
   const [ispyIndex, setIspyIndex] = useState(0);
   const [boothStep, setBoothStep] = useState<number | null>(null);
   const [boothCountdown, setBoothCountdown] = useState<number | null>(null);
+  const [boothJustClicked, setBoothJustClicked] = useState(false);
   const [boothFlashCount, setBoothFlashCount] = useState(0);
   const [showToolsTray, setShowToolsTray] = useState(false);
 
@@ -464,13 +469,17 @@ export const InstantCameraPage: React.FC = () => {
   const handleShutterTap = useCallback(async () => {
     shutterCooldownUntilRef.current = performance.now() + 350;
     const lockedName = getLockedDeviceIdentity()?.displayName || guestName.trim() || 'Guest';
+    const videoEl = videoRef.current;
+    const rect = videoEl?.getBoundingClientRect();
+    const viewfinderAspect =
+      rect && rect.width > 20 && rect.height > 20 ? rect.width / rect.height : undefined;
 
     if (cameraMode === 'booth') {
       if (boothStep !== null) return;
       try {
         const triggerBoothShotFlash = async () => {
           playMechanicalShutterSound();
-          // Bright studio flash burst on every single booth shot
+          // Full-screen bright white flash to clearly show the shot clicked after 3-2-1
           setBoothFlashCount((c) => c + 1);
           setScreenFlashActive(true);
           const track = streamRef.current?.getVideoTracks()[0];
@@ -487,24 +496,27 @@ export const InstantCameraPage: React.FC = () => {
             if (useTorch && track && !flashOn) {
               void track.applyConstraints({ advanced: [{ torch: false } as any] }).catch(() => {});
             }
-          }, 260);
+          }, 320);
         };
 
-        const { blob, thumbDataUrl } = await capturePhotoBoothStrip(videoRef.current, {
+        const { blob, thumbDataUrl } = await capturePhotoBoothStrip(videoEl, {
           footerTitle: `${activeMoment} • ${lockedName}`,
           filterId: activeFilter,
           mirrorX: facingMode === 'user',
           digitalZoom,
+          targetAspect: viewfinderAspect,
           getDogPoses: () => [...dogPosesRef.current],
-          countdownStepMs: 650,
-          onProgress: ({ shot, countdown }) => {
+          countdownStepMs: 1000,
+          onProgress: ({ shot, countdown, justClicked }) => {
             setBoothStep(shot);
             setBoothCountdown(countdown);
+            setBoothJustClicked(Boolean(justClicked));
           },
           onShotFlash: triggerBoothShotFlash
         });
         setBoothStep(null);
         setBoothCountdown(null);
+        setBoothJustClicked(false);
         setFlyThumb(thumbDataUrl);
         setLastThumb(thumbDataUrl);
         window.setTimeout(() => setFlyThumb(null), 280);
@@ -514,7 +526,7 @@ export const InstantCameraPage: React.FC = () => {
           capturedAt: new Date().toISOString(),
           uploaderName: lockedName,
           instantThumbUrl: thumbDataUrl,
-          video: videoRef.current,
+          video: videoEl,
           stream: streamRef.current,
           moment: activeMoment,
           customBlob: blob,
@@ -523,45 +535,52 @@ export const InstantCameraPage: React.FC = () => {
       } catch {
         setBoothStep(null);
         setBoothCountdown(null);
+        setBoothJustClicked(false);
       }
       return;
     }
 
     playMechanicalShutterSound();
     setShutterBlink(true);
-    window.setTimeout(() => setShutterBlink(false), 90);
+    window.setTimeout(() => setShutterBlink(false), 110);
     if (flashOn && (facingMode === 'user' || !torchAvailable)) {
       setScreenFlashActive(true);
-      window.setTimeout(() => setScreenFlashActive(false), 150);
+      window.setTimeout(() => setScreenFlashActive(false), 200);
     }
 
     const t0 = performance.now();
-    const video = videoRef.current;
+    const rawW = videoEl?.videoWidth || 1280;
+    const rawH = videoEl?.videoHeight || 720;
+    const thumbCrop = computeAspectCrop(rawW, rawH, viewfinderAspect, digitalZoom, 180);
     const quickCanvas = document.createElement('canvas');
-    quickCanvas.width = 160;
-    quickCanvas.height = 120;
+    quickCanvas.width = thumbCrop.outW;
+    quickCanvas.height = thumbCrop.outH;
     const qCtx = quickCanvas.getContext('2d');
     const filterPreset = FILM_FILTERS.find((f) => f.id === activeFilter) || FILM_FILTERS[0];
-    if (qCtx && video && video.readyState >= 2) {
+    if (qCtx && videoEl && videoEl.readyState >= 2 && videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
       qCtx.save();
       if (filterPreset.cssFilter !== 'none' && 'filter' in qCtx) {
         qCtx.filter = filterPreset.cssFilter;
       }
       if (facingMode === 'user') {
-        qCtx.translate(160, 0);
+        qCtx.translate(thumbCrop.outW, 0);
         qCtx.scale(-1, 1);
       }
-      if (digitalZoom > 1.02 && video.videoWidth > 0 && video.videoHeight > 0) {
-        const cw = video.videoWidth / digitalZoom;
-        const ch = video.videoHeight / digitalZoom;
-        qCtx.drawImage(video, (video.videoWidth - cw) / 2, (video.videoHeight - ch) / 2, cw, ch, 0, 0, 160, 120);
-      } else {
-        qCtx.drawImage(video, 0, 0, 160, 120);
-      }
+      qCtx.drawImage(
+        videoEl,
+        thumbCrop.sx,
+        thumbCrop.sy,
+        thumbCrop.sw,
+        thumbCrop.sh,
+        0,
+        0,
+        thumbCrop.outW,
+        thumbCrop.outH
+      );
       qCtx.restore();
     } else if (qCtx) {
       qCtx.fillStyle = '#C97A63';
-      qCtx.fillRect(0, 0, 160, 120);
+      qCtx.fillRect(0, 0, thumbCrop.outW, thumbCrop.outH);
     }
     const instantThumbUrl = quickCanvas.toDataURL('image/jpeg', 0.6);
     setFlyThumb(instantThumbUrl);
@@ -577,7 +596,7 @@ export const InstantCameraPage: React.FC = () => {
       capturedAt: new Date().toISOString(),
       uploaderName: lockedName,
       instantThumbUrl,
-      video,
+      video: videoEl,
       stream: streamRef.current,
       moment: activeMoment,
       filterId: activeFilter,
@@ -585,6 +604,7 @@ export const InstantCameraPage: React.FC = () => {
       dogPoses: posesSnapshot,
       mirrorX: facingMode === 'user',
       digitalZoom,
+      targetAspect: viewfinderAspect,
       onUpdated: refreshQueueList
     }).catch(() => {});
   }, [
@@ -691,11 +711,11 @@ export const InstantCameraPage: React.FC = () => {
       data-booth-flashes={boothFlashCount}
       data-testid="instant-camera-root"
     >
-      {/* Retina Front-Screen / Photo Booth Studio Flash Overlay */}
+      {/* Bright Full-Screen White Flash Overlay (Photo Booth & Selfie Flash) */}
       {screenFlashActive && (
         <div
           data-testid="camera-flash-overlay"
-          className="fixed inset-0 z-50 bg-[#FFFDF5] pointer-events-none transition-opacity"
+          className="fixed inset-0 z-[60] bg-white pointer-events-none"
         />
       )}
 
@@ -772,10 +792,12 @@ export const InstantCameraPage: React.FC = () => {
         }}
       >
         <div
-          className={`relative w-full h-full overflow-hidden flex items-center justify-center transition-all ${
+          className={`relative overflow-hidden flex items-center justify-center transition-all ${
             polaroidFrame
-              ? 'bg-[#FAF8F5] p-3 pb-12 rounded-2xl shadow-2xl max-w-md max-h-[76dvh]'
-              : 'rounded-2xl'
+              ? 'w-full h-full bg-[#FAF8F5] p-3 pb-12 rounded-2xl shadow-2xl max-w-md max-h-[76dvh]'
+              : cameraMode === 'booth'
+                ? 'aspect-[3/4] h-full max-w-full rounded-2xl ring-1 ring-white/15'
+                : 'w-full h-full rounded-2xl'
           }`}
         >
           <video
@@ -823,16 +845,32 @@ export const InstantCameraPage: React.FC = () => {
           )}
         </div>
 
-        {/* Big Crisp 3 · 2 · 1 Photo Booth Countdown Center Overlay */}
+        {/* Big Crisp 3 · 2 · 1 Photo Booth Timer & Click Confirmation Overlay */}
         {boothStep !== null && boothCountdown !== null && (
           <div
             data-testid="booth-countdown-overlay"
-            className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center z-30"
+            className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 z-30"
           >
-            <div className="w-28 h-28 rounded-full bg-black/55 backdrop-blur-md border-2 border-white/40 flex items-center justify-center shadow-2xl">
-              <span className="text-6xl font-black text-white tabular-nums tracking-tight drop-shadow">
+            <div className="w-28 h-28 rounded-full bg-black/60 backdrop-blur-md border-2 border-white/50 flex items-center justify-center shadow-2xl">
+              <span
+                data-testid="booth-countdown-number"
+                className="text-6xl font-black text-white tabular-nums tracking-tight drop-shadow"
+              >
                 {boothCountdown}
               </span>
+            </div>
+            <span className="px-3 py-0.5 rounded-full bg-black/60 backdrop-blur-md text-white/90 text-[11px] font-bold tracking-wide">
+              {lang === 'ne' ? `फोटो ${boothStep}/4 · पोज दिनुहोस्` : `Shot ${boothStep}/4 · Strike a pose`}
+            </span>
+          </div>
+        )}
+        {boothStep !== null && boothCountdown === null && boothJustClicked && (
+          <div
+            data-testid="booth-clicked-badge"
+            className="pointer-events-none absolute inset-0 flex items-center justify-center z-30"
+          >
+            <div className="px-5 py-2 rounded-full bg-white text-black text-sm font-extrabold shadow-2xl">
+              {lang === 'ne' ? `📸 फोटो ${boothStep}/4 खिचियो!` : `📸 Shot ${boothStep}/4 Clicked!`}
             </div>
           </div>
         )}

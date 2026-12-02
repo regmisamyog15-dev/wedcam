@@ -4,6 +4,58 @@ import { triggerUploadDrain } from './uploadEngine';
 import { FilmFilterId, applyCanvasEffects } from './cameraEffects';
 import { DogFacePose } from './dogFilterEngine';
 
+export interface AspectCropRect {
+  sx: number;
+  sy: number;
+  sw: number;
+  sh: number;
+  outW: number;
+  outH: number;
+}
+
+/**
+ * Computes exact center-crop source coordinates & output dimensions so the captured image
+ * matches the visible viewfinder's exact aspect ratio (WYSIWYG object-cover, zero stretching).
+ */
+export function computeAspectCrop(
+  rawW: number,
+  rawH: number,
+  targetAspect?: number,
+  digitalZoom = 1,
+  maxEdge = 1600
+): AspectCropRect {
+  const safeRawW = Math.max(2, rawW || 1280);
+  const safeRawH = Math.max(2, rawH || 720);
+  const zoom = Math.max(1, digitalZoom || 1);
+  const zoomedW = safeRawW / zoom;
+  const zoomedH = safeRawH / zoom;
+  const srcAspect = zoomedW / zoomedH;
+  const desiredAspect =
+    targetAspect && Number.isFinite(targetAspect) && targetAspect > 0.2 && targetAspect < 5
+      ? targetAspect
+      : srcAspect;
+
+  let sw = zoomedW;
+  let sh = zoomedH;
+  if (srcAspect > desiredAspect) {
+    // Source is wider than viewfinder -> crop left/right equally
+    sw = zoomedH * desiredAspect;
+  } else if (srcAspect < desiredAspect) {
+    // Source is taller than viewfinder -> crop top/bottom equally
+    sh = zoomedW / desiredAspect;
+  }
+
+  const sx = Math.max(0, (safeRawW - sw) / 2);
+  const sy = Math.max(0, (safeRawH - sh) / 2);
+
+  // Preserve exact desiredAspect while capping longest edge at maxEdge
+  const scale = Math.min(1, maxEdge / Math.max(sw, sh));
+  const outW = Math.max(2, Math.round(sw * scale));
+  const outH = Math.max(2, Math.round(sh * scale));
+
+  return { sx, sy, sw, sh, outW, outH };
+}
+
 export async function persistCameraShotInBackground(params: {
   eventId: string;
   clientId: string;
@@ -20,6 +72,7 @@ export async function persistCameraShotInBackground(params: {
   dogPoses?: DogFacePose[];
   mirrorX?: boolean;
   digitalZoom?: number;
+  targetAspect?: number;
   onUpdated: () => Promise<void>;
 }): Promise<void> {
   const {
@@ -29,7 +82,6 @@ export async function persistCameraShotInBackground(params: {
     uploaderName,
     instantThumbUrl,
     video,
-    stream,
     moment = 'Reception',
     filterId = 'natural',
     polaroidFrame = false,
@@ -38,52 +90,33 @@ export async function persistCameraShotInBackground(params: {
     dogPoses,
     mirrorX = false,
     digitalZoom = 1,
+    targetAspect,
     onUpdated
   } = params;
 
   let fullBlob: Blob | null = customBlob || null;
-  const track = stream?.getVideoTracks()[0];
-  const WinImageCapture = (window as any).ImageCapture;
-  const hasDigitalZoom = digitalZoom > 1.02;
   const needsEffects = filterId !== 'natural' || polaroidFrame || mirrorX;
-
-  if (!fullBlob && !needsEffects && !hasDigitalZoom && WinImageCapture && track && track.readyState === 'live') {
-    try {
-      const ic = new WinImageCapture(track);
-      fullBlob = await ic.takePhoto();
-    } catch {
-      fullBlob = null;
-    }
-  }
+  let capturedW = video?.videoWidth || 1280;
+  let capturedH = video?.videoHeight || 720;
 
   if (!fullBlob) {
     const rawW = video?.videoWidth || 1280;
     const rawH = video?.videoHeight || 720;
-    // Cap capture edge at 1600px so filtered canvas compositing stays instant (<25ms) on mobile Safari
-    const MAX_CAPTURE_EDGE = 1600;
-    const scaleDown = Math.min(1, MAX_CAPTURE_EDGE / Math.max(rawW, rawH));
-    const vw = Math.max(2, Math.round(rawW * scaleDown));
-    const vh = Math.max(2, Math.round(rawH * scaleDown));
+    const crop = computeAspectCrop(rawW, rawH, targetAspect, digitalZoom, 1600);
+    capturedW = crop.outW;
+    capturedH = crop.outH;
 
     const fullCanvas = document.createElement('canvas');
-    fullCanvas.width = vw;
-    fullCanvas.height = vh;
+    fullCanvas.width = crop.outW;
+    fullCanvas.height = crop.outH;
     const fCtx = fullCanvas.getContext('2d');
-    if (fCtx && video && video.readyState >= 2) {
-      if (hasDigitalZoom) {
-        const cropW = rawW / digitalZoom;
-        const cropH = rawH / digitalZoom;
-        const sx = (rawW - cropW) / 2;
-        const sy = (rawH - cropH) / 2;
-        fCtx.drawImage(video, sx, sy, cropW, cropH, 0, 0, vw, vh);
-      } else {
-        fCtx.drawImage(video, 0, 0, vw, vh);
-      }
+    if (fCtx && video && video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
+      fCtx.drawImage(video, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, crop.outW, crop.outH);
     } else if (fCtx) {
       fCtx.fillStyle = '#262220';
-      fCtx.fillRect(0, 0, vw, vh);
+      fCtx.fillRect(0, 0, crop.outW, crop.outH);
       fCtx.fillStyle = '#C97A63';
-      fCtx.arc(vw / 2, vh / 2, Math.min(vw, vh) / 4, 0, Math.PI * 2);
+      fCtx.arc(crop.outW / 2, crop.outH / 2, Math.min(crop.outW, crop.outH) / 4, 0, Math.PI * 2);
       fCtx.fill();
     }
     const finalCanvas = needsEffects
@@ -93,9 +126,14 @@ export async function persistCameraShotInBackground(params: {
           captionText: `${moment} • ${uploaderName}`,
           dogPoses,
           mirrorX,
+          videoWidth: rawW,
+          videoHeight: rawH,
+          objectCover: Boolean(targetAspect),
           capturedAt: new Date(capturedAt)
         })
       : fullCanvas;
+    capturedW = finalCanvas.width;
+    capturedH = finalCanvas.height;
     fullBlob = await new Promise<Blob>((r) =>
       finalCanvas.toBlob((b) => r(b || new Blob([], { type: 'image/jpeg' })), 'image/jpeg', 0.9)
     );
@@ -110,8 +148,8 @@ export async function persistCameraShotInBackground(params: {
     source: 'camera',
     state: 'saved',
     hdState: 'pending',
-    width: video?.videoWidth || 1280,
-    height: video?.videoHeight || 720,
+    width: capturedW,
+    height: capturedH,
     blurScore: 150,
     originalSize: fullBlob.size,
     tier1Size: 0,

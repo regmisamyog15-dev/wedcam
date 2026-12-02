@@ -199,6 +199,9 @@ export function applyCanvasEffects(
     captionText?: string;
     dogPoses?: DogFacePose[];
     mirrorX?: boolean;
+    videoWidth?: number;
+    videoHeight?: number;
+    objectCover?: boolean;
     capturedAt?: Date;
   }
 ): HTMLCanvasElement {
@@ -313,7 +316,9 @@ export function applyCanvasEffects(
     drawSnapchatDogOverlay(ctx, sw, sh, options.dogPoses, {
       mirrorX: options.mirrorX,
       timeMs: performance.now(),
-      objectCover: false
+      videoWidth: options.videoWidth,
+      videoHeight: options.videoHeight,
+      objectCover: Boolean(options.objectCover && options.videoWidth && options.videoHeight)
     });
     ctx.restore();
   }
