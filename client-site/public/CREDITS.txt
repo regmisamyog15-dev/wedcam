@@ -1,0 +1,68 @@
+WedCam Media Credits & Licenses
+==============================
+
+All images and videos in ./media/ are free to use under their respective licenses (Unsplash License / Pexels License).
+
+Photos (Unsplash License — https://unsplash.com/license)
+------------------------------------------------------
+1. media/hero-wedding.jpg
+   Photographer: Bibek Thakuri
+   Source: https://unsplash.com/photos/bride-and-groom-in-traditional-dress-with-flower-garlands-XaxzRFdkZwo
+   License: Unsplash License (free for commercial and non-commercial use)
+
+2. media/couple-outdoor.jpg
+   Photographer: Sushanta Rokka
+   Source: https://unsplash.com/photos/bride-and-groom-in-traditional-wedding-attire-embracing-outdoors-BOZAkUDwky8
+   License: Unsplash License
+
+3. media/ceremony-ring.jpg
+   Photographer: Sushanta Rokka
+   Source: https://unsplash.com/photos/groom-places-ring-on-brides-finger-during-ceremony-iBNA_fHgiU4
+   License: Unsplash License
+
+4. media/newlyweds-hands.jpg
+   Photographer: Sushanta Rokka
+   Source: https://unsplash.com/photos/newlyweds-holding-hands-adorned-with-floral-garlands-DA1220MsDdI
+   License: Unsplash License
+
+5. media/guests-toast.jpg
+   Photographer: Al Elmes
+   Source: https://unsplash.com/photos/people-raising-wine-glass-in-selective-focus-photography-ULHxWq8reao
+   License: Unsplash License
+
+6. media/guests-cheer.jpg
+   Photographer: Camila Cordeiro
+   Source: https://unsplash.com/photos/bride-and-groom-kiss-as-guests-wave-and-cheer-dhBbkBS1LTg
+   License: Unsplash License
+
+7. media/dance-outdoor.jpg
+   Photographer: Pedro Pulido
+   Source: https://unsplash.com/photos/couple-dancing-joyfully-at-a-lively-outdoor-party-DBkpJvEkuew
+   License: Unsplash License
+
+8. media/reception-dance.jpg
+   Photographer: Sarah Noltner
+   Source: https://unsplash.com/photos/a-bride-and-groom-dancing-at-their-wedding-reception-q5FNF6EEE30
+   License: Unsplash License
+
+9. media/bride-groom-laugh.jpg
+   Photographer: Kari Bjorn Photography
+   Source: https://unsplash.com/photos/a-bride-and-groom-laughing-at-each-other-G3O5fc5_r4s
+   License: Unsplash License
+
+10. media/friends-champagne.jpg
+    Photographer: Desiray Green
+    Source: https://unsplash.com/photos/friends-toasting-with-champagne-at-a-celebration-4OjvrEGyf6A
+    License: Unsplash License
+
+Videos (Pexels License — https://www.pexels.com/license/)
+-------------------------------------------------------
+1. media/celebration-toast.mp4
+   Description: Joyful indoor celebration with people toasting in elegant attire
+   Source: https://www.pexels.com/video/joyful-indoor-celebration-with-people-toasting-in-elegant-attire-5793441/
+   License: Pexels License (free for commercial and non-commercial use)
+
+2. media/celebration-sparklers.mp4
+   Description: Group celebrating with sparklers and champagne
+   Source: https://www.pexels.com/video/group-of-women-holding-sparklers-3195394/
+   License: Pexels License (free for commercial and non-commercial use)

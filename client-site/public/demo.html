@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Try the camera — WedCam Live Demo</title>
+  <meta name="description" content="Try the WedCam browser camera right on your phone — test countdown, film filters, and your local demo album with zero uploads.">
+  <meta property="og:title" content="Try the camera — WedCam Live Demo">
+  <meta property="og:description" content="Live browser wedding camera demo with countdown, flash, filters, and local-only demo album.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="./media/hero-wedding.jpg">
+  <meta name="theme-color" content="#FAF9F6">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./index.html" aria-label="WedCam home">
+        <img class="brand-mark" src="./favicon.svg" alt="" width="28" height="28">
+        <span>WedCam</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="./index.html" data-i18n="nav_home">Home</a>
+        <a href="./index.html#why" data-i18n="nav_why">Why WedCam</a>
+        <a href="./index.html#how" data-i18n="nav_how">How it works</a>
+        <a href="./index.html#gallery" data-i18n="nav_gallery">Celebrations</a>
+        <a href="./index.html#faq" data-i18n="nav_faq">FAQ</a>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="pill-toggle" data-theme-toggle aria-label="Toggle dark or light theme" title="Toggle theme">
+          <span aria-hidden="true">◐</span>
+        </button>
+        <button type="button" class="pill-toggle" data-lang-toggle data-i18n="lang_btn">नेपाली</button>
+        <a class="btn btn-secondary btn-sm" href="./index.html" data-i18n="nav_home">Home</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="demo-main">
+    <section id="demo-camera-section" class="container">
+      <div class="demo-header">
+        <p class="section-kicker" data-i18n="demo_kicker">Interactive Browser Camera</p>
+        <h1 class="demo-title" data-i18n="demo_title">Try the camera</h1>
+      </div>
+
+      <div class="demo-notice" role="status">
+        <span class="demo-notice-icon" aria-hidden="true">●</span>
+        <span data-i18n="demo_notice">Demo mode — photos stay on your phone, nothing is uploaded. At a real wedding they appear in the live shared album instantly.</span>
+      </div>
+
+      <div class="camera-workspace">
+        <!-- Camera Shell -->
+        <div class="camera-shell">
+          <div class="viewfinder-wrap">
+            <video id="camera-video" class="viewfinder-video" autoplay muted playsinline></video>
+            <canvas id="capture-canvas" class="sr-only" aria-hidden="true"></canvas>
+
+            <div class="viewfinder-top-bar">
+              <span id="cam-status-pill" class="cam-chip" data-state="cam_status_starting" data-i18n="cam_status_starting">Starting camera…</span>
+              <div class="cam-chip-group">
+                <button id="timer-toggle-btn" type="button" class="cam-chip" aria-pressed="false" data-i18n="cam_timer_off">Timer: Off</button>
+                <button id="flip-camera-btn" type="button" class="cam-chip" data-i18n="cam_flip">Flip camera</button>
+              </div>
+            </div>
+
+            <div id="countdown-overlay" class="countdown-overlay" hidden aria-live="polite">
+              <div id="countdown-num" class="countdown-num">3</div>
+            </div>
+
+            <div id="flash-overlay" class="flash-overlay" aria-hidden="true"></div>
+
+            <div id="camera-fallback" class="camera-fallback" hidden>
+              <p data-i18n="cam_fallback_msg">Camera permission is blocked or unavailable on this device. You can still test filters and the demo album by choosing or snapping a photo below.</p>
+              <label class="btn btn-primary btn-sm" for="photo-file-input" data-i18n="cam_fallback_btn">Take or choose a photo</label>
+            </div>
+          </div>
+
+          <div class="camera-controls">
+            <div class="filter-bar" role="group" aria-label="Camera filters">
+              <button type="button" class="filter-btn" data-filter="original" aria-pressed="true" data-i18n="filter_original">Original</button>
+              <button type="button" class="filter-btn" data-filter="vintage" aria-pressed="false" data-i18n="filter_vintage">Vintage</button>
+              <button type="button" class="filter-btn" data-filter="bw" aria-pressed="false" data-i18n="filter_bw">B&amp;W</button>
+              <button type="button" class="filter-btn" data-filter="vivid" aria-pressed="false" data-i18n="filter_vivid">Vivid</button>
+            </div>
+
+            <div class="shutter-row">
+              <div class="shutter-spacer">
+                <label class="upload-fallback-label" for="photo-file-input" data-i18n="cam_upload_short">Pick photo</label>
+                <input id="photo-file-input" type="file" accept="image/*" capture="environment" class="sr-only">
+              </div>
+
+              <button id="shutter-btn" type="button" class="shutter-btn" data-i18n-aria="cam_shutter_aria" aria-label="Take photo">
+                <span class="shutter-inner"></span>
+              </button>
+
+              <div class="shutter-spacer right">
+                <a class="upload-fallback-label" href="https://www.instagram.com/wedcam_nepal/" target="_blank" rel="noopener noreferrer">@wedcam_nepal</a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Local-only Demo Album -->
+        <section class="album-panel" aria-labelledby="demo-album-heading">
+          <div class="album-header">
+            <div class="album-title-group">
+              <h2 id="demo-album-heading" class="album-title" data-i18n="album_title">Your demo album</h2>
+              <span id="demo-album-count" class="count-pill">0 photos</span>
+            </div>
+            <button id="clear-album-btn" type="button" class="icon-btn danger" hidden data-i18n="album_clear">Clear all</button>
+          </div>
+
+          <div id="demo-album-empty" class="album-empty" data-i18n="album_empty">
+            No demo photos yet. Tap the shutter above to snap your first shot!
+          </div>
+
+          <div id="demo-album-grid" class="album-grid"></div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p style="margin: 0;" data-i18n="footer_copy">WedCam — Every guest becomes your photographer.</p>
+      <div class="footer-links">
+        <a href="./index.html" data-i18n="nav_home">Home</a>
+        <a href="https://www.instagram.com/wedcam_nepal/" target="_blank" rel="noopener noreferrer" data-i18n="footer_insta">Instagram @wedcam_nepal</a>
+        <a href="./CREDITS.txt" data-i18n="footer_credits">Media Credits</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
