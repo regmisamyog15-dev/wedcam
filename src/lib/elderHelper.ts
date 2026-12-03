@@ -45,7 +45,7 @@ export const ONE_TAP_BLESSINGS: Array<{ emoji: string; en: string; ne: string }>
   }
 ];
 
-export type VoiceTopic = 'guide' | 'install' | 'gallery' | 'camera' | 'addhome';
+export type VoiceTopic = 'guide' | 'install' | 'gallery' | 'camera' | 'addhome' | 'keepopen';
 
 let activeAudio: HTMLAudioElement | null = null;
 const cachedObjectUrls: Record<string, string> = {};
@@ -134,7 +134,11 @@ export async function speakVoiceGuide(
   }
   try {
     const text =
-      lang === 'ne'
+      topic === 'keepopen'
+        ? lang === 'ne'
+          ? 'फोटो पठाइँदै छ। कृपया फोनको स्क्रिन बन्द नगर्नुहोस् र यो पेज नछाड्नुहोस्, सबै फोटो पठाइसकेपछि मात्र बन्द गर्नुहोस्।'
+          : 'Your photos are uploading. Please do not lock your phone or leave this page until they finish.'
+        : lang === 'ne'
         ? 'नमस्ते! विवाह क्यामेरामा स्वागत छ। नाम लेख्न गाह्रो भए तलको परिवारको बटनमा एक पटक थिच्नुहोस् र सिधै क्यामेरा वा फोटो पठाउने हरियो बटन थिच्नुहोस्।'
         : 'Welcome to the wedding camera! You do not need to type anything. Just tap one of the family badges below, then tap the blue button to take photos or the green button to send photos from your gallery.';
     const utter = new SpeechSynthesisUtterance(text);

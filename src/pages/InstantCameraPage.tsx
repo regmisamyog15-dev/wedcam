@@ -21,6 +21,7 @@ import { useI18n } from '../lib/i18n';
 import { absorbUrlTokens, getLockedDeviceIdentity, getStoredSession, isStandaloneMode } from '../lib/session';
 import { useResolvedEventId } from '../lib/useResolvedEventId';
 import { AddToHomePopup } from '../components/AddToHomePopup';
+import { KeepPhoneOnNotice } from '../components/KeepPhoneOnNotice';
 import { usePwaInstall, openIosShareSheet } from '../lib/pwaInstall';
 import {
   LocalPhotoRecord,
@@ -715,6 +716,8 @@ export const InstantCameraPage: React.FC = () => {
       data-booth-flashes={boothFlashCount}
       data-testid="instant-camera-root"
     >
+      <KeepPhoneOnNotice pendingCount={pendingCount} isOnline={isOnline} />
+
       {/* Bright Full-Screen White Flash Overlay (Photo Booth & Selfie Flash) */}
       {screenFlashActive && (
         <div
