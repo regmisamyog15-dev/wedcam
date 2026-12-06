@@ -40,6 +40,7 @@ import {
   TelemetryAlbumItem
 } from '../components/AdminExecutiveTelemetry';
 import { ThumbnailStudioCard } from '../components/ThumbnailStudioCard';
+import { PrivateVaultCard, PRIVATE_VAULT_MOMENT } from '../components/PrivateVaultCard';
 import { downloadEventZipInBrowser } from '../lib/zipExport';
 import { useI18n } from '../lib/i18n';
 
@@ -1548,6 +1549,24 @@ export const AdminPage: React.FC = () => {
                       )}
                     </div>
                   </form>
+                )}
+
+                {/* 3rd Album: Couple-Only Private Vault (10 GB Lifelong Cloud + Neural Voice Tutorial) */}
+                {activeEvent && (
+                  <PrivateVaultCard
+                    eventId={activeEvent.id}
+                    adminKey={adminKey}
+                    isNe={isNe}
+                    items={photos.filter((p) => p.moment === PRIVATE_VAULT_MOMENT)}
+                    usedBytes={activeEvent.total_bytes || 0}
+                    onUploaded={async () => {
+                      await fetchDashboard(adminKey);
+                    }}
+                    onDeleteItem={async (photoId) => {
+                      await handleBulkCurate('deleted', [photoId]);
+                    }}
+                    onToast={showToast}
+                  />
                 )}
 
                 <section className="rounded-2xl bg-white dark:bg-[#1C1C1E] border border-black/[0.06] dark:border-white/[0.08] p-4 sm:p-5 space-y-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">

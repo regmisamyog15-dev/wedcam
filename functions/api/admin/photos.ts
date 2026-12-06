@@ -183,7 +183,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           `UPDATE events SET gallery_state = 'published', auto_publish = 1 WHERE id = ?`
         ).bind(ev.id),
         env.DB.prepare(
-          `UPDATE photos SET status = 'published' WHERE event_id = ? AND status IN ('pending', 'rejected_blur')`
+          `UPDATE photos SET status = 'published' WHERE event_id = ? AND status IN ('pending', 'rejected_blur') AND COALESCE(moment, '') != '__PRIVATE_VAULT__'`
         ).bind(ev.id)
       ]);
       return jsonResponse(
@@ -195,7 +195,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     await env.DB.batch([
       env.DB.prepare(`UPDATE events SET gallery_state = 'published', auto_publish = 1`),
-      env.DB.prepare(`UPDATE photos SET status = 'published' WHERE status IN ('pending', 'rejected_blur')`)
+      env.DB.prepare(
+        `UPDATE photos SET status = 'published' WHERE status IN ('pending', 'rejected_blur') AND COALESCE(moment, '') != '__PRIVATE_VAULT__'`
+      )
     ]);
 
     return jsonResponse(

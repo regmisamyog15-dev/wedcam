@@ -78,7 +78,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     if (uploaderFilter && uploaderFilter !== 'ALL') {
       const res = await env.DB.prepare(
         `SELECT * FROM photos
-         WHERE event_id = ? AND status = 'published' AND uploader_name = ?
+         WHERE event_id = ? AND status = 'published' AND COALESCE(moment, '') != '__PRIVATE_VAULT__' AND uploader_name = ?
          ORDER BY captured_at DESC LIMIT 500`
       )
         .bind(eventId, uploaderFilter)
@@ -87,7 +87,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     } else {
       const res = await env.DB.prepare(
         `SELECT * FROM photos
-         WHERE event_id = ? AND status = 'published'
+         WHERE event_id = ? AND status = 'published' AND COALESCE(moment, '') != '__PRIVATE_VAULT__'
          ORDER BY captured_at DESC LIMIT 500`
       )
         .bind(eventId)
@@ -97,7 +97,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   } else {
     const res = await env.DB.prepare(
       `SELECT * FROM photos
-       WHERE event_id = ? AND status != 'deleted'
+       WHERE event_id = ? AND status != 'deleted' AND COALESCE(moment, '') != '__PRIVATE_VAULT__'
          AND (
            (? != '' AND session_id = ?)
            OR (? != '' AND TRIM(REPLACE(uploader_name, '&amp;', '&')) = ?)

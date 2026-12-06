@@ -60,8 +60,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     return errorResponse('Unauthorized photo access', 401);
   }
 
-  // Enforce photo visibility: guests can only view published photos (or their own uploads)
+  // Enforce photo visibility: Private Vault is strictly owner/admin only; guests can only view published photos (or their own uploads)
   if (!isOwner) {
+    if (photo.moment === '__PRIVATE_VAULT__') {
+      return errorResponse('Private vault media is owner-only', 403);
+    }
     const guestName = normalizeGuestName(verifiedGuest?.name || url.searchParams.get('guest_name') || '');
     const uploaderName = normalizeGuestName(photo.uploader_name || '');
     const isOwnUpload = Boolean(
