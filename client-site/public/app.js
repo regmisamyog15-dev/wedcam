@@ -116,16 +116,16 @@
       faq_4_q: 'Does it work on older iPhones and Android phones?',
       faq_4_a: 'Yes. GuestCam runs in standard mobile web browsers and works smoothly across iOS and Android devices.',
       faq_5_q: 'How do we book GuestCam for our wedding?',
-      faq_5_a: 'Send us a message on Instagram at @wedcam_nepal with your wedding date and venue, and we will help set up your custom QR album.',
+      faq_5_a: 'Send us a message on Instagram at @guestcam_nepal with your wedding date and venue, and we will help set up your custom QR album.',
 
       cta_kicker: 'Get In Touch',
       cta_title: 'Ready to see your wedding through every guest’s eyes?',
       cta_lead: 'Message us on Instagram to bring GuestCam to your celebration, or try the interactive camera demo right now.',
-      cta_insta: 'Message us on Instagram (@wedcam_nepal)',
+      cta_insta: 'Message us on Instagram (@guestcam_nepal)',
       cta_demo: 'Try the camera',
 
       footer_copy: 'GuestCam — Every guest becomes your photographer.',
-      footer_insta: 'Instagram @wedcam_nepal',
+      footer_insta: 'Instagram @guestcam_nepal',
       footer_demo: 'Live Camera Demo',
       footer_credits: 'Media Credits',
 
@@ -264,16 +264,16 @@
       faq_4_q: 'के यो पुराना iPhone र Android फोनमा पनि चल्छ?',
       faq_4_a: 'हो, सामान्य मोबाइल वेब ब्राउजरमै चल्ने भएकाले सबैजसो iOS र Android फोनमा सहज चल्छ।',
       faq_5_q: 'हाम्रो विवाहका लागि GuestCam कसरी बुक गर्ने?',
-      faq_5_a: 'तपाईंको विवाहको मिति र स्थानसहित Instagram मा @wedcam_nepal लाई सन्देश पठाउनुहोस्, हामी तपाईंको कस्टम QR एल्बम तयार गरिदिन्छौँ।',
+      faq_5_a: 'तपाईंको विवाहको मिति र स्थानसहित Instagram मा @guestcam_nepal लाई सन्देश पठाउनुहोस्, हामी तपाईंको कस्टम QR एल्बम तयार गरिदिन्छौँ।',
 
       cta_kicker: 'सम्पर्क गर्नुहोस्',
       cta_title: 'हरेक पाहुनाको आँखाबाट आफ्नो विवाह हेर्न तयार हुनुहुन्छ?',
       cta_lead: 'आफ्नो उत्सवमा GuestCam जोड्न Instagram मा सन्देश पठाउनुहोस्, वा अहिले नै लाइभ क्यामेरा डेमो चलाएर हेर्नुहोस्।',
-      cta_insta: 'Instagram मा सन्देश पठाउनुहोस् (@wedcam_nepal)',
+      cta_insta: 'Instagram मा सन्देश पठाउनुहोस् (@guestcam_nepal)',
       cta_demo: 'क्यामेरा चलाउनुहोस्',
 
       footer_copy: 'GuestCam — हरेक पाहुना बन्छन् तपाईंको फोटोग्राफर।',
-      footer_insta: 'Instagram @wedcam_nepal',
+      footer_insta: 'Instagram @guestcam_nepal',
       footer_demo: 'लाइभ क्यामेरा डेमो',
       footer_credits: 'मिडिया क्रेडिट',
 
