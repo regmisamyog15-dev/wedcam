@@ -1,7 +1,20 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Images, Smile, Heart, Trash2, Tv, Share2, MessageSquareHeart, HelpCircle, CheckSquare, Plus, Play } from 'lucide-react';
-import { GlassBar, LanguageToggle, StateBanner, AppleBackButton } from '../design/components';
+import {
+  Images,
+  Smile,
+  Heart,
+  Trash2,
+  Tv,
+  Share2,
+  MessageSquareHeart,
+  HelpCircle,
+  CheckSquare,
+  Plus,
+  Play,
+  ArrowLeft
+} from 'lucide-react';
+import { LanguageToggle, StateBanner, AppleBackButton } from '../design/components';
 import { useI18n } from '../lib/i18n';
 import { absorbUrlTokens, getStoredSession, saveStoredSession, buildPhotoFileUrl } from '../lib/session';
 import { useResolvedEventId } from '../lib/useResolvedEventId';
@@ -21,14 +34,13 @@ import {
   clearLocalFaceCache
 } from '../lib/faceEngine';
 import {
-  GalleryPhoto,
   canGuestDeletePhoto,
   FaceConsentGateCard,
   MyPhotosSelfieBar,
   FamilyProfilesBar,
   FullscreenPhotoViewer
 } from '../components/GallerySections';
-import { GuestPhotoGrid } from '../components/GuestPhotoGrid';
+import { GuestPhotoGrid, GalleryMediaPhoto } from '../components/GuestPhotoGrid';
 import { GuestbookBlessingsSection } from '../components/GuestbookSection';
 import { GuestFaqCard } from '../components/GuestFaqCard';
 import { InstantStoryViewer, StorySlide } from '../components/InstantStoryViewer';
@@ -37,6 +49,18 @@ import { VoiceGuidePill } from '../components/VoiceGuidePill';
 import { TikTokPhotoFeed } from '../components/TikTokPhotoFeed';
 import { MediaThumbnail } from '../components/ThumbnailStudioCard';
 import { EngagementHooksBar, NewLikeNotificationToast } from '../components/EngagementHooksBar';
+
+function slugifyThumbKey(raw: string): string {
+  return raw
+    .toLowerCase()
+    .trim()
+    .replace(/[&+/]+/g, ' ')
+    .replace(/[^a-z0-9\s-]+/g, '')
+    .replace(/[\s_-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+type AlbumViewMode = 'hub' | 'full' | 'custom' | 'filtered';
 
 export const GuestGalleryPage: React.FC = () => {
   const { eventId, isVanityRoute } = useResolvedEventId();
@@ -49,15 +73,26 @@ export const GuestGalleryPage: React.FC = () => {
   const [coupleNames, setCoupleNames] = useState('');
   const [galleryState, setGalleryState] = useState<'collecting' | 'published'>('collecting');
   const [faceSearchEnabled, setFaceSearchEnabled] = useState(true);
-  const [photos, setPhotos] = useState<GalleryPhoto[]>([]);
+  const [eventType, setEventType] = useState<'wedding' | 'party'>('wedding');
+  const [customTags, setCustomTags] = useState<string[]>([]);
+  const [customAlbumTitle, setCustomAlbumTitle] = useState<string>('Untitled');
+  const [photos, setPhotos] = useState<GalleryMediaPhoto[]>([]);
   const [uploaders, setUploaders] = useState<string[]>([]);
   const [selectedUploader, setSelectedUploader] = useState('ALL');
-  const [selectedMoment, setSelectedMoment] = useState<'ALL' | 'MINE' | 'Party' | 'Mehendi' | 'Swayamvar' | 'Reception'>(() => {
+  const [selectedMoment, setSelectedMoment] = useState<string>(() => {
     try {
       const v = new URLSearchParams(window.location.search).get('view');
       return v === 'my-likes' ? 'MINE' : 'ALL';
     } catch {
       return 'ALL';
+    }
+  });
+  const [albumView, setAlbumView] = useState<AlbumViewMode>(() => {
+    try {
+      const v = new URLSearchParams(window.location.search).get('view');
+      return v === 'popular' || v === 'my-likes' ? 'filtered' : 'hub';
+    } catch {
+      return 'hub';
     }
   });
   const [sortBy, setSortBy] = useState<'recent' | 'popular'>(() => {
@@ -105,10 +140,21 @@ export const GuestGalleryPage: React.FC = () => {
     setConsentFace(!!stored?.consentFace);
     let serverRejected = false;
     try {
-      const res = await fetch(`/api/events/${eventId}/photos?t=${encodeURIComponent(activeToken)}&guest_name=${encodeURIComponent(activeName)}`);
-      const data = (await res.json()) as { error?: string; couple_names: string; gallery_state: 'collecting' | 'published'; face_search_enabled: boolean; photos: GalleryPhoto[]; uploaders: string[] };
+      const res = await fetch(
+        `/api/events/${eventId}/photos?t=${encodeURIComponent(activeToken)}&guest_name=${encodeURIComponent(activeName)}`
+      );
+      const data = (await res.json()) as {
+        error?: string;
+        couple_names: string;
+        gallery_state: 'collecting' | 'published';
+        face_search_enabled: boolean;
+        event_type?: 'wedding' | 'party';
+        custom_tags?: string[];
+        custom_album_title?: string;
+        photos: GalleryMediaPhoto[];
+        uploaders: string[];
+      };
       if (!res.ok) {
-        // Server answered (e.g. 404/401): never fall back to a stale cached album.
         try {
           localStorage.removeItem(`wc_gallery_cache_${eventId}`);
         } catch {
@@ -117,9 +163,18 @@ export const GuestGalleryPage: React.FC = () => {
         serverRejected = true;
         throw new Error(data.error || 'Could not load gallery');
       }
+      const cleanTags = Array.isArray(data.custom_tags)
+        ? data.custom_tags.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).slice(0, 3)
+        : [];
+      const cleanCustomTitle = (data.custom_album_title || '').trim() || 'Untitled';
+      const cleanEventType: 'wedding' | 'party' = data.event_type === 'party' ? 'party' : 'wedding';
+
       setCoupleNames(data.couple_names);
       setGalleryState(data.gallery_state);
       setFaceSearchEnabled(data.face_search_enabled);
+      setEventType(cleanEventType);
+      setCustomTags(cleanTags);
+      setCustomAlbumTitle(cleanCustomTitle);
       setPhotos(data.photos || []);
       setUploaders(data.uploaders || []);
       setError(null);
@@ -130,6 +185,9 @@ export const GuestGalleryPage: React.FC = () => {
             couple_names: data.couple_names,
             gallery_state: data.gallery_state,
             face_search_enabled: data.face_search_enabled,
+            event_type: cleanEventType,
+            custom_tags: cleanTags,
+            custom_album_title: cleanCustomTitle,
             photos: (data.photos || []).slice(0, 200),
             uploaders: data.uploaders || []
           })
@@ -142,7 +200,6 @@ export const GuestGalleryPage: React.FC = () => {
         setFamilyProfiles(await getFamilyProfiles(eventId));
       }
     } catch (err) {
-      // Offline resilience: show cached album & locally captured offline photos instead of error screen
       try {
         const cachedRaw = serverRejected ? null : localStorage.getItem(`wc_gallery_cache_${eventId}`);
         if (cachedRaw) {
@@ -150,12 +207,18 @@ export const GuestGalleryPage: React.FC = () => {
             couple_names?: string;
             gallery_state?: 'collecting' | 'published';
             face_search_enabled?: boolean;
-            photos?: GalleryPhoto[];
+            event_type?: 'wedding' | 'party';
+            custom_tags?: string[];
+            custom_album_title?: string;
+            photos?: GalleryMediaPhoto[];
             uploaders?: string[];
           };
-          setCoupleNames(cached.couple_names || 'Wedding Album');
+          setCoupleNames(cached.couple_names || 'Event Album');
           setGalleryState(cached.gallery_state || 'collecting');
           setFaceSearchEnabled(Boolean(cached.face_search_enabled));
+          setEventType(cached.event_type === 'party' ? 'party' : 'wedding');
+          setCustomTags(Array.isArray(cached.custom_tags) ? cached.custom_tags.slice(0, 3) : []);
+          setCustomAlbumTitle((cached.custom_album_title || '').trim() || 'Untitled');
           setPhotos(cached.photos || []);
           setUploaders(cached.uploaders || []);
           setError(null);
@@ -165,7 +228,7 @@ export const GuestGalleryPage: React.FC = () => {
         /* ignore */
       }
       if (!navigator.onLine) {
-        setCoupleNames((prev) => prev || 'Wedding Album');
+        setCoupleNames((prev) => prev || 'Event Album');
         setError(null);
         return;
       }
@@ -175,7 +238,9 @@ export const GuestGalleryPage: React.FC = () => {
     }
   }, [eventId]);
 
-  useEffect(() => { loadGallery(); }, [loadGallery]);
+  useEffect(() => {
+    loadGallery();
+  }, [loadGallery]);
 
   const refreshLocalPhotos = useCallback(async () => {
     if (!eventId) return;
@@ -203,7 +268,6 @@ export const GuestGalleryPage: React.FC = () => {
       uploadedLocalCountRef.current = (list || []).filter((p) => p.state === 'uploaded').length;
     });
     if (!eventId) return;
-    // Drain any in-flight or queued camera shots as soon as guest enters Gallery!
     void triggerUploadDrain(eventId, { includeFailed: true });
     return subscribeUploadQueue(() => {
       refreshLocalPhotos().then((list) => {
@@ -248,7 +312,7 @@ export const GuestGalleryPage: React.FC = () => {
     }
   };
 
-  const handleDeleteSingle = async (photo: GalleryPhoto) => {
+  const handleDeleteSingle = async (photo: GalleryMediaPhoto) => {
     const res = await fetch(`/api/events/${eventId}/photos`, {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json', 'X-Guest-Token': token },
@@ -296,8 +360,8 @@ export const GuestGalleryPage: React.FC = () => {
 
   const handleShareWhatsApp = () => {
     const shareUrl = `${window.location.origin}/w/${eventId}${token ? `?t=${encodeURIComponent(token)}` : ''}`;
-    const text = `Snap & view photos from ${coupleNames || 'our'} Wedding Album: ${shareUrl}`;
-    if (navigator.share) navigator.share({ title: `${coupleNames} Wedding Album`, text, url: shareUrl }).catch(() => {});
+    const text = `Snap & view photos from ${coupleNames || 'our'} Album: ${shareUrl}`;
+    if (navigator.share) navigator.share({ title: `${coupleNames} Album`, text, url: shareUrl }).catch(() => {});
     else window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
   };
 
@@ -308,7 +372,12 @@ export const GuestGalleryPage: React.FC = () => {
       const emb = await extractEmbeddingFromImageBlob(file);
       if (target === 'me') setMySelfieEmbeddings((prev) => [...prev.slice(-2), emb]);
       else if (newPersonLabel.trim()) {
-        const prof = await saveFamilyProfile({ id: crypto.randomUUID(), eventId, label: newPersonLabel.trim(), embedding: Array.from(emb) });
+        const prof = await saveFamilyProfile({
+          id: crypto.randomUUID(),
+          eventId,
+          label: newPersonLabel.trim(),
+          embedding: Array.from(emb)
+        });
         setFamilyProfiles((prev) => [...prev, prof]);
         setActiveProfileId(prof.id);
         setNewPersonLabel('');
@@ -319,12 +388,21 @@ export const GuestGalleryPage: React.FC = () => {
     }
   };
 
-  const handleLabelFaceFromViewer = async (photo: GalleryPhoto, label: string) => {
+  const handleLabelFaceFromViewer = async (photo: GalleryMediaPhoto, label: string) => {
     setFaceBusy(true);
     try {
       const photoFace = eventFaces.find((f) => f.photo_id === photo.id);
-      const emb = photoFace ? new Int8Array(photoFace.embedding) : await extractEmbeddingFromBox(await (await fetch(buildPhotoFileUrl(photo.id, token, { guestName }))).blob());
-      const prof = await saveFamilyProfile({ id: crypto.randomUUID(), eventId, label: label.trim(), embedding: Array.from(emb) });
+      const emb = photoFace
+        ? new Int8Array(photoFace.embedding)
+        : await extractEmbeddingFromBox(
+            await (await fetch(buildPhotoFileUrl(photo.id, token, { guestName }))).blob()
+          );
+      const prof = await saveFamilyProfile({
+        id: crypto.randomUUID(),
+        eventId,
+        label: label.trim(),
+        embedding: Array.from(emb)
+      });
       setFamilyProfiles((prev) => [...prev, prof]);
       setActiveProfileId(prof.id);
       setTab('family');
@@ -341,7 +419,6 @@ export const GuestGalleryPage: React.FC = () => {
     [photos]
   );
 
-  // Detect new likes received on this guest's uploads (0 storage bytes, lightweight visibility-aware check)
   useEffect(() => {
     if (!eventId || myUploadsCount === 0) return;
     const key = `wc_seen_likes_${eventId}`;
@@ -367,11 +444,10 @@ export const GuestGalleryPage: React.FC = () => {
         localStorage.setItem(key, String(myTotalLikes));
       }
     } catch {
-      /* ignore storage restrictions */
+      /* ignore */
     }
   }, [eventId, myUploadsCount, myTotalLikes]);
 
-  // Lightweight 25s visibility-gated poll ONLY when guest has uploads and tab is active
   useEffect(() => {
     if (!eventId || myUploadsCount === 0) return;
     const id = window.setInterval(() => {
@@ -431,7 +507,9 @@ export const GuestGalleryPage: React.FC = () => {
                 : 'offline',
         hdDone: lp.hdState === 'done',
         isMine: true,
-        canDelete: serverMatch ? canGuestDeletePhoto(serverMatch) : Date.now() - Date.parse(lp.capturedAt) <= 7 * 86400 * 1000,
+        canDelete: serverMatch
+          ? canGuestDeletePhoto(serverMatch)
+          : Date.now() - Date.parse(lp.capturedAt) <= 7 * 86400 * 1000,
         hearts: serverMatch?.hearts || 0
       });
     }
@@ -486,10 +564,23 @@ export const GuestGalleryPage: React.FC = () => {
     return otherStoryGroups.find((g) => g.uploaderName === activeStory.uploaderName)?.slides || [];
   }, [activeStory, myStorySlides, otherStoryGroups]);
 
+  // Custom album matches photos tagged with customAlbumTitle (case-insensitive)
+  const customAlbumPhotos = useMemo(() => {
+    const target = (customAlbumTitle || 'Untitled').trim().toLowerCase();
+    return photos.filter((p) => (p.moment || '').trim().toLowerCase() === target);
+  }, [photos, customAlbumTitle]);
+
   const displayedPhotos = useMemo(() => {
     let base = photos;
-    if (selectedMoment === 'MINE') base = base.filter((p) => p.is_mine);
-    else if (selectedMoment !== 'ALL') base = base.filter((p) => (p.moment || 'Reception') === selectedMoment);
+    if (tab === 'main' && albumView === 'custom') {
+      base = customAlbumPhotos;
+    } else if (selectedMoment === 'MINE') {
+      base = base.filter((p) => p.is_mine);
+    } else if (selectedMoment !== 'ALL') {
+      const target = selectedMoment.toLowerCase();
+      base = base.filter((p) => (p.moment || '').trim().toLowerCase() === target);
+    }
+
     let filtered = base;
     if (tab === 'main') {
       filtered = selectedUploader === 'ALL' ? base : base.filter((p) => p.uploader_name === selectedUploader);
@@ -507,7 +598,20 @@ export const GuestGalleryPage: React.FC = () => {
       return [...filtered].sort((a, b) => (b.hearts || 0) - (a.hearts || 0));
     }
     return filtered;
-  }, [tab, photos, selectedMoment, selectedUploader, sortBy, mySelfieEmbeddings, eventFaces, excludedMyPhotoIds, familyProfiles, activeProfileId]);
+  }, [
+    tab,
+    albumView,
+    customAlbumPhotos,
+    photos,
+    selectedMoment,
+    selectedUploader,
+    sortBy,
+    mySelfieEmbeddings,
+    eventFaces,
+    excludedMyPhotoIds,
+    familyProfiles,
+    activeProfileId
+  ]);
 
   const popularLeaderboard = useMemo(() => {
     const sorted = [...photos]
@@ -525,6 +629,7 @@ export const GuestGalleryPage: React.FC = () => {
   }, [photos]);
 
   const activeViewerPhoto = viewerIndex !== null ? displayedPhotos[viewerIndex] || null : null;
+
   const ceremonyThumbMap = useMemo(() => {
     const map: Record<string, MediaThumbnail> = {};
     for (const item of ceremonyThumbs) {
@@ -532,8 +637,16 @@ export const GuestGalleryPage: React.FC = () => {
     }
     return map;
   }, [ceremonyThumbs]);
-  const uniqueCeremonyCovers = useMemo(() => Object.values(ceremonyThumbMap), [ceremonyThumbMap]);
-  const reelLeadPhoto = displayedPhotos[0] || null;
+
+  const fullAlbumCoverThumb = ceremonyThumbMap['full-album'] || ceremonyThumbMap['full'] || null;
+  const customAlbumSlug = slugifyThumbKey(customAlbumTitle || 'Untitled');
+  const customAlbumCoverThumb =
+    ceremonyThumbMap[customAlbumSlug] ||
+    ceremonyThumbMap['custom-album'] ||
+    ceremonyThumbMap['untitled'] ||
+    null;
+
+  const reelLeadPhoto = (albumView === 'hub' ? photos[0] : displayedPhotos[0]) || photos[0] || null;
   const reelLeadThumbSrc = reelLeadPhoto
     ? (reelLeadPhoto.client_id && localThumbMap[reelLeadPhoto.client_id]) ||
       localThumbMap[reelLeadPhoto.id] ||
@@ -544,8 +657,28 @@ export const GuestGalleryPage: React.FC = () => {
     setReelThumbFailed(false);
   }, [reelLeadPhoto?.id]);
 
+  // Filter pills: ONLY All, Mine, and owner-verified custom_tags (max 3)
+  const filterPills = useMemo(() => ['ALL', 'MINE', ...customTags.slice(0, 3)], [customTags]);
+
+  const activeGridHeading = useMemo(() => {
+    if (albumView === 'custom') return customAlbumTitle || 'Untitled';
+    if (albumView === 'full') return lang === 'ne' ? 'पूरा एल्बम' : 'Full Album';
+    if (selectedMoment === 'MINE') return lang === 'ne' ? 'मेरा फोटोहरू' : 'My Uploads';
+    if (selectedMoment !== 'ALL') return selectedMoment;
+    return lang === 'ne' ? 'सबै फोटो र भिडियो' : 'All Photos & Videos';
+  }, [albumView, customAlbumTitle, selectedMoment, lang]);
+
+  const guestbookTabLabel =
+    eventType === 'party'
+      ? lang === 'ne'
+        ? 'सन्देश'
+        : 'Messages'
+      : lang === 'ne'
+        ? 'आशीर्वाद'
+        : 'Blessings';
+
   return (
-    <div className="min-h-dvh flex flex-col bg-[#F2F2F7] dark:bg-[#000000] text-[#1C1C1E] dark:text-white pb-24">
+    <div className="min-h-dvh flex flex-col bg-gradient-to-b from-[#FFFFFF] via-[#FAF9F7] to-[#F5F2EC] text-[#1C1917] pb-24">
       <NewLikeNotificationToast
         delta={newLikesToastDelta}
         totalLikes={myTotalLikes}
@@ -554,37 +687,66 @@ export const GuestGalleryPage: React.FC = () => {
           setTab('main');
           setSelectedMoment('MINE');
           setSortBy('popular');
+          setAlbumView('filtered');
         }}
         onDismiss={markLikesSeen}
       />
-      <GlassBar className="px-3 sm:px-4 py-2.5 flex items-center justify-between gap-1.5 sticky top-0 z-20">
+
+      {/* Bright, Airy Kululu-Style Frosted White Header */}
+      <header className="apple-glass-nav bg-white/90 border-b border-[#EAE5DC] px-3 sm:px-4 py-2.5 flex items-center justify-between gap-1.5 sticky top-0 z-20">
         <div className="flex items-center gap-1.5 min-w-0">
           <AppleBackButton to="/" label="Home" />
-          <span className="font-semibold text-[14px] sm:text-[15px] tracking-[-0.01em] truncate max-w-[100px] sm:max-w-[200px]" data-testid="gallery-header-title">{coupleNames || t('mainGallery')}</span>
+          <span
+            className="font-semibold text-[14px] sm:text-[15px] tracking-[-0.01em] text-[#1C1917] truncate max-w-[115px] sm:max-w-[220px]"
+            data-testid="gallery-header-title"
+          >
+            {coupleNames || t('mainGallery')}
+          </span>
         </div>
         <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
             onClick={() => setReelMode(true)}
             data-testid="open-tiktok-reel-btn"
-            className="min-h-[32px] px-2.5 sm:px-3 rounded-full bg-[#111114] text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap active:scale-95 transition shrink-0"
+            className="min-h-[32px] px-2.5 sm:px-3 rounded-full bg-[#1C1917] text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap active:scale-95 transition shrink-0 shadow-xs"
             style={{ boxShadow: '-2px 0 0 #25F4EE, 2px 0 0 #FE2C55' }}
             title="Swipe photos like TikTok"
           >
             <Play className="w-3 h-3 fill-current shrink-0" />
             <span>{lang === 'ne' ? 'रील हेर्नुहोस्' : 'Watch Reel'}</span>
           </button>
-          <button type="button" onClick={handleShareWhatsApp} className="w-8 h-8 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.1] text-[#6E6E73] dark:text-[#A1A1A6] flex items-center justify-center cursor-pointer" data-testid="whatsapp-share-btn" title="Share Album"><Share2 className="w-4 h-4" /></button>
-          <button type="button" onClick={() => navigate(livePath)} className="w-8 h-8 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.1] text-[#6E6E73] dark:text-[#A1A1A6] flex items-center justify-center cursor-pointer" data-testid="open-live-wall-btn" title="Live Projector Wall"><Tv className="w-4 h-4" /></button>
+          <button
+            type="button"
+            onClick={handleShareWhatsApp}
+            className="w-8 h-8 rounded-full hover:bg-black/[0.05] text-[#57534E] flex items-center justify-center cursor-pointer transition"
+            data-testid="whatsapp-share-btn"
+            title="Share Album"
+          >
+            <Share2 className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate(livePath)}
+            className="w-8 h-8 rounded-full hover:bg-black/[0.05] text-[#57534E] flex items-center justify-center cursor-pointer transition"
+            data-testid="open-live-wall-btn"
+            title="Live Projector Wall"
+          >
+            <Tv className="w-4 h-4" />
+          </button>
           <LanguageToggle />
         </div>
-      </GlassBar>
+      </header>
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 pt-3 pb-4 space-y-3.5">
+      <main className="flex-1 max-w-4xl w-full mx-auto px-4 pt-4 pb-6 space-y-4">
         {galleryState === 'collecting' && (
-          <div className="px-3.5 py-2.5 rounded-2xl bg-white/80 dark:bg-[#1C1C1E]/80 border border-black/[0.05] dark:border-white/[0.07] text-[12px] text-[#6E6E73] dark:text-[#A1A1A6] flex items-center justify-between gap-2" data-testid="collecting-state-banner">
+          <div
+            className="px-4 py-2.5 rounded-2xl bg-white border border-[#EAE5DC] shadow-[0_1px_3px_rgba(28,25,23,0.03)] text-[12px] text-[#57534E] flex items-center justify-between gap-2"
+            data-testid="collecting-state-banner"
+          >
             <span className="truncate">{t('collectingNotice')}</span>
-            <span className="px-2 py-0.5 rounded-full bg-black/[0.05] dark:bg-white/[0.1] text-[11px] font-semibold shrink-0">Private</span>
+            <span className="px-2.5 py-0.5 rounded-full bg-[#F5F2EC] text-[#57534E] text-[11px] font-semibold shrink-0">
+              Private
+            </span>
           </div>
         )}
 
@@ -602,199 +764,297 @@ export const GuestGalleryPage: React.FC = () => {
           />
         )}
 
+        {/* Clean Filter Bar: ONLY All, Mine, and Owner-Verified Custom Tags (max 3) */}
         {tab !== 'blessings' && (
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-                {(['ALL', 'MINE', 'Party', 'Mehendi', 'Swayamvar', 'Reception'] as const).map((m) => {
-                  const thumb = ceremonyThumbMap[m.toLowerCase()];
-                  return (
-                    <button key={m} type="button" onClick={() => setSelectedMoment(m)} data-testid={`filter-moment-${m}`} className={`min-h-[32px] px-3 rounded-full text-[12px] font-semibold transition cursor-pointer shrink-0 inline-flex items-center gap-1.5 ${selectedMoment === m ? 'bg-[#1C1C1E] dark:bg-white text-white dark:text-[#1C1C1E]' : 'bg-white dark:bg-[#1C1C1E] text-[#6E6E73] dark:text-[#A1A1A6]'}`}>
-                      {thumb && (
-                        <img
-                          src={thumb.image_data}
-                          alt={m}
-                          className="w-4 h-4 rounded-full object-cover shrink-0 ring-1 ring-black/15"
-                        />
-                      )}
-                      <span>{m === 'ALL' ? 'All' : m === 'MINE' ? (lang === 'ne' ? `मेरा (${myUploadsCount})` : `Mine (${myUploadsCount})`) : m}</span>
-                    </button>
-                  );
-                })}
-              </div>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5" data-testid="owner-tag-filter-bar">
+              {filterPills.map((m) => {
+                const isActive =
+                  albumView !== 'hub' &&
+                  albumView !== 'custom' &&
+                  selectedMoment === m;
+                const thumb = ceremonyThumbMap[slugifyThumbKey(m)];
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => {
+                      setSelectedMoment(m);
+                      setSortBy('recent');
+                      setAlbumView(m === 'ALL' ? 'full' : 'filtered');
+                    }}
+                    data-testid={`filter-moment-${m}`}
+                    className={`min-h-[34px] px-3.5 rounded-full text-[12.5px] font-semibold transition cursor-pointer shrink-0 inline-flex items-center gap-1.5 ${
+                      isActive
+                        ? 'bg-[#1C1917] text-white shadow-xs'
+                        : 'bg-white text-[#57534E] border border-[#E7E2D8] hover:border-[#CFC6B8] hover:text-[#1C1917]'
+                    }`}
+                  >
+                    {thumb && m !== 'ALL' && m !== 'MINE' && (
+                      <img
+                        src={thumb.image_data}
+                        alt={m}
+                        className="w-4 h-4 rounded-full object-cover shrink-0 ring-1 ring-black/10"
+                      />
+                    )}
+                    <span>
+                      {m === 'ALL'
+                        ? lang === 'ne'
+                          ? 'सबै'
+                          : 'All'
+                        : m === 'MINE'
+                          ? lang === 'ne'
+                            ? `मेरा (${myUploadsCount})`
+                            : `Mine (${myUploadsCount})`
+                          : m}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {albumView !== 'hub' && (
               <div className="flex items-center gap-1.5 shrink-0">
                 {myDeletableCount > 0 && (
-                  <button type="button" data-testid="toggle-select-delete-btn" onClick={() => { setSelectMode(!selectMode); setSelectedDeleteIds(new Set()); }} className={`min-h-[32px] px-2.5 rounded-full text-[12px] font-semibold flex items-center gap-1 cursor-pointer transition ${selectMode ? 'bg-[#FF3B30] text-white' : 'bg-white dark:bg-[#1C1C1E] text-[#6E6E73] dark:text-[#A1A1A6]'}`}>
+                  <button
+                    type="button"
+                    data-testid="toggle-select-delete-btn"
+                    onClick={() => {
+                      setSelectMode(!selectMode);
+                      setSelectedDeleteIds(new Set());
+                    }}
+                    className={`min-h-[34px] px-3 rounded-full text-[12px] font-semibold flex items-center gap-1 cursor-pointer transition ${
+                      selectMode
+                        ? 'bg-[#FF3B30] text-white'
+                        : 'bg-white text-[#57534E] border border-[#E7E2D8]'
+                    }`}
+                  >
                     <CheckSquare className="w-3.5 h-3.5" />
-                    <span>{selectMode ? (lang === 'ne' ? 'रद्द' : 'Cancel') : (lang === 'ne' ? 'छान्नुहोस्' : 'Select')}</span>
+                    <span>{selectMode ? (lang === 'ne' ? 'रद्द' : 'Cancel') : lang === 'ne' ? 'छान्नुहोस्' : 'Select'}</span>
                   </button>
                 )}
                 {tab === 'main' && uploaders.length > 1 && (
-                  <select value={selectedUploader} onChange={(e) => setSelectedUploader(e.target.value)} data-testid="guest-uploader-filter" className="min-h-[32px] px-2.5 rounded-full bg-white dark:bg-[#1C1C1E] border border-black/[0.08] dark:border-white/[0.1] text-[12px] font-medium">
+                  <select
+                    value={selectedUploader}
+                    onChange={(e) => setSelectedUploader(e.target.value)}
+                    data-testid="guest-uploader-filter"
+                    className="min-h-[34px] px-2.5 rounded-full bg-white border border-[#E7E2D8] text-[12px] font-medium text-[#1C1917]"
+                  >
                     <option value="ALL">All ({photos.length})</option>
-                    {uploaders.map((u) => <option key={u} value={u}>{u}</option>)}
+                    {uploaders.map((u) => (
+                      <option key={u} value={u}>
+                        {u}
+                      </option>
+                    ))}
                   </select>
                 )}
-              </div>
-            </div>
-
-            {uniqueCeremonyCovers.length > 0 && (
-              <div className="flex items-center gap-2.5 overflow-x-auto pb-1" data-testid="ceremony-thumbnails-strip">
-                {uniqueCeremonyCovers.map((cover) => {
-                  const matchedMoment = (['Party', 'Mehendi', 'Swayamvar', 'Reception'] as const).find(
-                    (m) => m.toLowerCase() === cover.slug_key
-                  );
-                  const isActive = matchedMoment ? selectedMoment === matchedMoment : false;
-                  return (
-                    <button
-                      key={cover.slug_key}
-                      type="button"
-                      data-testid={`ceremony-thumb-${cover.slug_key}`}
-                      onClick={() => {
-                        if (matchedMoment) {
-                          setSelectedMoment(selectedMoment === matchedMoment ? 'ALL' : matchedMoment);
-                        } else {
-                          setSelectedMoment('ALL');
-                        }
-                      }}
-                      className={`relative w-28 h-16 rounded-2xl overflow-hidden shrink-0 cursor-pointer transition active:scale-95 ${
-                        isActive ? 'ring-2 ring-[#C97A63]' : 'ring-1 ring-black/10 dark:ring-white/15'
-                      }`}
-                    >
-                      <img
-                        src={cover.image_data}
-                        alt={cover.title}
-                        className="w-full h-full object-cover"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent flex items-end p-2">
-                        <span className="text-[11px] font-bold text-white truncate drop-shadow">
-                          {cover.title}
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
               </div>
             )}
           </div>
         )}
 
         {selectMode && (
-          <div className="p-3 rounded-2xl bg-[#FF3B30]/10 border border-[#FF3B30]/25 flex items-center justify-between gap-3" data-testid="bulk-delete-bar">
-            <span className="text-xs font-medium text-[#D70015] dark:text-[#FF453A]">
-              {lang === 'ne' ? `तपाईंको ${selectedDeleteIds.size} फोटो छानिएको छ` : `${selectedDeleteIds.size} of your photo(s) selected`}
+          <div
+            className="p-3 rounded-2xl bg-[#FF3B30]/10 border border-[#FF3B30]/25 flex items-center justify-between gap-3"
+            data-testid="bulk-delete-bar"
+          >
+            <span className="text-xs font-medium text-[#D70015]">
+              {lang === 'ne'
+                ? `तपाईंको ${selectedDeleteIds.size} फोटो छानिएको छ`
+                : `${selectedDeleteIds.size} of your item(s) selected`}
             </span>
-            <button type="button" disabled={selectedDeleteIds.size === 0} onClick={handleBulkDeleteSelected} data-testid="confirm-bulk-delete-btn" className="min-h-[34px] px-3.5 rounded-full bg-[#FF3B30] text-white text-xs font-semibold flex items-center gap-1 disabled:opacity-40 cursor-pointer">
-              <Trash2 className="w-3.5 h-3.5" /> {lang === 'ne' ? 'छानिएका मेटाउनुहोस्' : `Delete Selected (${selectedDeleteIds.size})`}
+            <button
+              type="button"
+              disabled={selectedDeleteIds.size === 0}
+              onClick={handleBulkDeleteSelected}
+              data-testid="confirm-bulk-delete-btn"
+              className="min-h-[34px] px-3.5 rounded-full bg-[#FF3B30] text-white text-xs font-semibold flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />{' '}
+              {lang === 'ne' ? 'छानिएका मेटाउनुहोस्' : `Delete Selected (${selectedDeleteIds.size})`}
             </button>
           </div>
         )}
 
-        {loading ? <StateBanner type="loading" title="Loading Wedding Album..." /> : error ? <StateBanner type="error" title="Gallery Unavailable" subtitle={error} /> : tab === 'blessings' ? (
-          <GuestbookBlessingsSection eventId={eventId} token={token} defaultAuthor={guestName} coupleNames={coupleNames} />
+        {loading ? (
+          <StateBanner type="loading" title="Loading Album..." />
+        ) : error ? (
+          <StateBanner type="error" title="Gallery Unavailable" subtitle={error} />
+        ) : tab === 'blessings' ? (
+          <GuestbookBlessingsSection
+            eventId={eventId}
+            token={token}
+            defaultAuthor={guestName}
+            coupleNames={coupleNames}
+          />
         ) : (
           <>
             {(tab === 'my' || tab === 'family') && !consentFace && (
-              <FaceConsentGateCard onAccept={() => { const s = getStoredSession(eventId); saveStoredSession({ eventId, token: token || s?.token || '', displayName: guestName || s?.displayName || 'Guest', sessionId: s?.sessionId || 'local', consentFace: true }); setConsentFace(true); }} onDecline={() => setTab('main')} />
+              <FaceConsentGateCard
+                onAccept={() => {
+                  const s = getStoredSession(eventId);
+                  saveStoredSession({
+                    eventId,
+                    token: token || s?.token || '',
+                    displayName: guestName || s?.displayName || 'Guest',
+                    sessionId: s?.sessionId || 'local',
+                    consentFace: true
+                  });
+                  setConsentFace(true);
+                }}
+                onDecline={() => setTab('main')}
+              />
             )}
-            {tab === 'my' && consentFace && <MyPhotosSelfieBar selfieCount={mySelfieEmbeddings.length} matchCount={displayedPhotos.length} faceBusy={faceBusy} onUpload={(f) => handleSelfieUpload(f, 'me')} />}
-            {tab === 'family' && consentFace && <FamilyProfilesBar newPersonLabel={newPersonLabel} setNewPersonLabel={setNewPersonLabel} familyProfiles={familyProfiles} activeProfileId={activeProfileId} setActiveProfileId={setActiveProfileId} onRemoveProfile={async (id) => { await deleteFamilyProfile(id); setFamilyProfiles((p) => p.filter((x) => x.id !== id)); }} onUpload={(f) => handleSelfieUpload(f, 'family')} />}
-            {(tab === 'main' || consentFace) && (
-              displayedPhotos.length === 0 ? <StateBanner type="empty" title={t('emptyGallery')} /> : (
-                <>
-                  {/* Napkin Sketch × Kululu Album Hub: Random Photo Strip + 3-Card Album Showcase */}
-                  {tab === 'main' && (
-                    <div className="space-y-3.5" data-testid="kululu-napkin-hub">
-                      {/* Horizontal strip of recent/random uploaded photos -> tap to open TikTok Reel */}
-                      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
-                        {photos.slice(0, 8).map((p) => (
-                          <button
-                            key={`strip-${p.id}`}
-                            type="button"
-                            onClick={() => setReelMode(true)}
-                            className="relative w-16 h-20 rounded-2xl overflow-hidden shrink-0 bg-[#F2F2F7] dark:bg-[#2C2C2E] ring-1 ring-black/[0.06] dark:ring-white/[0.1] active:scale-95 transition cursor-pointer"
-                          >
-                            <img
-                              src={buildPhotoFileUrl(p.id, token, { guestName })}
-                              alt={p.uploader_name}
-                              loading="lazy"
-                              className="w-full h-full object-cover"
-                            />
-                          </button>
-                        ))}
-                      </div>
+            {tab === 'my' && consentFace && (
+              <MyPhotosSelfieBar
+                selfieCount={mySelfieEmbeddings.length}
+                matchCount={displayedPhotos.length}
+                faceBusy={faceBusy}
+                onUpload={(f) => handleSelfieUpload(f, 'me')}
+              />
+            )}
+            {tab === 'family' && consentFace && (
+              <FamilyProfilesBar
+                newPersonLabel={newPersonLabel}
+                setNewPersonLabel={setNewPersonLabel}
+                familyProfiles={familyProfiles}
+                activeProfileId={activeProfileId}
+                setActiveProfileId={setActiveProfileId}
+                onRemoveProfile={async (id) => {
+                  await deleteFamilyProfile(id);
+                  setFamilyProfiles((p) => p.filter((x) => x.id !== id));
+                }}
+                onUpload={(f) => handleSelfieUpload(f, 'family')}
+              />
+            )}
 
-                      {/* 3-Card Kululu-Style Album Showcase (Left: Ceremony 1, Center Hero: View Full Album, Right: Ceremony 2) */}
-                      <div className="grid grid-cols-3 gap-2.5 items-end">
-                        {(
-                          [
-                            {
-                              key: 'Party',
-                              label: lang === 'ne' ? 'विवाह' : 'Wedding',
-                              img: photos[1] ? buildPhotoFileUrl(photos[1].id, token, { guestName }) : reelLeadThumbSrc,
-                              hero: false
-                            },
-                            {
-                              key: 'ALL',
-                              label: lang === 'ne' ? 'पूरा एल्बम' : 'View Full Album',
-                              sub: `${photos.length} ${lang === 'ne' ? 'फोटो' : 'photos'}`,
-                              img: reelLeadThumbSrc,
-                              hero: true
-                            },
-                            {
-                              key: 'Mehendi',
-                              label: lang === 'ne' ? 'मेहन्दी' : 'Mehendi',
-                              img: photos[2] ? buildPhotoFileUrl(photos[2].id, token, { guestName }) : reelLeadThumbSrc,
-                              hero: false
-                            }
-                          ] as Array<{ key: 'Party' | 'ALL' | 'Mehendi'; label: string; sub?: string; img: string; hero: boolean }>
-                        ).map((card) => {
-                          const active = selectedMoment === card.key;
-                          return (
-                            <button
-                              key={card.key}
-                              type="button"
-                              onClick={() => setSelectedMoment(card.key)}
-                              className={`relative rounded-[22px] overflow-hidden text-left transition active:scale-[0.97] cursor-pointer ${
-                                card.hero ? 'h-40 shadow-lg' : 'h-32 shadow-sm'
-                              } ${
-                                active
-                                  ? 'ring-2 ring-[#C97A63]'
-                                  : 'ring-1 ring-black/[0.08] dark:ring-white/[0.12]'
-                              }`}
-                            >
-                              {card.img && (
-                                <img
-                                  src={card.img}
-                                  alt={card.label}
-                                  className="w-full h-full object-cover"
-                                />
-                              )}
-                              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-end p-3">
-                                <span className="text-[12.5px] font-bold tracking-tight text-white leading-tight line-clamp-2">
-                                  {card.label}
-                                </span>
-                                {card.sub && (
-                                  <span className="text-[10.5px] font-medium text-white/80 mt-0.5">
-                                    {card.sub}
-                                  </span>
-                                )}
-                              </div>
-                            </button>
-                          );
-                        })}
+            {/* MAIN TAB — AIRY KULULU ALBUM HUB (2 BIG ALBUM BOXES, NO CLUTTERED PHOTO WALL) */}
+            {tab === 'main' && albumView === 'hub' ? (
+              <div className="space-y-4" data-testid="kululu-napkin-hub">
+                {/* 2 BIG Generous Album Boxes with Classic Color Default Covers */}
+                <div className="grid grid-cols-2 gap-3.5" data-testid="kululu-album-boxes">
+                  {/* Box 1: Full Album */}
+                  <button
+                    type="button"
+                    data-testid="album-box-full"
+                    onClick={() => {
+                      setSelectedMoment('ALL');
+                      setSortBy('recent');
+                      setAlbumView('full');
+                    }}
+                    className="relative h-[200px] sm:h-[228px] rounded-[24px] overflow-hidden text-center transition active:scale-[0.98] cursor-pointer shadow-[0_6px_24px_rgba(28,25,23,0.06)] hover:shadow-[0_10px_30px_rgba(28,25,23,0.1)] border border-[#E6DFD3] bg-[#F1EAE0]"
+                  >
+                    {fullAlbumCoverThumb ? (
+                      <>
+                        <img
+                          src={fullAlbumCoverThumb.image_data}
+                          alt="Full Album cover"
+                          className="w-full h-full object-cover"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent flex flex-col justify-end items-start p-4 text-left text-white">
+                          <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/80">
+                            {lang === 'ne' ? 'संग्रह' : 'Collection'}
+                          </span>
+                          <span className="editorial-serif text-[20px] sm:text-[23px] font-medium leading-tight mt-0.5">
+                            {lang === 'ne' ? 'पूरा एल्बम' : 'Full Album'}
+                          </span>
+                          <span className="text-[12px] text-white/85 mt-1 tabular-nums">
+                            {photos.length}{' '}
+                            {lang === 'ne'
+                              ? 'फोटो र भिडियो'
+                              : photos.length === 1
+                                ? 'moment'
+                                : 'moments'}
+                          </span>
+                        </div>
+                      </>
+                    ) : (
+                      /* Classic Warm Linen Solid-Color Editorial Default Cover */
+                      <div className="w-full h-full p-5 flex flex-col items-center justify-center bg-[#F1EAE0] text-[#1C1917]">
+                        <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#78716C]">
+                          {lang === 'ne' ? 'सबै पलहरू' : 'Collection'}
+                        </span>
+                        <span className="text-[21px] sm:text-[24px] font-bold tracking-[-0.025em] leading-snug mt-2">
+                          {lang === 'ne' ? 'पूरा एल्बम' : 'Full Album'}
+                        </span>
+                        <span className="w-8 h-px bg-[#1C1917]/20 my-3" />
+                        <span className="text-[12px] font-medium text-[#57534E] tabular-nums">
+                          {photos.length}{' '}
+                          {lang === 'ne'
+                            ? 'फोटो र भिडियो'
+                            : photos.length === 1
+                              ? 'memory'
+                              : 'memories'}
+                        </span>
                       </div>
-                    </div>
-                  )}
+                    )}
+                  </button>
 
-                  {/* Clean TikTok-style Reel launcher */}
+                  {/* Box 2: Owner Custom Album (defaults to "Untitled") */}
+                  <button
+                    type="button"
+                    data-testid="album-box-custom"
+                    onClick={() => {
+                      setSortBy('recent');
+                      setAlbumView('custom');
+                    }}
+                    className="relative h-[200px] sm:h-[228px] rounded-[24px] overflow-hidden text-center transition active:scale-[0.98] cursor-pointer shadow-[0_6px_24px_rgba(28,25,23,0.06)] hover:shadow-[0_10px_30px_rgba(28,25,23,0.1)] border border-[#DCE2D7] bg-[#E8EDE5]"
+                  >
+                    {customAlbumCoverThumb ? (
+                      <>
+                        <img
+                          src={customAlbumCoverThumb.image_data}
+                          alt={customAlbumTitle || 'Untitled'}
+                          className="w-full h-full object-cover"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent flex flex-col justify-end items-start p-4 text-left text-white">
+                          <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/80">
+                            {lang === 'ne' ? 'विशेष एल्बम' : 'Album'}
+                          </span>
+                          <span className="editorial-serif text-[20px] sm:text-[23px] font-medium leading-tight mt-0.5 line-clamp-2">
+                            {customAlbumTitle || 'Untitled'}
+                          </span>
+                          <span className="text-[12px] text-white/85 mt-1 tabular-nums">
+                            {customAlbumPhotos.length}{' '}
+                            {lang === 'ne'
+                              ? 'फोटो र भिडियो'
+                              : customAlbumPhotos.length === 1
+                                ? 'item'
+                                : 'items'}
+                          </span>
+                        </div>
+                      </>
+                    ) : (
+                      /* Classic Soft Sage-Ivory Solid-Color Editorial Default Cover */
+                      <div className="w-full h-full p-5 flex flex-col items-center justify-center bg-[#E8EDE5] text-[#1C1917]">
+                        <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#667063]">
+                          {lang === 'ne' ? 'विशेष एल्बम' : 'Album'}
+                        </span>
+                        <span className="text-[21px] sm:text-[24px] font-bold tracking-[-0.025em] leading-snug mt-2 line-clamp-2">
+                          {customAlbumTitle || 'Untitled'}
+                        </span>
+                        <span className="w-8 h-px bg-[#1C1917]/20 my-3" />
+                        <span className="text-[12px] font-medium text-[#545E51] tabular-nums">
+                          {customAlbumPhotos.length > 0
+                            ? `${customAlbumPhotos.length} ${lang === 'ne' ? 'फोटो' : customAlbumPhotos.length === 1 ? 'memory' : 'memories'}`
+                            : lang === 'ne'
+                              ? 'एल्बम खोल्नुहोस्'
+                              : 'Open album'}
+                        </span>
+                      </div>
+                    )}
+                  </button>
+                </div>
+
+                {/* Bright Airy Reel Launcher Card */}
+                {photos.length > 0 && (
                   <button
                     type="button"
                     onClick={() => setReelMode(true)}
                     data-testid="auntie-reel-cta-btn"
-                    className="w-full rounded-2xl bg-white dark:bg-[#1C1C1E] border border-black/[0.06] dark:border-white/[0.08] px-3 py-2.5 flex items-center gap-3 text-left active:scale-[0.99] transition cursor-pointer"
+                    className="w-full rounded-2xl bg-white border border-[#EAE5DC] shadow-[0_2px_12px_rgba(28,25,23,0.04)] px-3.5 py-3 flex items-center gap-3 text-left active:scale-[0.99] transition cursor-pointer hover:border-[#D6CEC2]"
                   >
-                    <div className="relative w-11 h-14 rounded-xl overflow-hidden bg-[#F2F2F7] dark:bg-[#2C2C2E] shrink-0 flex items-center justify-center">
+                    <div className="relative w-11 h-14 rounded-xl overflow-hidden bg-[#F1EAE0] shrink-0 flex items-center justify-center">
                       {reelLeadThumbSrc && !reelThumbFailed ? (
                         <img
                           src={reelLeadThumbSrc}
@@ -810,63 +1070,142 @@ export const GuestGalleryPage: React.FC = () => {
                       </span>
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-[15px] font-semibold leading-snug text-[#1D1D1F] dark:text-white">
+                      <p className="text-[15px] font-semibold leading-snug text-[#1C1917]">
                         {lang === 'ne' ? 'टिकटक जस्तै स्वाइप गरेर फोटो हेर्नुहोस्' : 'Swipe photos like TikTok'}
                       </p>
-                      <p className="text-[12px] text-[#6E6E73] dark:text-[#A1A1A6] truncate">
-                        {displayedPhotos.length} {lang === 'ne' ? 'फोटो' : displayedPhotos.length === 1 ? 'photo' : 'photos'}
+                      <p className="text-[12px] text-[#78716C] truncate">
+                        {photos.length}{' '}
+                        {lang === 'ne' ? 'फोटो र भिडियो' : photos.length === 1 ? 'memory' : 'memories'}
                         {' · '}
                         {lang === 'ne' ? 'दुई पटक थिचेर ❤️ दिनुहोस्' : 'Double-tap to ❤️'}
                       </p>
                     </div>
-                    <span className="px-4 h-9 rounded-full bg-[#FE2C55] text-white text-[13px] font-semibold flex items-center gap-1 shrink-0">
+                    <span className="px-4 h-9 rounded-full bg-[#1C1917] text-white text-[13px] font-semibold flex items-center gap-1.5 shrink-0">
                       <Play className="w-3.5 h-3.5 fill-current" />
                       <span className="hidden sm:inline">{lang === 'ne' ? 'हेर्नुहोस्' : 'Watch'}</span>
                     </span>
                   </button>
+                )}
 
-                  {/* Glowing Circle "See Your Likes Here" + Most Popular Uploads Hooks */}
-                  {tab === 'main' && (
-                    <EngagementHooksBar
-                      myUploadsCount={myUploadsCount}
-                      myTotalLikes={myTotalLikes}
-                      unreadLikes={unreadLikesCount}
-                      isPopularActive={sortBy === 'popular' && selectedMoment !== 'MINE'}
-                      isMyLikesActive={selectedMoment === 'MINE' && sortBy === 'popular'}
-                      topPhotoHearts={popularLeaderboard.topHearts}
-                      isTopOneMine={popularLeaderboard.isTopOneMine}
-                      onClickYourLikes={() => {
-                        markLikesSeen();
-                        setSelectedMoment('MINE');
-                        setSortBy('popular');
-                      }}
-                      onTogglePopular={() => {
-                        if (sortBy === 'popular' && selectedMoment !== 'MINE') {
-                          setSortBy('recent');
-                        } else {
-                          setSelectedMoment('ALL');
-                          setSortBy('popular');
-                        }
-                      }}
-                    />
-                  )}
+                {/* Engagement Hooks (Your Likes & Popular) — tapping opens clean grid */}
+                {photos.length > 0 && (
+                  <EngagementHooksBar
+                    myUploadsCount={myUploadsCount}
+                    myTotalLikes={myTotalLikes}
+                    unreadLikes={unreadLikesCount}
+                    isPopularActive={false}
+                    isMyLikesActive={false}
+                    topPhotoHearts={popularLeaderboard.topHearts}
+                    isTopOneMine={popularLeaderboard.isTopOneMine}
+                    onClickYourLikes={() => {
+                      markLikesSeen();
+                      setSelectedMoment('MINE');
+                      setSortBy('popular');
+                      setAlbumView('filtered');
+                    }}
+                    onTogglePopular={() => {
+                      setSelectedMoment('ALL');
+                      setSortBy('popular');
+                      setAlbumView('filtered');
+                    }}
+                  />
+                )}
 
-                  <GuestPhotoGrid photos={displayedPhotos} token={token} guestName={guestName} localThumbs={localThumbMap} likedIds={likedPhotoIds} popularRankMap={sortBy === 'popular' ? popularLeaderboard.rankMap : undefined} tab={tab} selectMode={selectMode} selectedIds={selectedDeleteIds} onToggleSelect={(id) => setSelectedDeleteIds((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; })} onOpenViewer={setViewerIndex} onHeart={handleHeartPhoto} onNotMe={(id) => setExcludedMyPhotoIds((s) => new Set(s).add(id))} onDeleteSingle={handleDeleteSingle} />
-                </>
-              )
+                {photos.length === 0 && (
+                  <div className="rounded-[24px] bg-white border border-[#EAE5DC] py-10 px-6 text-center space-y-2 shadow-[0_2px_10px_rgba(28,25,23,0.03)]">
+                    <p className="editorial-serif text-[19px] text-[#1C1917]">
+                      {t('emptyGallery')}
+                    </p>
+                    <p className="text-[13px] text-[#78716C]">
+                      {lang === 'ne'
+                        ? 'तलको + बटन थिचेर पहिलो फोटो वा भिडियो खिच्नुहोस्।'
+                        : 'Tap the + button below to capture the first photo or video.'}
+                    </p>
+                  </div>
+                )}
+              </div>
+            ) : (tab === 'main' || consentFace) && (
+              <div className="space-y-3.5">
+                {tab === 'main' && (
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      data-testid="back-to-albums-btn"
+                      onClick={() => {
+                        setAlbumView('hub');
+                        setSelectedMoment('ALL');
+                        setSortBy('recent');
+                        setSelectMode(false);
+                        setSelectedDeleteIds(new Set());
+                      }}
+                      className="min-h-[34px] px-3.5 rounded-full bg-white border border-[#E7E2D8] hover:border-[#CFC6B8] text-[#1C1917] text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-2xs transition"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      <span>{lang === 'ne' ? 'एल्बममा फर्कनुहोस्' : 'Back to Albums'}</span>
+                    </button>
+                    <div className="text-right min-w-0">
+                      <p className="text-[13.5px] font-semibold text-[#1C1917] truncate">
+                        {activeGridHeading}
+                      </p>
+                      <p className="text-[11px] text-[#78716C] tabular-nums">
+                        {displayedPhotos.length}{' '}
+                        {lang === 'ne' ? 'आइटम' : displayedPhotos.length === 1 ? 'item' : 'items'}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {displayedPhotos.length === 0 ? (
+                  <StateBanner
+                    type="empty"
+                    title={
+                      albumView === 'custom'
+                        ? lang === 'ne'
+                          ? `"${customAlbumTitle || 'Untitled'}" एल्बममा अहिले फोटो छैन`
+                          : `No memories in "${customAlbumTitle || 'Untitled'}" yet`
+                        : t('emptyGallery')
+                    }
+                  />
+                ) : (
+                  <GuestPhotoGrid
+                    photos={displayedPhotos}
+                    token={token}
+                    guestName={guestName}
+                    localThumbs={localThumbMap}
+                    likedIds={likedPhotoIds}
+                    popularRankMap={sortBy === 'popular' ? popularLeaderboard.rankMap : undefined}
+                    tab={tab}
+                    selectMode={selectMode}
+                    selectedIds={selectedDeleteIds}
+                    onToggleSelect={(id) =>
+                      setSelectedDeleteIds((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(id)) next.delete(id);
+                        else next.add(id);
+                        return next;
+                      })
+                    }
+                    onOpenViewer={setViewerIndex}
+                    onHeart={handleHeartPhoto}
+                    onNotMe={(id) => setExcludedMyPhotoIds((s) => new Set(s).add(id))}
+                    onDeleteSingle={handleDeleteSingle}
+                  />
+                )}
+              </div>
             )}
+
             <div className="pt-4 space-y-3">
               <div className="flex flex-wrap items-center justify-center gap-3 text-[12px]">
                 <VoiceGuidePill topic="gallery" labelEn="Audio Guide" labelNe="गाइड सुन्नुहोस्" />
                 <button
                   type="button"
                   onClick={() => setShowHelp((s) => !s)}
-                  className="min-h-[36px] px-3 rounded-full text-[#6E6E73] dark:text-[#A1A1A6] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] font-medium flex items-center gap-1.5 cursor-pointer"
+                  className="min-h-[36px] px-3 rounded-full text-[#57534E] hover:bg-black/[0.05] font-medium flex items-center gap-1.5 cursor-pointer"
                 >
                   <HelpCircle className="w-3.5 h-3.5" />
                   <span>{lang === 'ne' ? 'सहयोग गाइड' : 'Help & Guide'}</span>
                 </button>
-                <span className="text-black/15 dark:text-white/15">•</span>
+                <span className="text-black/15">•</span>
                 <button
                   type="button"
                   data-testid="delete-my-uploads-btn"
@@ -902,16 +1241,16 @@ export const GuestGalleryPage: React.FC = () => {
                     await refreshLocalPhotos();
                     await loadGallery();
                   }}
-                  className="min-h-[36px] px-3 rounded-full text-red-600 dark:text-red-400 hover:bg-red-500/10 font-medium flex items-center gap-1.5 cursor-pointer"
+                  className="min-h-[36px] px-3 rounded-full text-red-600 hover:bg-red-500/10 font-medium flex items-center gap-1.5 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" /> {t('deleteMyData')}
                 </button>
-                <span className="text-black/15 dark:text-white/15">•</span>
+                <span className="text-black/15">•</span>
                 <button
                   type="button"
                   onClick={() => navigate('/couple')}
                   data-testid="footer-couple-admin-link"
-                  className="min-h-[36px] px-3 rounded-full text-[#6E6E73] dark:text-[#A1A1A6] hover:text-[#1C1C1E] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08] font-medium cursor-pointer transition"
+                  className="min-h-[36px] px-3 rounded-full text-[#57534E] hover:text-[#1C1917] hover:bg-black/[0.05] font-medium cursor-pointer transition"
                 >
                   {lang === 'ne' ? 'जोडी एडमिन' : 'Couple Admin'}
                 </button>
@@ -921,21 +1260,23 @@ export const GuestGalleryPage: React.FC = () => {
           </>
         )}
       </main>
+
       {reelMode && (
         <TikTokPhotoFeed
-          photos={displayedPhotos}
+          photos={albumView === 'hub' ? photos : displayedPhotos}
           token={token}
           guestName={guestName}
           coupleNames={coupleNames || t('mainGallery')}
           likedIds={likedPhotoIds}
           onSwitchToGrid={() => setReelMode(false)}
-          onOpenCamera={() => navigate(`/w/${eventId}/camera`)}
+          onOpenCamera={() => navigate(cameraPath)}
           onHeart={(id) => handleHeartPhoto(id)}
           onLikeOnly={(id) => handleHeartPhoto(id, undefined, { onlyLike: true })}
           onShare={handleShareWhatsApp}
           onDeleteSingle={handleDeleteSingle}
         />
       )}
+
       {activeStory && activeStorySlides.length > 0 && (
         <InstantStoryViewer
           slides={activeStorySlides}
@@ -946,27 +1287,86 @@ export const GuestGalleryPage: React.FC = () => {
           onHeartSlide={(s) => s.serverPhotoId && handleHeartPhoto(s.serverPhotoId)}
         />
       )}
-      {activeViewerPhoto && viewerIndex !== null && <FullscreenPhotoViewer photo={activeViewerPhoto} index={viewerIndex} total={displayedPhotos.length} token={token} guestName={guestName} faceSearchEnabled={faceSearchEnabled} onClose={() => setViewerIndex(null)} onPrev={() => setViewerIndex(viewerIndex - 1)} onNext={() => setViewerIndex(viewerIndex + 1)} onTagMom={(p) => handleLabelFaceFromViewer(p, 'Mom')} onDeletePhoto={handleDeleteSingle} />}
-      {/* Iconic TikTok-Style 5-Slot Bottom Navigation Bar with Center [ + ] Camera Button */}
-      <nav className="fixed bottom-0 inset-x-0 z-30 backdrop-blur-2xl bg-[#F2F2F7]/95 dark:bg-[#0B0B0C]/95 border-t border-black/[0.06] dark:border-white/[0.08] px-2 py-1.5 flex items-center justify-around" data-testid="guest-gallery-tabbar">
-        <button type="button" data-testid="gallery-tab-main" onClick={() => setTab('main')} className={`min-h-[46px] px-2 rounded-xl flex flex-col items-center justify-center text-[10px] font-semibold cursor-pointer ${tab === 'main' ? 'text-[#1C1C1E] dark:text-white' : 'text-neutral-400'}`}><Images className="w-5 h-5 mb-0.5" /><span>{lang === 'ne' ? 'एल्बम' : 'Album'}</span></button>
+
+      {activeViewerPhoto && viewerIndex !== null && (
+        <FullscreenPhotoViewer
+          photo={activeViewerPhoto}
+          index={viewerIndex}
+          total={displayedPhotos.length}
+          token={token}
+          guestName={guestName}
+          faceSearchEnabled={faceSearchEnabled}
+          onClose={() => setViewerIndex(null)}
+          onPrev={() => setViewerIndex(viewerIndex - 1)}
+          onNext={() => setViewerIndex(viewerIndex + 1)}
+          onTagMom={(p) => handleLabelFaceFromViewer(p, 'Mom')}
+          onDeletePhoto={handleDeleteSingle}
+        />
+      )}
+
+      {/* Bright White Kululu-Style 5-Slot Bottom Navigation Bar */}
+      <nav
+        className="fixed bottom-0 inset-x-0 z-30 backdrop-blur-2xl bg-white/95 border-t border-[#EAE5DC] px-2 py-1.5 flex items-center justify-around shadow-[0_-4px_20px_rgba(28,25,23,0.04)]"
+        data-testid="guest-gallery-tabbar"
+      >
+        <button
+          type="button"
+          data-testid="gallery-tab-main"
+          onClick={() => setTab('main')}
+          className={`min-h-[46px] px-2 rounded-xl flex flex-col items-center justify-center text-[10px] font-semibold cursor-pointer ${
+            tab === 'main' ? 'text-[#1C1917]' : 'text-[#A8A29E]'
+          }`}
+        >
+          <Images className="w-5 h-5 mb-0.5" />
+          <span>{lang === 'ne' ? 'एल्बम' : 'Album'}</span>
+        </button>
         {faceSearchEnabled && (
-          <button type="button" data-testid="gallery-tab-my" onClick={() => setTab('my')} className={`min-h-[46px] px-2 rounded-xl flex flex-col items-center justify-center text-[10px] font-semibold cursor-pointer ${tab === 'my' ? 'text-[#1C1C1E] dark:text-white' : 'text-neutral-400'}`}><Smile className="w-5 h-5 mb-0.5" /><span>{t('myPhotos')}</span></button>
+          <button
+            type="button"
+            data-testid="gallery-tab-my"
+            onClick={() => setTab('my')}
+            className={`min-h-[46px] px-2 rounded-xl flex flex-col items-center justify-center text-[10px] font-semibold cursor-pointer ${
+              tab === 'my' ? 'text-[#1C1917]' : 'text-[#A8A29E]'
+            }`}
+          >
+            <Smile className="w-5 h-5 mb-0.5" />
+            <span>{t('myPhotos')}</span>
+          </button>
         )}
         <button
           type="button"
           onClick={() => navigate(cameraPath)}
           data-testid="back-to-camera-btn"
-          aria-label="Open Wedding Camera"
-          className="w-12 h-8 rounded-xl bg-[#1C1C1E] dark:bg-white text-white dark:text-black flex items-center justify-center active:scale-95 transition cursor-pointer shrink-0"
+          aria-label="Open Camera"
+          className="w-12 h-8 rounded-xl bg-[#1C1917] text-white flex items-center justify-center active:scale-95 transition cursor-pointer shrink-0"
           style={{ boxShadow: '-3px 0 0 #25F4EE, 3px 0 0 #FE2C55' }}
         >
           <Plus className="w-5 h-5 stroke-[3]" />
         </button>
         {faceSearchEnabled && (
-          <button type="button" data-testid="gallery-tab-family" onClick={() => setTab('family')} className={`min-h-[46px] px-2 rounded-xl flex flex-col items-center justify-center text-[10px] font-semibold cursor-pointer ${tab === 'family' ? 'text-[#1C1C1E] dark:text-white' : 'text-neutral-400'}`}><Heart className="w-5 h-5 mb-0.5" /><span>{lang === 'ne' ? 'परिवार' : 'Family'}</span></button>
+          <button
+            type="button"
+            data-testid="gallery-tab-family"
+            onClick={() => setTab('family')}
+            className={`min-h-[46px] px-2 rounded-xl flex flex-col items-center justify-center text-[10px] font-semibold cursor-pointer ${
+              tab === 'family' ? 'text-[#1C1917]' : 'text-[#A8A29E]'
+            }`}
+          >
+            <Heart className="w-5 h-5 mb-0.5" />
+            <span>{lang === 'ne' ? 'परिवार' : 'Family'}</span>
+          </button>
         )}
-        <button type="button" data-testid="gallery-tab-blessings" onClick={() => setTab('blessings')} className={`min-h-[46px] px-2 rounded-xl flex flex-col items-center justify-center text-[10px] font-semibold cursor-pointer ${tab === 'blessings' ? 'text-[#1C1C1E] dark:text-white' : 'text-neutral-400'}`}><MessageSquareHeart className="w-5 h-5 mb-0.5" /><span>{lang === 'ne' ? 'आशीर्वाद' : 'Blessings'}</span></button>
+        <button
+          type="button"
+          data-testid="gallery-tab-blessings"
+          onClick={() => setTab('blessings')}
+          className={`min-h-[46px] px-2 rounded-xl flex flex-col items-center justify-center text-[10px] font-semibold cursor-pointer ${
+            tab === 'blessings' ? 'text-[#1C1917]' : 'text-[#A8A29E]'
+          }`}
+        >
+          <MessageSquareHeart className="w-5 h-5 mb-0.5" />
+          <span>{guestbookTabLabel}</span>
+        </button>
       </nav>
     </div>
   );

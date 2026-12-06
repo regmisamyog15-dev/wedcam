@@ -1,11 +1,20 @@
 import React, { useState } from 'react';
-import { Heart, Trash2, Check, Image as ImageIcon } from 'lucide-react';
+import { Heart, Trash2, Check, Image as ImageIcon, Play } from 'lucide-react';
 import { GalleryPhoto, canGuestDeletePhoto } from './GallerySections';
 import { useI18n } from '../lib/i18n';
 import { buildPhotoFileUrl } from '../lib/session';
 
+export type GalleryMediaPhoto = GalleryPhoto & {
+  media_type?: 'image' | 'video';
+  content_type?: string;
+};
+
+function isVideoPhoto(p: GalleryMediaPhoto): boolean {
+  return p.media_type === 'video' || Boolean(p.content_type?.toLowerCase().startsWith('video/'));
+}
+
 export const GuestPhotoGrid: React.FC<{
-  photos: GalleryPhoto[];
+  photos: GalleryMediaPhoto[];
   token: string;
   guestName?: string;
   localThumbs?: Record<string, string>;
@@ -54,21 +63,39 @@ export const GuestPhotoGrid: React.FC<{
         const imgSrc = failedMap[p.id] && fallbackThumb ? fallbackThumb : primaryUrl;
         const isLoaded = !!loadedMap[p.id];
         const isBroken = !!failedMap[p.id] && !fallbackThumb;
+        const isVideo = isVideoPhoto(p);
 
         return (
           <div
             key={p.id}
             data-testid={`guest-photo-card-${p.id}`}
             onClick={() => (canSelect ? onToggleSelect(p.id) : onOpenViewer(idx))}
-            className={`relative group rounded-2xl overflow-hidden bg-neutral-200 dark:bg-neutral-900 cursor-pointer shadow-xs aspect-[4/5] transition ${
+            className={`relative group rounded-2xl overflow-hidden bg-[#F2EFEA] cursor-pointer shadow-[0_2px_10px_rgba(28,25,23,0.06)] ring-1 ring-black/[0.04] aspect-[4/5] transition ${
               isSelected ? 'ring-3 ring-[#FF3B30]' : ''
             }`}
           >
-            {!isLoaded && !isBroken && (
-              <div className="absolute inset-0 bg-gradient-to-br from-neutral-200 via-neutral-300/70 to-neutral-200 dark:from-neutral-800 dark:via-neutral-700/60 dark:to-neutral-800 animate-pulse" />
+            {!isLoaded && !isBroken && !isVideo && (
+              <div className="absolute inset-0 bg-gradient-to-br from-[#F3EFE8] via-[#EBE5DB] to-[#F3EFE8] animate-pulse" />
             )}
-            {isBroken ? (
-              <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 text-neutral-400 p-3 text-center">
+            {isVideo ? (
+              <>
+                <video
+                  src={primaryUrl}
+                  poster={fallbackThumb || undefined}
+                  muted
+                  playsInline
+                  preload="metadata"
+                  onLoadedData={() => setLoadedMap((m) => (m[p.id] ? m : { ...m, [p.id]: true }))}
+                  className="w-full h-full object-cover block bg-[#1C1917]"
+                  data-testid={`guest-video-preview-${p.id}`}
+                />
+                <div className="pointer-events-none absolute top-2.5 left-2.5 z-10 px-2 py-0.5 rounded-full bg-black/55 backdrop-blur-md text-white text-[10px] font-semibold inline-flex items-center gap-1">
+                  <Play className="w-2.5 h-2.5 fill-current" />
+                  <span>{lang === 'ne' ? 'भिडियो' : 'Video'}</span>
+                </div>
+              </>
+            ) : isBroken ? (
+              <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 text-[#8C847A] p-3 text-center">
                 <ImageIcon className="w-6 h-6 opacity-60" />
                 <span className="text-[11px]">{lang === 'ne' ? 'फोटो लोड हुँदैछ' : 'Syncing photo'}</span>
               </div>

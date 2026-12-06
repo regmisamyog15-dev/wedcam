@@ -1,6 +1,11 @@
 import { jsonResponse, errorResponse, parseCookies } from '../../../lib/security';
 import { verifyGuestToken, sha256Hex, timingSafeEqualHex, signGuestToken } from '../../../lib/crypto';
 import { findEventByIdOrSlug } from '../../../lib/eventLookup';
+import {
+  normalizeCustomAlbumTitle,
+  normalizeEventType,
+  parseCustomTags
+} from '../../../lib/schemas';
 import { Env } from '../../../lib/types';
 
 export const onRequestGet: PagesFunction<Env> = async (context) => {
@@ -80,7 +85,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       hd_enabled: !!event.hd_enabled,
       payment_confirmed: !!event.payment_confirmed,
       test_mode: !!event.test_mode,
-      expires_at: event.expires_at
+      expires_at: event.expires_at,
+      custom_tags: parseCustomTags(event.custom_tags),
+      custom_album_title: normalizeCustomAlbumTitle(event.custom_album_title),
+      event_type: normalizeEventType(event.event_type)
     },
     stats: {
       active_guests: Number(statsRow?.guest_count || 0),

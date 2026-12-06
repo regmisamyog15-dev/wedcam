@@ -25,7 +25,10 @@ import {
   Pencil,
   CheckSquare,
   Share2,
-  ArrowRightLeft
+  ArrowRightLeft,
+  Tag,
+  Plus,
+  Film
 } from 'lucide-react';
 import { GlassBar, PrimaryButton, AppleBackButton, LanguageToggle } from '../design/components';
 import {
@@ -51,6 +54,25 @@ interface AdminPhotoItem {
   created_at: string;
   captured_at: string;
   couple_names?: string;
+  media_type?: 'image' | 'video';
+  content_type?: string;
+}
+
+type StudioEventItem = AdminEventTelemetryItem & {
+  custom_tags?: string[];
+  custom_album_title?: string;
+  event_type?: 'wedding' | 'party';
+};
+
+const SUGGESTED_EVENT_TAGS = ['Wedding', 'Mehendi', 'Reception', 'Party', 'Cake', 'Dance'];
+
+function mediaDownloadExt(item: Pick<AdminPhotoItem, 'media_type' | 'content_type'>): string {
+  if (item.media_type === 'video') {
+    if (item.content_type === 'video/webm') return 'webm';
+    if (item.content_type === 'video/quicktime') return 'mov';
+    return 'mp4';
+  }
+  return 'jpg';
 }
 
 type StudioTab = 'photos' | 'albums' | 'guests' | 'blessings' | 'share';
@@ -89,9 +111,15 @@ export const AdminPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [events, setEvents] = useState<AdminEventTelemetryItem[]>([]);
+  const [events, setEvents] = useState<StudioEventItem[]>([]);
   const [telemetry, setTelemetry] = useState<StudioTelemetryData>({});
   const [photos, setPhotos] = useState<AdminPhotoItem[]>([]);
+
+  // Owner-verified Custom Album Title, Event Tags (max 3), and Event Type
+  const [draftCustomAlbumTitle, setDraftCustomAlbumTitle] = useState('Untitled');
+  const [draftCustomTags, setDraftCustomTags] = useState<string[]>([]);
+  const [newTagInput, setNewTagInput] = useState('');
+  const [draftEventType, setDraftEventType] = useState<'wedding' | 'party'>('wedding');
 
   const [activeTab, setActiveTab] = useState<StudioTab>('photos');
   const [photoFilter, setPhotoFilter] = useState<PhotoFilterTab>('all');
@@ -151,7 +179,7 @@ export const AdminPage: React.FC = () => {
       if (keyToUse) headers['X-Admin-Key'] = keyToUse;
       const res = await fetch('/api/admin/events', { headers });
       const data = (await res.json()) as {
-        events?: AdminEventTelemetryItem[];
+        events?: StudioEventItem[];
         telemetry?: StudioTelemetryData;
         error?: string;
       };
@@ -183,6 +211,49 @@ export const AdminPage: React.FC = () => {
     if (events.length === 0) return null;
     return events.find((e) => e.photo_count > 0) || events[0];
   }, [events]);
+
+  useEffect(() => {
+    if (!activeEvent) return;
+    setDraftCustomAlbumTitle(activeEvent.custom_album_title?.trim() || 'Untitled');
+    setDraftCustomTags(Array.isArray(activeEvent.custom_tags) ? activeEvent.custom_tags.slice(0, 3) : []);
+    setDraftEventType(activeEvent.event_type === 'party' ? 'party' : 'wedding');
+  }, [activeEvent]);
+
+  const handleAddCustomTag = (rawTag: string) => {
+    const clean = rawTag.trim().slice(0, 24);
+    if (!clean) return;
+    setDraftCustomTags((prev) => {
+      if (prev.length >= 3) return prev;
+      if (prev.some((t) => t.toLowerCase() === clean.toLowerCase())) return prev;
+      return [...prev, clean];
+    });
+    setNewTagInput('');
+  };
+
+  const handleRemoveCustomTag = (tagToRemove: string) => {
+    setDraftCustomTags((prev) => prev.filter((t) => t !== tagToRemove));
+  };
+
+  const handleSaveAlbumSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeEvent) return;
+    setBusyKey('save-album-settings');
+    try {
+      const cleanTitle = draftCustomAlbumTitle.trim().slice(0, 40) || 'Untitled';
+      await postAdminAction(
+        {
+          action: 'update_wedding',
+          event_id: activeEvent.id,
+          custom_album_title: cleanTitle,
+          custom_tags: draftCustomTags.slice(0, 3),
+          event_type: draftEventType
+        },
+        isNe ? 'एल्बम सेटिङ र ट्यागहरू सेभ भयो' : 'Album title, event mode & tags saved'
+      );
+    } finally {
+      setBusyKey(null);
+    }
+  };
 
   const weddingTitle = activeEvent?.couple_names?.trim() || 'WEDCAM BETA';
   const routeKey = activeEvent?.slug || activeEvent?.id || '';
@@ -1156,18 +1227,36 @@ export const AdminPage: React.FC = () => {
                               onClick={() => (selectMode ? toggleSelectPhoto(p.id) : setPreviewIndex(idx))}
                               className="relative aspect-[4/5] w-full bg-neutral-200 dark:bg-neutral-900 overflow-hidden cursor-pointer group"
                             >
-                              <img
-                                src={imgUrl}
-                                alt={`Uploaded by ${p.uploader_name}`}
-                                loading={idx < 10 ? 'eager' : 'lazy'}
-                                className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
-                              />
+                              {p.media_type === 'video' ? (
+                                <video
+                                  src={imgUrl}
+                                  muted
+                                  playsInline
+                                  preload="metadata"
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <img
+                                  src={imgUrl}
+                                  alt={`Uploaded by ${p.uploader_name}`}
+                                  loading={idx < 10 ? 'eager' : 'lazy'}
+                                  className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
+                                />
+                              )}
 
-                              <span
-                                className={`absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-semibold backdrop-blur-xs ${statusPill.cls}`}
-                              >
-                                {statusPill.text}
-                              </span>
+                              <div className="absolute top-2 left-2 flex items-center gap-1">
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold backdrop-blur-xs ${statusPill.cls}`}
+                                >
+                                  {statusPill.text}
+                                </span>
+                                {p.media_type === 'video' && (
+                                  <span className="px-1.5 py-0.5 rounded-full bg-black/70 text-white text-[10px] font-semibold inline-flex items-center gap-0.5">
+                                    <Film className="w-2.5 h-2.5" />
+                                    Video
+                                  </span>
+                                )}
+                              </div>
 
                               {/* Multi-select checkbox */}
                               <button
@@ -1228,7 +1317,7 @@ export const AdminPage: React.FC = () => {
                               )}
                               <a
                                 href={downloadUrl}
-                                download={`wedding-${p.id.slice(0, 8)}.jpg`}
+                                download={`wedding-${p.id.slice(0, 8)}.${mediaDownloadExt(p)}`}
                                 className="w-7 h-[28px] rounded-lg bg-black/[0.04] dark:bg-white/[0.07] hover:bg-black/[0.09] text-[#1D1D1F] dark:text-white flex items-center justify-center transition"
                                 aria-label="Download photo"
                                 title="Download"
@@ -1259,6 +1348,208 @@ export const AdminPage: React.FC = () => {
             {/* TAB 2: ALBUMS + COVER THUMBNAILS */}
             {activeTab === 'albums' && (
               <div className="space-y-5" data-testid="couple-albums-section">
+                {/* Owner-Verified Album Title, Event Type & Custom Tags (max 3) */}
+                {activeEvent && (
+                  <form
+                    onSubmit={handleSaveAlbumSettings}
+                    data-testid="album-settings-card"
+                    className="rounded-2xl bg-white dark:bg-[#1C1C1E] border border-black/[0.06] dark:border-white/[0.08] p-4 sm:p-5 space-y-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h3 className="text-[17px] font-semibold tracking-[-0.015em] flex items-center gap-2">
+                          <Tag className="w-4 h-4 text-[#0071E3]" />
+                          <span>
+                            {isNe ? 'एल्बम शीर्षक र ट्यागहरू' : 'Album Title, Event Mode & Tags'}
+                          </span>
+                        </h3>
+                        <p className="text-[12.5px] text-[#86868B]">
+                          {isNe
+                            ? 'पाहुनाको एल्बममा देखिने कस्टम एल्बमको नाम र अधिकतम ३ वटा प्रमाणित ट्याग छान्नुहोस्।'
+                            : 'Customize the second album box title, event mode, and up to 3 verified filter tags for guests.'}
+                        </p>
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={busyKey === 'save-album-settings'}
+                        data-testid="save-album-settings-btn"
+                        className="min-h-[36px] px-4 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer transition"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>
+                          {busyKey === 'save-album-settings'
+                            ? isNe
+                              ? 'सेभ हुँदैछ...'
+                              : 'Saving...'
+                            : isNe
+                              ? 'सेटिङ सेभ गर्नुहोस्'
+                              : 'Save Album Settings'}
+                        </span>
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {/* Custom Album Title */}
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="custom-album-title-input"
+                          className="block text-[12px] font-semibold text-[#6E6E73] dark:text-[#A1A1A6]"
+                        >
+                          {isNe ? 'कस्टम एल्बम शीर्षक' : 'Custom Album Title'}
+                        </label>
+                        <input
+                          id="custom-album-title-input"
+                          type="text"
+                          maxLength={40}
+                          value={draftCustomAlbumTitle}
+                          onChange={(e) => setDraftCustomAlbumTitle(e.target.value)}
+                          placeholder="Untitled"
+                          data-testid="custom-album-title-input"
+                          className="w-full min-h-[40px] px-3.5 rounded-xl bg-[#F5F5F7] dark:bg-[#2C2C2E] border border-black/[0.06] dark:border-white/[0.08] text-[13.5px] font-medium focus:outline-none focus:ring-2 focus:ring-[#0071E3]"
+                        />
+                        <p className="text-[11px] text-[#86868B]">
+                          {isNe
+                            ? 'खाली छोडेमा "Untitled" देखिनेछ।'
+                            : 'Defaults to "Untitled" if left blank.'}
+                        </p>
+                      </div>
+
+                      {/* Event Mode: Wedding vs Party / Event */}
+                      <div className="space-y-1.5">
+                        <span className="block text-[12px] font-semibold text-[#6E6E73] dark:text-[#A1A1A6]">
+                          {isNe ? 'कार्यक्रमको प्रकार' : 'Event Mode'}
+                        </span>
+                        <div className="inline-flex w-full p-1 rounded-xl bg-[#F5F5F7] dark:bg-[#2C2C2E] border border-black/[0.06] dark:border-white/[0.08] gap-1">
+                          <button
+                            type="button"
+                            data-testid="event-type-wedding-btn"
+                            onClick={() => setDraftEventType('wedding')}
+                            className={`flex-1 min-h-[34px] px-3 rounded-lg text-[12.5px] font-semibold transition cursor-pointer ${
+                              draftEventType === 'wedding'
+                                ? 'bg-white dark:bg-[#1C1C1E] text-[#1D1D1F] dark:text-white shadow-xs'
+                                : 'text-[#6E6E73] dark:text-[#A1A1A6]'
+                            }`}
+                          >
+                            {isNe ? 'विवाह (Blessings)' : 'Wedding (Blessings)'}
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="event-type-party-btn"
+                            onClick={() => setDraftEventType('party')}
+                            className={`flex-1 min-h-[34px] px-3 rounded-lg text-[12.5px] font-semibold transition cursor-pointer ${
+                              draftEventType === 'party'
+                                ? 'bg-white dark:bg-[#1C1C1E] text-[#1D1D1F] dark:text-white shadow-xs'
+                                : 'text-[#6E6E73] dark:text-[#A1A1A6]'
+                            }`}
+                          >
+                            {isNe ? 'पार्टी / इभेन्ट (Messages)' : 'Party / Event (Messages)'}
+                          </button>
+                        </div>
+                        <p className="text-[11px] text-[#86868B]">
+                          {isNe
+                            ? 'पाहुना एल्बममा "आशीर्वाद" वा "सन्देश" ट्याब नाम बदलिन्छ।'
+                            : 'Switches the guestbook tab label between Blessings and Messages.'}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Event Tags (max 3) */}
+                    <div className="space-y-2.5" data-testid="custom-tags-section">
+                      <div className="flex items-center justify-between gap-2">
+                        <label
+                          htmlFor="custom-tag-input"
+                          className="text-[12px] font-semibold text-[#6E6E73] dark:text-[#A1A1A6]"
+                        >
+                          {isNe ? 'इभेन्ट ट्यागहरू (अधिकतम ३)' : 'Event Tags (max 3)'}
+                        </label>
+                        <span className="text-[11.5px] font-semibold tabular-nums text-[#86868B]">
+                          {draftCustomTags.length} / 3
+                        </span>
+                      </div>
+
+                      {draftCustomTags.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          {draftCustomTags.map((tag) => (
+                            <span
+                              key={tag}
+                              data-testid={`custom-tag-pill-${tag}`}
+                              className="inline-flex items-center gap-1.5 pl-3 pr-2 py-1 rounded-full bg-[#0071E3]/12 text-[#0071E3] dark:text-[#2997FF] text-[12.5px] font-semibold"
+                            >
+                              <span>{tag}</span>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveCustomTag(tag)}
+                                aria-label={`Remove tag ${tag}`}
+                                className="w-4 h-4 rounded-full hover:bg-[#0071E3]/20 flex items-center justify-center cursor-pointer"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          id="custom-tag-input"
+                          type="text"
+                          maxLength={24}
+                          disabled={draftCustomTags.length >= 3}
+                          value={newTagInput}
+                          onChange={(e) => setNewTagInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleAddCustomTag(newTagInput);
+                            }
+                          }}
+                          placeholder={
+                            draftCustomTags.length >= 3
+                              ? isNe
+                                ? 'अधिकतम ३ ट्याग पूरा भयो'
+                                : 'Maximum 3 tags reached'
+                              : isNe
+                                ? 'ट्याग थप्नुहोस् (जस्तै: Wedding, Mehendi, Party)'
+                                : 'Add tag (e.g. Wedding, Mehendi, Reception or Party, Cake, Dance)'
+                          }
+                          data-testid="custom-tag-input"
+                          className="flex-1 min-w-[200px] min-h-[38px] px-3.5 rounded-xl bg-[#F5F5F7] dark:bg-[#2C2C2E] border border-black/[0.06] dark:border-white/[0.08] text-[13px] disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-[#0071E3]"
+                        />
+                        <button
+                          type="button"
+                          disabled={draftCustomTags.length >= 3 || !newTagInput.trim()}
+                          data-testid="add-custom-tag-btn"
+                          onClick={() => handleAddCustomTag(newTagInput)}
+                          className="min-h-[38px] px-3.5 rounded-xl bg-[#1D1D1F] dark:bg-white text-white dark:text-black text-[12.5px] font-semibold inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer transition"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>{isNe ? 'थप्नुहोस्' : 'Add Tag'}</span>
+                        </button>
+                      </div>
+
+                      {draftCustomTags.length < 3 && (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                          <span className="text-[11px] text-[#86868B] mr-1">
+                            {isNe ? 'सुझाव:' : 'Quick add:'}
+                          </span>
+                          {SUGGESTED_EVENT_TAGS.filter(
+                            (s) => !draftCustomTags.some((t) => t.toLowerCase() === s.toLowerCase())
+                          ).map((preset) => (
+                            <button
+                              key={preset}
+                              type="button"
+                              onClick={() => handleAddCustomTag(preset)}
+                              className="px-2.5 py-1 rounded-full bg-black/[0.05] dark:bg-white/[0.08] hover:bg-black/[0.09] text-[11.5px] font-medium text-[#6E6E73] dark:text-[#A1A1A6] cursor-pointer transition"
+                            >
+                              + {preset}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </form>
+                )}
+
                 <section className="rounded-2xl bg-white dark:bg-[#1C1C1E] border border-black/[0.06] dark:border-white/[0.08] p-4 sm:p-5 space-y-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -1810,7 +2101,7 @@ export const AdminPage: React.FC = () => {
               )}
               <a
                 href={`/api/photos/${activePreviewPhoto.id}/file${activePreviewPhoto.hd_status === 'done' ? '?tier=hd' : ''}`}
-                download={`wedding-${activePreviewPhoto.id.slice(0, 8)}.jpg`}
+                download={`wedding-${activePreviewPhoto.id.slice(0, 8)}.${mediaDownloadExt(activePreviewPhoto)}`}
                 className="min-h-[34px] px-3.5 rounded-full bg-white text-black text-xs font-semibold inline-flex items-center gap-1 no-underline"
               >
                 <Download className="w-3.5 h-3.5" /> {isNe ? 'डाउनलोड' : 'Download'}
@@ -1845,11 +2136,21 @@ export const AdminPage: React.FC = () => {
                 <ChevronLeft className="w-5 h-5" />
               </button>
             )}
-            <img
-              src={`/api/photos/${activePreviewPhoto.id}/file`}
-              alt={`Photo by ${activePreviewPhoto.uploader_name}`}
-              className="max-h-[78dvh] max-w-full object-contain rounded-2xl"
-            />
+            {activePreviewPhoto.media_type === 'video' ? (
+              <video
+                src={`/api/photos/${activePreviewPhoto.id}/file`}
+                controls
+                playsInline
+                autoPlay
+                className="max-h-[78dvh] max-w-full object-contain rounded-2xl bg-black"
+              />
+            ) : (
+              <img
+                src={`/api/photos/${activePreviewPhoto.id}/file`}
+                alt={`Photo by ${activePreviewPhoto.uploader_name}`}
+                className="max-h-[78dvh] max-w-full object-contain rounded-2xl"
+              />
+            )}
             {previewIndex < displayedPhotos.length - 1 && (
               <button
                 type="button"

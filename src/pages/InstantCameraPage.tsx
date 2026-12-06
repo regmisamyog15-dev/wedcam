@@ -110,7 +110,8 @@ export const InstantCameraPage: React.FC = () => {
   const [storyOpen, setStoryOpen] = useState(false);
 
   // Curated 4 Filters (Vintage + Time, Viral Dog, Vivid, B&W) + Normal, swipeable like Instants
-  const [activeMoment, setActiveMoment] = useState<'Party' | 'Mehendi' | 'Swayamvar' | 'Reception'>('Reception');
+  const [activeMoment, setActiveMoment] = useState<string>('Reception');
+  const [ownerCustomTags, setOwnerCustomTags] = useState<string[]>([]);
   const [cameraMode, setCameraMode] = useState<'photo' | 'booth'>('photo');
   const [activeFilter, setActiveFilter] = useState<FilmFilterId>('natural');
   const [polaroidFrame, setPolaroidFrame] = useState(false);
@@ -182,6 +183,55 @@ export const InstantCameraPage: React.FC = () => {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     };
   }, [clearBurstTimers]);
+
+  useEffect(() => {
+    if (!eventId) return;
+    fetch(`/api/events/${eventId}`)
+      .then((res) =>
+        res.ok ? (res.json() as Promise<{ event?: { custom_tags?: string[] } }>) : null
+      )
+      .then((data) => {
+        const tags = Array.isArray(data?.event?.custom_tags)
+          ? data.event.custom_tags
+              .filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+              .slice(0, 3)
+          : [];
+        if (tags.length > 0) {
+          setOwnerCustomTags(tags);
+          setActiveMoment((cur) => (tags.includes(cur) ? cur : tags[0]));
+        }
+      })
+      .catch(() => {
+        /* offline */
+      });
+  }, [eventId]);
+
+  const handleSelectGalleryFiles = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    const MAX_VIDEO_BYTES = 25 * 1024 * 1024;
+    const validFiles: File[] = [];
+    let skippedTooBig = 0;
+    for (const f of Array.from(files)) {
+      const isVid =
+        (f.type && f.type.toLowerCase().startsWith('video/')) ||
+        /\.(mp4|mov|webm|m4v)$/i.test(f.name || '');
+      if (isVid && f.size > MAX_VIDEO_BYTES) {
+        skippedTooBig++;
+        continue;
+      }
+      validFiles.push(f);
+    }
+    if (skippedTooBig > 0) {
+      setFilterToast(
+        lang === 'ne' ? 'भिडियो २५ MB भन्दा सानो हुनुपर्छ' : 'Videos must be 25 MB or smaller'
+      );
+      window.setTimeout(() => setFilterToast(null), 2800);
+    }
+    if (validFiles.length === 0) return;
+    const dt = new DataTransfer();
+    validFiles.forEach((f) => dt.items.add(f));
+    await importGalleryFilesToQueue(eventId, guestName || 'Guest', dt.files, refreshQueueList);
+  };
 
   const selectFilter = useCallback(
     (nextId: FilmFilterId, opts?: { silentToast?: boolean }) => {
@@ -1100,10 +1150,13 @@ export const InstantCameraPage: React.FC = () => {
               className="w-full max-w-sm rounded-2xl bg-black/80 backdrop-blur-xl border border-white/15 p-3 space-y-2.5 shadow-2xl"
               data-testid="camera-effects-tray"
             >
-              {/* Ceremony Moments + Polaroid & Grid Toggles */}
+              {/* Owner Tags (max 3) or Default Ceremony Moments + Polaroid & Grid Toggles */}
               <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <div className="flex items-center gap-1">
-                  {(['Party', 'Mehendi', 'Swayamvar', 'Reception'] as const).map((m) => (
+                <div className="flex items-center gap-1 flex-wrap">
+                  {(ownerCustomTags.length > 0
+                    ? ownerCustomTags
+                    : ['Party', 'Mehendi', 'Swayamvar', 'Reception']
+                  ).map((m) => (
                     <button
                       key={m}
                       type="button"
@@ -1302,14 +1355,14 @@ export const InstantCameraPage: React.FC = () => {
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/*"
+            accept="image/*,video/*"
             multiple
             className="hidden"
             data-testid="gallery-file-input"
-            onChange={(e) =>
-              e.target.files &&
-              importGalleryFilesToQueue(eventId, guestName || 'Guest', e.target.files, refreshQueueList)
-            }
+            onChange={(e) => {
+              void handleSelectGalleryFiles(e.target.files);
+              e.target.value = '';
+            }}
           />
           <button
             type="button"

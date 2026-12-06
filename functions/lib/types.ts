@@ -28,6 +28,9 @@ export interface EventRow {
   test_mode: number;
   created_at: string;
   expires_at: string;
+  custom_tags?: string | null;
+  custom_album_title?: string | null;
+  event_type?: 'wedding' | 'party' | null;
 }
 
 export interface PhotoRow {
@@ -51,6 +54,8 @@ export interface PhotoRow {
   moment?: string;
   caption?: string;
   hearts?: number;
+  media_type?: 'image' | 'video';
+  content_type?: string;
 }
 
 export interface GuestbookRow {

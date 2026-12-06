@@ -4,8 +4,25 @@ import { GalleryPhoto, canGuestDeletePhoto } from './GallerySections';
 import { useI18n } from '../lib/i18n';
 import { buildPhotoFileUrl } from '../lib/session';
 
+type ViewerMediaPhoto = GalleryPhoto & {
+  media_type?: 'image' | 'video';
+  content_type?: string;
+};
+
+function isVideoMedia(photo: ViewerMediaPhoto): boolean {
+  return photo.media_type === 'video' || Boolean(photo.content_type?.toLowerCase().startsWith('video/'));
+}
+
+function getDownloadExt(photo: ViewerMediaPhoto): string {
+  const ct = (photo.content_type || '').toLowerCase();
+  if (ct.includes('webm')) return 'webm';
+  if (ct.includes('quicktime')) return 'mov';
+  if (isVideoMedia(photo)) return 'mp4';
+  return 'jpg';
+}
+
 export const FullscreenPhotoViewer: React.FC<{
-  photo: GalleryPhoto;
+  photo: ViewerMediaPhoto;
   index: number;
   total: number;
   token: string;
@@ -32,9 +49,10 @@ export const FullscreenPhotoViewer: React.FC<{
   const { lang } = useI18n();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const isVideo = isVideoMedia(photo);
   const fileUrl = buildPhotoFileUrl(photo.id, token, {
     guestName: guestName || (photo.is_mine ? photo.uploader_name : undefined),
-    tier: photo.hd_status === 'done' ? 'hd' : undefined
+    tier: !isVideo && photo.hd_status === 'done' ? 'hd' : undefined
   });
 
   return (
@@ -95,12 +113,12 @@ export const FullscreenPhotoViewer: React.FC<{
           )}
           <a
             href={fileUrl}
-            download={`wedding_${photo.id.slice(0, 8)}.jpg`}
+            download={`wedding_${photo.id.slice(0, 8)}.${getDownloadExt(photo)}`}
             data-testid="viewer-download-btn"
             className="min-h-[40px] px-3.5 rounded-full bg-[#0071E3] text-white text-xs font-semibold flex items-center gap-1.5"
           >
             <Download className="w-4 h-4" />
-            {photo.hd_status === 'done' ? 'Download HD' : 'Download'}
+            {!isVideo && photo.hd_status === 'done' ? 'Download HD' : 'Download'}
           </a>
           <button
             type="button"
@@ -125,11 +143,23 @@ export const FullscreenPhotoViewer: React.FC<{
             <ChevronLeft className="w-6 h-6" />
           </button>
         )}
-        <img
-          src={fileUrl}
-          alt="Full screen view"
-          className="max-h-[75dvh] max-w-full object-contain rounded-xl"
-        />
+        {isVideo ? (
+          <video
+            key={photo.id}
+            src={fileUrl}
+            controls
+            playsInline
+            autoPlay
+            data-testid="viewer-video-player"
+            className="max-h-[75dvh] max-w-full rounded-xl bg-black"
+          />
+        ) : (
+          <img
+            src={fileUrl}
+            alt="Full screen view"
+            className="max-h-[75dvh] max-w-full object-contain rounded-xl"
+          />
+        )}
         {index < total - 1 && (
           <button
             type="button"
@@ -142,7 +172,7 @@ export const FullscreenPhotoViewer: React.FC<{
         )}
       </div>
 
-      {faceSearchEnabled && (
+      {faceSearchEnabled && !isVideo && (
         <div className="flex items-center justify-center gap-2 pb-2">
           <button
             type="button"

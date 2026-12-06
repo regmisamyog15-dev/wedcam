@@ -59,6 +59,8 @@ async function uploadSingleTier1(eventId: string, rec: LocalPhotoRecord): Promis
   await saveLocalPhotoRecord({ ...rec, state: 'uploading' });
   notifyListeners();
 
+  const isVideo = Boolean(blob.type && blob.type.toLowerCase().startsWith('video/'));
+
   try {
     const res = await fetch(`/api/events/${eventId}/upload`, {
       method: 'POST',
@@ -73,8 +75,8 @@ async function uploadSingleTier1(eventId: string, rec: LocalPhotoRecord): Promis
         'X-Photo-Height': String(rec.height || 720),
         'X-Blur-Score': String(rec.blurScore || 150),
         'X-Captured-At': rec.capturedAt,
-        'X-Hd-Pending': rec.hdState === 'pending' ? '1' : '0',
-        'X-Photo-Moment': rec.moment || 'Reception',
+        'X-Hd-Pending': !isVideo && rec.hdState === 'pending' ? '1' : '0',
+        'X-Photo-Moment': encodeURIComponent(rec.moment || 'Reception'),
         'X-Photo-Caption': encodeURIComponent(rec.caption || '')
       },
       body: blob
@@ -225,7 +227,7 @@ export async function uploadHdOriginalsForEvent(
   for (let i = 0; i < hdCandidates.length; i++) {
     const rec = hdCandidates[i];
     const origBlob = await readBinaryFile(`orig_${rec.clientId}`);
-    if (!origBlob) {
+    if (!origBlob || origBlob.type?.toLowerCase().startsWith('video/')) {
       await saveLocalPhotoRecord({ ...rec, hdState: 'none' });
       continue;
     }

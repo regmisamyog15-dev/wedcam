@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { AdminToggleEventSchema } from '../../lib/schemas';
+import {
+  AdminToggleEventSchema,
+  normalizeCustomAlbumTitle,
+  normalizeEventType,
+  parseCustomTags
+} from '../../lib/schemas';
 import { timingSafeEqualHex, sha256Hex, signGuestToken } from '../../lib/crypto';
 import { getEventRouteKey } from '../../lib/eventLookup';
 import { jsonResponse, errorResponse, parseCookies } from '../../lib/security';
@@ -141,6 +146,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       hearts_count: countRow?.total_hearts || 0,
       created_at: ev.created_at,
       expires_at: ev.expires_at,
+      custom_tags: parseCustomTags(ev.custom_tags),
+      custom_album_title: normalizeCustomAlbumTitle(ev.custom_album_title),
+      event_type: normalizeEventType(ev.event_type),
       guest_url: `/w/${routeKey}?t=${encodeURIComponent(guestToken)}`,
       camera_url: `/w/${routeKey}/camera?t=${encodeURIComponent(guestToken)}`,
       gallery_url: `/w/${routeKey}/album?t=${encodeURIComponent(guestToken)}`,

@@ -23,7 +23,72 @@ const UploadHeadersSchema = z.object({
   caption: z.string().max(140).default('')
 });
 
-const MAX_TIER1_BYTES = 12 * 1024 * 1024; // 12 MB ceiling for Tier 1
+const MAX_TIER1_BYTES = 12 * 1024 * 1024; // 12 MB ceiling for Tier 1 images
+const MAX_VIDEO_BYTES = 25 * 1024 * 1024; // 25 MB ceiling for high-quality guest videos
+
+type VideoMimeType = 'video/mp4' | 'video/webm' | 'video/quicktime';
+
+const HEIF_BRANDS = new Set(['heic', 'heix', 'hevc', 'hevx', 'mif1', 'msf1']);
+
+function detectVideoMagicBytes(bytes: Uint8Array, declaredHeader: string): VideoMimeType | null {
+  const normalizedDeclared = declaredHeader.split(';')[0].trim().toLowerCase();
+
+  // WebM / Matroska EBML header: 1A 45 DF A3
+  if (
+    bytes.length >= 4 &&
+    bytes[0] === 0x1a &&
+    bytes[1] === 0x45 &&
+    bytes[2] === 0xdf &&
+    bytes[3] === 0xa3
+  ) {
+    return 'video/webm';
+  }
+
+  // ISO BMFF (MP4 / QuickTime MOV): 'ftyp' at bytes 4..7
+  if (
+    bytes.length >= 12 &&
+    bytes[4] === 0x66 &&
+    bytes[5] === 0x74 &&
+    bytes[6] === 0x79 &&
+    bytes[7] === 0x70
+  ) {
+    const brand = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]).toLowerCase();
+    if (HEIF_BRANDS.has(brand)) return null;
+    if (brand === 'qt  ' || normalizedDeclared === 'video/quicktime') {
+      return 'video/quicktime';
+    }
+    return 'video/mp4';
+  }
+
+  // QuickTime MOV variants starting with moov/mdat/wide/free atom
+  if (bytes.length >= 8 && normalizedDeclared === 'video/quicktime') {
+    const atom = String.fromCharCode(bytes[4], bytes[5], bytes[6], bytes[7]).toLowerCase();
+    if (atom === 'moov' || atom === 'mdat' || atom === 'wide' || atom === 'free') {
+      return 'video/quicktime';
+    }
+  }
+
+  return null;
+}
+
+function extensionForMime(mime: string): string {
+  switch (mime) {
+    case 'video/mp4':
+      return 'mp4';
+    case 'video/webm':
+      return 'webm';
+    case 'video/quicktime':
+      return 'mov';
+    case 'image/png':
+      return 'png';
+    case 'image/webp':
+      return 'webp';
+    case 'image/heic':
+      return 'heic';
+    default:
+      return 'jpg';
+  }
+}
 
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { env, params, request } = context;
@@ -60,7 +125,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   }
 
   const contentLength = Number(request.headers.get('Content-Length') || '0');
-  if (contentLength > MAX_TIER1_BYTES) {
+  if (contentLength > MAX_VIDEO_BYTES) {
     return errorResponse('Payload too large', 413, 'PAYLOAD_TOO_LARGE');
   }
 
@@ -112,42 +177,53 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   }
 
   const buffer = await request.arrayBuffer();
-  if (buffer.byteLength === 0 || buffer.byteLength > MAX_TIER1_BYTES) {
-    return errorResponse('Invalid image size', 400, 'INVALID_SIZE');
+  if (buffer.byteLength === 0 || buffer.byteLength > MAX_VIDEO_BYTES) {
+    return errorResponse('Invalid media size', 400, 'INVALID_SIZE');
   }
 
   const bytes = new Uint8Array(buffer);
-  const mime = detectImageMagicBytes(bytes);
+  const declaredContentType = request.headers.get('Content-Type') || '';
+  const imageMime = detectImageMagicBytes(bytes);
+  const videoMime = imageMime ? null : detectVideoMagicBytes(bytes, declaredContentType);
+  const mime = imageMime || videoMime;
   if (!mime) {
     return errorResponse('Unsupported file format (magic bytes rejected)', 415, 'UNSUPPORTED_MEDIA_TYPE');
   }
 
+  const isVideo = Boolean(videoMime);
+  if (!isVideo && buffer.byteLength > MAX_TIER1_BYTES) {
+    return errorResponse('Image payload too large (max 12 MB)', 413, 'PAYLOAD_TOO_LARGE');
+  }
+
+  const mediaType: 'image' | 'video' = isVideo ? 'video' : 'image';
+  const ext = extensionForMime(mime);
   const photoId = generateId128();
-  const r2Key = `events/${eventId}/tier1/${photoId}.jpg`;
-  const thumbKey = `events/${eventId}/thumb/${photoId}.jpg`;
+  const r2Key = `events/${eventId}/tier1/${photoId}.${ext}`;
+  const thumbKey = `events/${eventId}/thumb/${photoId}.${ext}`;
 
   await putBlob(env, r2Key, buffer, mime);
 
   // Determine initial curation status:
-  // If blur filter is ON and blurScore < 35, mark as 'rejected_blur'.
+  // If blur filter is ON and blurScore < 35 (images only), mark as 'rejected_blur'.
   // Else if auto_publish is ON, mark as 'published'. Otherwise 'pending'.
   let status: PhotoRow['status'] = 'pending';
-  if (event.filter_enabled && meta.blurScore < 35) {
+  if (!isVideo && event.filter_enabled && meta.blurScore < 35) {
     status = 'rejected_blur';
   } else if (event.auto_publish) {
     status = 'published';
   }
 
   const hdStatus: PhotoRow['hd_status'] =
-    event.hd_enabled && meta.hasHdPending ? 'pending' : 'none';
+    !isVideo && event.hd_enabled && meta.hasHdPending ? 'pending' : 'none';
   const nowIso = new Date().toISOString();
 
   await env.DB.prepare(
     `INSERT INTO photos (
       id, event_id, client_id, r2_key, thumb_key, hd_key, hd_status,
       width, height, content_hash, captured_at, source, status,
-      blur_score, uploader_name, session_id, created_at, moment, caption, hearts
-    ) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+      blur_score, uploader_name, session_id, created_at, moment, caption, hearts,
+      media_type, content_type
+    ) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
     ON CONFLICT(event_id, client_id) DO NOTHING`
   )
     .bind(
@@ -167,7 +243,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       sessionId,
       nowIso,
       meta.moment,
-      meta.caption.trim()
+      meta.caption.trim(),
+      mediaType,
+      mime
     )
     .run();
 
@@ -179,7 +257,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
   return jsonResponse(
     {
-      photo: saved,
+      photo: saved
+        ? {
+            ...saved,
+            media_type: saved.media_type === 'video' ? 'video' : 'image',
+            content_type: saved.content_type || mime
+          }
+        : saved,
       duplicate: saved?.id !== photoId
     },
     201

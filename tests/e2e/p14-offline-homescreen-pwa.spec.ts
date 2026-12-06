@@ -35,16 +35,25 @@ test('Phase 14: True Offline Home Screen PWA launch (Camera, Guest Entry, Album 
   await expect(page.getByTestId('gallery-header-title')).toBeVisible();
 
   // Wait for Service Worker to become active & controlling the page
-  const swReady = await page.evaluate(async () => {
+  await page.evaluate(async () => {
+    if ('serviceWorker' in navigator) {
+      await navigator.serviceWorker.ready;
+    }
+  });
+  let swReady = await page.evaluate(async () => {
     if (!('serviceWorker' in navigator)) return false;
-    await navigator.serviceWorker.ready;
-    // Wait briefly for clientsClaim() to attach controller
     for (let i = 0; i < 20; i++) {
       if (navigator.serviceWorker.controller) return true;
       await new Promise((r) => setTimeout(r, 150));
     }
     return Boolean(navigator.serviceWorker.controller);
   });
+  if (!swReady) {
+    // If SW activated mid-navigation before clientsClaim() could attach to this document, a navigation attaches it
+    await page.reload();
+    await expect(page.getByTestId('gallery-header-title')).toBeVisible();
+    swReady = await page.evaluate(() => Boolean(navigator.serviceWorker.controller));
+  }
   expect(swReady).toBe(true);
 
   // 3. Go 100% OFFLINE (Airplane Mode!) and cold-launch the Home Screen icon URL

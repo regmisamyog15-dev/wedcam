@@ -65,3 +65,44 @@ export const GuestbookPostSchema = z.object({
 export const PhotoHeartSchema = z.object({
   photo_id: z.string().min(8)
 });
+
+export const CustomTagItemSchema = z.string().trim().min(1).max(24);
+export const CustomTagsSchema = z.array(CustomTagItemSchema).max(3);
+export const CustomAlbumTitleSchema = z.string().trim().max(40);
+export const EventTypeSchema = z.enum(['wedding', 'party']);
+
+export function normalizeEventType(raw: string | null | undefined): 'wedding' | 'party' {
+  return raw === 'party' ? 'party' : 'wedding';
+}
+
+export function sanitizeCustomTags(input: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of input) {
+    if (typeof item !== 'string') continue;
+    const clean = item.trim().slice(0, 24);
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(clean);
+    if (out.length >= 3) break;
+  }
+  return out;
+}
+
+export function parseCustomTags(raw: string | null | undefined): string[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return sanitizeCustomTags(parsed);
+  } catch {
+    return [];
+  }
+}
+
+export function normalizeCustomAlbumTitle(raw: string | null | undefined): string {
+  const clean = (raw || '').trim().slice(0, 40);
+  return clean || 'Untitled';
+}

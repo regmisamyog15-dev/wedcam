@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { verifyGuestToken, sha256Hex, timingSafeEqualHex } from '../../../lib/crypto';
 import { findEventByIdOrSlug } from '../../../lib/eventLookup';
+import {
+  normalizeCustomAlbumTitle,
+  normalizeEventType,
+  parseCustomTags
+} from '../../../lib/schemas';
 import { jsonResponse, errorResponse, parseCookies } from '../../../lib/security';
 import { Env, PhotoRow } from '../../../lib/types';
 import { deleteBlob } from '../../../lib/blobStore';
@@ -109,8 +114,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   const enrichedPhotos = photos.map((p) => {
     uploaderSet.add(p.uploader_name);
     const isMine = isPhotoOwnedByGuest(p, guestSid, guestName);
+    const mediaType: 'image' | 'video' = p.media_type === 'video' ? 'video' : 'image';
+    const contentType = p.content_type || (mediaType === 'video' ? 'video/mp4' : 'image/jpeg');
     return {
       ...p,
+      media_type: mediaType,
+      content_type: contentType,
       is_mine: isMine,
       can_delete: isMine && isWithinGuestDeleteWindow(p, nowMs)
     };
@@ -123,6 +132,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     face_search_enabled: !!event.face_search_enabled,
     hd_enabled: !!event.hd_enabled,
     couple_names: event.couple_names,
+    custom_tags: parseCustomTags(event.custom_tags),
+    custom_album_title: normalizeCustomAlbumTitle(event.custom_album_title),
+    event_type: normalizeEventType(event.event_type),
     photos: enrichedPhotos,
     uploaders: Array.from(uploaderSet)
   });

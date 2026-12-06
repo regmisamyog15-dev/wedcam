@@ -5,8 +5,17 @@ import { useI18n } from '../lib/i18n';
 import { VoiceGuidePill } from './VoiceGuidePill';
 import { buildPhotoFileUrl } from '../lib/session';
 
+type ReelMediaPhoto = GalleryPhoto & {
+  media_type?: 'image' | 'video';
+  content_type?: string;
+};
+
+function isReelVideo(photo: ReelMediaPhoto): boolean {
+  return photo.media_type === 'video' || Boolean(photo.content_type?.toLowerCase().startsWith('video/'));
+}
+
 export const TikTokPhotoFeed: React.FC<{
-  photos: GalleryPhoto[];
+  photos: ReelMediaPhoto[];
   token: string;
   guestName?: string;
   coupleNames: string;
@@ -117,6 +126,14 @@ export const TikTokPhotoFeed: React.FC<{
             const imgSrc = buildPhotoFileUrl(photo.id, token, {
               guestName: guestName || (photo.is_mine ? photo.uploader_name : undefined)
             });
+            const isVideo = isReelVideo(photo);
+            const downloadExt = photo.content_type?.includes('webm')
+              ? 'webm'
+              : photo.content_type?.includes('quicktime')
+                ? 'mov'
+                : isVideo
+                  ? 'mp4'
+                  : 'jpg';
             const isConfirming = confirmDeleteId === photo.id;
             return (
               <section
@@ -125,12 +142,24 @@ export const TikTokPhotoFeed: React.FC<{
                 data-testid={`reel-slide-${photo.id}`}
                 onClick={() => handleStageTap(photo.id)}
               >
-                <img
-                  src={imgSrc}
-                  alt={`Photo by ${photo.uploader_name}`}
-                  className="max-h-full max-w-full w-full h-full object-contain"
-                  loading={idx < 2 ? 'eager' : 'lazy'}
-                />
+                {isVideo ? (
+                  <video
+                    src={imgSrc}
+                    controls
+                    playsInline
+                    loop
+                    muted
+                    data-testid={`reel-video-${photo.id}`}
+                    className="max-h-full max-w-full w-full h-full object-contain"
+                  />
+                ) : (
+                  <img
+                    src={imgSrc}
+                    alt={`Photo by ${photo.uploader_name}`}
+                    className="max-h-full max-w-full w-full h-full object-contain"
+                    loading={idx < 2 ? 'eager' : 'lazy'}
+                  />
+                )}
 
                 {/* Double-Tap Heart Burst Animation */}
                 {heartBurstId === photo.id && (
@@ -187,7 +216,7 @@ export const TikTokPhotoFeed: React.FC<{
                   {/* Save / Download */}
                   <a
                     href={imgSrc}
-                    download={`wedding-${photo.id.slice(0, 8)}.jpg`}
+                    download={`wedding-${photo.id.slice(0, 8)}.${downloadExt}`}
                     className="flex flex-col items-center gap-1 cursor-pointer active:scale-90 transition text-white no-underline"
                     aria-label="Save photo"
                   >

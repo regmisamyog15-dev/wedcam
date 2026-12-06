@@ -103,6 +103,7 @@ test('Mobile upload -> Mac Desktop Couple Admin (/couple) sees photo immediately
   await expect(activeCard).toContainText('Kabir & Meera');
 
   await macPage.getByTestId('join-active-album-btn').click();
+  await macPage.getByTestId('album-box-full').click();
   await expect(macPage.getByTestId('guest-gallery-grid')).toBeVisible();
 
   const galleryPhotoImg = macPage

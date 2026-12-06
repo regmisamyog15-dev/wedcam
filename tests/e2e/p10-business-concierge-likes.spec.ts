@@ -184,6 +184,7 @@ test('Like/Heart toggle on photos + Eternal Blessings (0->1->0->1, never 2) & Au
   );
 
   await page.goto(`/e/${eventId}/gallery`);
+  await page.getByTestId('album-box-full').click();
   await expect(page.getByTestId('guest-gallery-grid')).toBeVisible();
 
   // 3. Verify Photo Heart toggle: 0 -> 1 -> 0 -> 1 (and persists across reload)
@@ -200,6 +201,7 @@ test('Like/Heart toggle on photos + Eternal Blessings (0->1->0->1, never 2) & Au
 
   // Reload to verify server & localStorage persistence
   await page.reload();
+  await page.getByTestId('album-box-full').click();
   await expect(page.getByTestId(`heart-btn-${firstPhotoId}`)).toHaveAttribute('data-liked', 'true');
   await expect(page.getByTestId(`heart-btn-${firstPhotoId}`)).toContainText('1');
 
@@ -214,10 +216,12 @@ test('Like/Heart toggle on photos + Eternal Blessings (0->1->0->1, never 2) & Au
   await expect(page.getByTestId(`heart-btn-${firstPhotoId}`)).toContainText('1');
 
   // 3b. Verify Glowing Likes Circle ("See your likes here") + Most Popular Leaderboard (#1 Crown) + Nepali copy
+  await page.getByTestId('back-to-albums-btn').click();
   await expect(page.getByTestId('your-likes-glow-btn')).toBeVisible();
   await expect(page.getByTestId('your-likes-count')).toHaveText('1');
   await page.getByTestId('most-popular-btn').click();
   await expect(page.getByTestId('popular-rank-badge-1')).toBeVisible();
+  await page.getByTestId('back-to-albums-btn').click();
   await page.getByTestId('your-likes-glow-btn').click();
 
   // Verify live New Like notification toast when another guest likes our photo

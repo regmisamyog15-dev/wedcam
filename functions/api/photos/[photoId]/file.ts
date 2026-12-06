@@ -81,13 +81,79 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     return errorResponse('File object missing in storage', 404);
   }
 
-  const contentType = obj.contentType || 'image/jpeg';
+  const contentType = photo.content_type || obj.contentType || 'image/jpeg';
+  const rangeHeader = request.headers.get('Range');
+
+  // Support HTTP byte ranges (required by Safari & Chrome <video> playback)
+  if (rangeHeader) {
+    const fullBuffer =
+      obj.body instanceof ArrayBuffer
+        ? obj.body
+        : await new Response(obj.body).arrayBuffer();
+    const totalLength = fullBuffer.byteLength;
+    const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
+
+    if (match && totalLength > 0) {
+      let start = match[1] ? Number(match[1]) : 0;
+      let end = match[2] ? Number(match[2]) : totalLength - 1;
+
+      if (!match[1] && match[2]) {
+        const suffixLen = Number(match[2]);
+        start = Math.max(0, totalLength - suffixLen);
+        end = totalLength - 1;
+      }
+
+      end = Math.min(end, totalLength - 1);
+
+      if (Number.isNaN(start) || Number.isNaN(end) || start < 0 || start >= totalLength || start > end) {
+        return new Response(null, {
+          status: 416,
+          headers: {
+            'Content-Range': `bytes */${totalLength}`,
+            'Accept-Ranges': 'bytes',
+            ...SECURITY_HEADERS
+          }
+        });
+      }
+
+      const slice = fullBuffer.slice(start, end + 1);
+      return new Response(slice, {
+        status: 206,
+        headers: {
+          'Content-Type': contentType,
+          'Accept-Ranges': 'bytes',
+          'Content-Range': `bytes ${start}-${end}/${totalLength}`,
+          'Content-Length': String(slice.byteLength),
+          'Cache-Control': 'private, max-age=86400',
+          ...SECURITY_HEADERS
+        }
+      });
+    }
+
+    return new Response(fullBuffer, {
+      status: 200,
+      headers: {
+        'Content-Type': contentType,
+        'Accept-Ranges': 'bytes',
+        'Content-Length': String(totalLength),
+        'Cache-Control': 'private, max-age=86400',
+        ...SECURITY_HEADERS
+      }
+    });
+  }
+
+  const headers: Record<string, string> = {
+    'Content-Type': contentType,
+    'Accept-Ranges': 'bytes',
+    'Cache-Control': 'private, max-age=86400',
+    ...SECURITY_HEADERS
+  };
+  if (obj.body instanceof ArrayBuffer) {
+    headers['Content-Length'] = String(obj.body.byteLength);
+  }
+
   return new Response(obj.body, {
     status: 200,
-    headers: {
-      'Content-Type': contentType,
-      'Cache-Control': 'private, max-age=86400',
-      ...SECURITY_HEADERS
-    }
+    headers
   });
 };

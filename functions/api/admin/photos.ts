@@ -1,6 +1,15 @@
 import { z } from 'zod';
 import { sha256Hex, timingSafeEqualHex } from '../../lib/crypto';
 import { findEventByIdOrSlug } from '../../lib/eventLookup';
+import {
+  CustomAlbumTitleSchema,
+  CustomTagsSchema,
+  EventTypeSchema,
+  normalizeCustomAlbumTitle,
+  normalizeEventType,
+  parseCustomTags,
+  sanitizeCustomTags
+} from '../../lib/schemas';
 import { errorResponse, jsonResponse, parseCookies } from '../../lib/security';
 import { deleteBlob } from '../../lib/blobStore';
 import { Env, PhotoRow } from '../../lib/types';
@@ -61,9 +70,12 @@ const DeleteBlessingSchema = z.object({
 const UpdateWeddingSchema = z.object({
   action: z.literal('update_wedding'),
   event_id: z.string().trim().min(1).max(120),
-  couple_names: z.string().trim().min(1).max(80),
+  couple_names: z.string().trim().min(1).max(80).optional(),
   name: z.string().trim().min(1).max(80).optional(),
-  event_date: z.string().trim().min(4).max(32).optional()
+  event_date: z.string().trim().min(4).max(32).optional(),
+  custom_tags: CustomTagsSchema.optional(),
+  custom_album_title: CustomAlbumTitleSchema.optional(),
+  event_type: EventTypeSchema.optional()
 });
 
 async function verifyAdminKey(request: Request, env: Env): Promise<{ valid: boolean; keyUsed: string }> {
@@ -130,7 +142,16 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     rows = res.results || [];
   }
 
-  return jsonResponse({ photos: rows }, 200, buildAdminCookieHeader(request, auth.keyUsed));
+  const normalizedRows = rows.map((p) => {
+    const mediaType: 'image' | 'video' = p.media_type === 'video' ? 'video' : 'image';
+    return {
+      ...p,
+      media_type: mediaType,
+      content_type: p.content_type || (mediaType === 'video' ? 'video/mp4' : 'image/jpeg')
+    };
+  });
+
+  return jsonResponse({ photos: normalizedRows }, 200, buildAdminCookieHeader(request, auth.keyUsed));
 };
 
 export const onRequestPost: PagesFunction<Env> = async (context) => {
@@ -418,17 +439,42 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return errorResponse('Invalid update_wedding payload', 400);
     }
 
-    const { event_id, couple_names, name, event_date } = parsed.data;
+    const {
+      event_id,
+      couple_names,
+      name,
+      event_date,
+      custom_tags,
+      custom_album_title,
+      event_type
+    } = parsed.data;
     const ev = await findEventByIdOrSlug(env, event_id);
     if (!ev) return errorResponse('Event not found', 404);
 
-    const nextName = name || couple_names;
+    const nextCoupleNames = couple_names || ev.couple_names;
+    const nextName = name || couple_names || ev.name;
     const nextDate = event_date || ev.event_date;
+    const nextTags =
+      custom_tags !== undefined ? sanitizeCustomTags(custom_tags) : parseCustomTags(ev.custom_tags);
+    const nextAlbumTitle =
+      custom_album_title !== undefined
+        ? normalizeCustomAlbumTitle(custom_album_title)
+        : normalizeCustomAlbumTitle(ev.custom_album_title);
+    const nextEventType =
+      event_type !== undefined ? normalizeEventType(event_type) : normalizeEventType(ev.event_type);
 
     await env.DB.prepare(
-      'UPDATE events SET couple_names = ?, name = ?, event_date = ? WHERE id = ?'
+      'UPDATE events SET couple_names = ?, name = ?, event_date = ?, custom_tags = ?, custom_album_title = ?, event_type = ? WHERE id = ?'
     )
-      .bind(couple_names, nextName, nextDate, ev.id)
+      .bind(
+        nextCoupleNames,
+        nextName,
+        nextDate,
+        JSON.stringify(nextTags),
+        nextAlbumTitle,
+        nextEventType,
+        ev.id
+      )
       .run();
 
     return jsonResponse(
@@ -436,9 +482,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         updated: true,
         event: {
           id: ev.id,
-          couple_names,
+          couple_names: nextCoupleNames,
           name: nextName,
-          event_date: nextDate
+          event_date: nextDate,
+          custom_tags: nextTags,
+          custom_album_title: nextAlbumTitle,
+          event_type: nextEventType
         }
       },
       200,
