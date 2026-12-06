@@ -37,6 +37,14 @@ import {
 } from '../lib/cameraCapture';
 import { capturePhotoBoothStrip } from '../lib/photoBooth';
 import {
+  MAX_VIDEO_RECORD_SECONDS,
+  LiveVideoRecorderHandle,
+  RecordedVideoResult,
+  formatRecordingDuration,
+  isLiveVideoRecordingSupported,
+  startLiveVideoRecording
+} from '../lib/videoRecorder';
+import {
   FilmFilterId,
   FILM_FILTERS,
   ISPY_MISSIONS,
@@ -85,6 +93,8 @@ export const InstantCameraPage: React.FC = () => {
   const shutterCooldownUntilRef = useRef<number>(0);
   const hardwareZoomRangeRef = useRef<{ min: number; max: number } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const nativeVideoInputRef = useRef<HTMLInputElement | null>(null);
+  const videoRecorderRef = useRef<LiveVideoRecorderHandle | null>(null);
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -112,7 +122,9 @@ export const InstantCameraPage: React.FC = () => {
   // Curated 4 Filters (Vintage + Time, Viral Dog, Vivid, B&W) + Normal, swipeable like Instants
   const [activeMoment, setActiveMoment] = useState<string>('Reception');
   const [ownerCustomTags, setOwnerCustomTags] = useState<string[]>([]);
-  const [cameraMode, setCameraMode] = useState<'photo' | 'booth'>('photo');
+  const [cameraMode, setCameraMode] = useState<'photo' | 'video' | 'booth'>('photo');
+  const [isRecordingVideo, setIsRecordingVideo] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [activeFilter, setActiveFilter] = useState<FilmFilterId>('natural');
   const [polaroidFrame, setPolaroidFrame] = useState(false);
   const [ispyIndex, setIspyIndex] = useState(0);
@@ -521,7 +533,91 @@ export const InstantCameraPage: React.FC = () => {
     }
   };
 
+  const persistRecordedVideoResult = useCallback(
+    async (res: RecordedVideoResult | null) => {
+      videoRecorderRef.current = null;
+      setIsRecordingVideo(false);
+      setRecordingSeconds(0);
+      if (!res || res.blob.size === 0) return;
+
+      const lockedName = getLockedDeviceIdentity()?.displayName || guestName.trim() || 'Guest';
+      if (res.thumbDataUrl) {
+        setFlyThumb(res.thumbDataUrl);
+        setLastThumb(res.thumbDataUrl);
+        window.setTimeout(() => setFlyThumb(null), 280);
+      }
+      setFilterToast(
+        lang === 'ne'
+          ? `भिडियो सेभ भयो (${formatRecordingDuration(res.durationSeconds)})`
+          : `Video saved (${formatRecordingDuration(res.durationSeconds)})`
+      );
+      window.setTimeout(() => setFilterToast(null), 2400);
+
+      await persistCameraShotInBackground({
+        eventId,
+        clientId: crypto.randomUUID(),
+        capturedAt: new Date().toISOString(),
+        uploaderName: lockedName,
+        instantThumbUrl: res.thumbDataUrl,
+        video: videoRef.current,
+        stream: streamRef.current,
+        moment: activeMoment,
+        customBlob: res.blob,
+        onUpdated: refreshQueueList
+      });
+    },
+    [eventId, guestName, activeMoment, lang, refreshQueueList]
+  );
+
+  const handleVideoRecordToggle = useCallback(async () => {
+    if (videoRecorderRef.current) {
+      const activeHandle = videoRecorderRef.current;
+      const result = await activeHandle.stop();
+      await persistRecordedVideoResult(result);
+      return;
+    }
+
+    if (!isLiveVideoRecordingSupported() || !streamRef.current) {
+      nativeVideoInputRef.current?.click();
+      return;
+    }
+
+    try {
+      setRecordingSeconds(0);
+      setIsRecordingVideo(true);
+      const handle = await startLiveVideoRecording({
+        videoStream: streamRef.current,
+        videoEl: videoRef.current,
+        mirrorX: facingMode === 'user',
+        maxSeconds: MAX_VIDEO_RECORD_SECONDS,
+        onTick: (sec) => setRecordingSeconds(sec),
+        onAutoStop: (res) => {
+          void persistRecordedVideoResult(res);
+        }
+      });
+      videoRecorderRef.current = handle;
+    } catch {
+      videoRecorderRef.current = null;
+      setIsRecordingVideo(false);
+      setRecordingSeconds(0);
+      nativeVideoInputRef.current?.click();
+    }
+  }, [facingMode, persistRecordedVideoResult]);
+
+  useEffect(() => {
+    return () => {
+      if (videoRecorderRef.current) {
+        videoRecorderRef.current.cancel();
+        videoRecorderRef.current = null;
+      }
+    };
+  }, []);
+
   const handleShutterTap = useCallback(async () => {
+    if (cameraMode === 'video') {
+      await handleVideoRecordToggle();
+      return;
+    }
     shutterCooldownUntilRef.current = performance.now() + 350;
     const lockedName = getLockedDeviceIdentity()?.displayName || guestName.trim() || 'Guest';
     const videoEl = videoRef.current;
@@ -674,7 +770,8 @@ export const InstantCameraPage: React.FC = () => {
     flashOn,
     facingMode,
     torchAvailable,
-    digitalZoom
+    digitalZoom,
+    handleVideoRecordToggle
   ]);
 
   const currentFilterObj = FILM_FILTERS.find((f) => f.id === activeFilter) || FILM_FILTERS[0];
@@ -1088,8 +1185,9 @@ export const InstantCameraPage: React.FC = () => {
         <div className="absolute right-3 top-4 z-20 flex flex-col items-center gap-2.5">
           <button
             type="button"
+            disabled={isRecordingVideo}
             onClick={() => setFacingMode((f) => (f === 'environment' ? 'user' : 'environment'))}
-            className="w-10 h-10 rounded-full bg-black/45 backdrop-blur-md flex items-center justify-center cursor-pointer active:scale-90 transition"
+            className="w-10 h-10 rounded-full bg-black/45 backdrop-blur-md flex items-center justify-center cursor-pointer active:scale-90 transition disabled:opacity-40 disabled:cursor-not-allowed"
             aria-label="Flip Camera"
             data-testid="flip-camera-btn"
           >
@@ -1122,6 +1220,17 @@ export const InstantCameraPage: React.FC = () => {
 
         {/* Bottom Viewfinder Deck: Optional Tools Tray + 1-Tap Swipeable Filter Strip + Zoom/Mode */}
         <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 z-20 w-full px-3">
+          {isRecordingVideo && (
+            <div
+              className="px-4 py-1.5 rounded-full bg-[#FF3B30]/95 backdrop-blur-md border border-white/25 text-white text-xs font-bold shadow-lg flex items-center gap-2 tabular-nums"
+              data-testid="video-recording-pill"
+            >
+              <span className="w-2.5 h-2.5 rounded-full bg-white animate-pulse" />
+              <span>
+                REC {formatRecordingDuration(recordingSeconds)} / {formatRecordingDuration(MAX_VIDEO_RECORD_SECONDS)}
+              </span>
+            </div>
+          )}
           {boothStep !== null && (
             <div
               className="px-4 py-1.5 rounded-full bg-black/75 backdrop-blur-md border border-white/20 text-white text-xs font-bold shadow-lg flex items-center gap-2.5"
@@ -1260,9 +1369,10 @@ export const InstantCameraPage: React.FC = () => {
             <div className="flex items-center gap-0.5 bg-black/55 backdrop-blur-md px-1.5 py-0.5 rounded-full border border-white/15">
               <button
                 type="button"
+                disabled={isRecordingVideo}
                 onClick={() => setCameraMode('photo')}
                 data-testid="mode-photo-btn"
-                className={`px-2.5 py-1 rounded-full text-[10px] font-semibold cursor-pointer ${
+                className={`px-2.5 py-1 rounded-full text-[10px] font-semibold cursor-pointer disabled:opacity-40 ${
                   cameraMode === 'photo' ? 'bg-white text-black' : 'text-white/70'
                 }`}
               >
@@ -1270,9 +1380,21 @@ export const InstantCameraPage: React.FC = () => {
               </button>
               <button
                 type="button"
+                disabled={isRecordingVideo}
+                onClick={() => setCameraMode('video')}
+                data-testid="mode-video-btn"
+                className={`px-2.5 py-1 rounded-full text-[10px] font-semibold cursor-pointer disabled:opacity-40 ${
+                  cameraMode === 'video' ? 'bg-[#FF3B30] text-white' : 'text-white/70'
+                }`}
+              >
+                VIDEO
+              </button>
+              <button
+                type="button"
+                disabled={isRecordingVideo}
                 onClick={() => setCameraMode('booth')}
                 data-testid="mode-booth-btn"
-                className={`px-2.5 py-1 rounded-full text-[10px] font-semibold cursor-pointer ${
+                className={`px-2.5 py-1 rounded-full text-[10px] font-semibold cursor-pointer disabled:opacity-40 ${
                   cameraMode === 'booth' ? 'bg-[#FFD60A] text-black' : 'text-white/70'
                 }`}
               >
@@ -1323,7 +1445,13 @@ export const InstantCameraPage: React.FC = () => {
         <button
           type="button"
           data-testid="shutter-btn"
-          aria-label="Take Photo"
+          aria-label={
+            cameraMode === 'video'
+              ? isRecordingVideo
+                ? 'Stop Video Recording'
+                : 'Start Video Recording'
+              : 'Take Photo'
+          }
           onClick={() => {
             if (burstFiredRef.current) {
               burstFiredRef.current = false;
@@ -1346,12 +1474,51 @@ export const InstantCameraPage: React.FC = () => {
           onPointerUp={clearBurstTimers}
           onPointerLeave={clearBurstTimers}
           onPointerCancel={clearBurstTimers}
-          className="w-20 h-20 rounded-full p-1.5 border-[4px] border-white flex items-center justify-center active:scale-90 transition-transform cursor-pointer shrink-0 touch-manipulation"
+          className="relative w-20 h-20 rounded-full p-1.5 border-[4px] border-white flex items-center justify-center active:scale-90 transition-transform cursor-pointer shrink-0 touch-manipulation"
         >
-          <span className="w-full h-full rounded-full bg-[#FE2C55] block shadow-inner" />
+          {isRecordingVideo && (
+            <svg
+              className="pointer-events-none absolute -inset-[5px] w-[calc(100%+10px)] h-[calc(100%+10px)] -rotate-90"
+              viewBox="0 0 88 88"
+            >
+              <circle
+                cx="44"
+                cy="44"
+                r="40"
+                fill="none"
+                stroke="#FF3B30"
+                strokeWidth="4.5"
+                strokeLinecap="round"
+                strokeDasharray={2 * Math.PI * 40}
+                strokeDashoffset={
+                  2 * Math.PI * 40 * (1 - Math.min(1, recordingSeconds / MAX_VIDEO_RECORD_SECONDS))
+                }
+              />
+            </svg>
+          )}
+          <span
+            className={`block shadow-inner transition-all duration-150 ${
+              isRecordingVideo
+                ? 'w-7 h-7 rounded-md bg-[#FF3B30]'
+                : cameraMode === 'video'
+                  ? 'w-full h-full rounded-full bg-[#FF3B30]'
+                  : 'w-full h-full rounded-full bg-[#FE2C55]'
+            }`}
+          />
         </button>
 
         <div className="flex flex-col items-center gap-1">
+          <input
+            ref={nativeVideoInputRef}
+            type="file"
+            accept="video/*"
+            capture="environment"
+            className="hidden"
+            onChange={(e) => {
+              void handleSelectGalleryFiles(e.target.files);
+              e.target.value = '';
+            }}
+          />
           <input
             ref={fileInputRef}
             type="file"

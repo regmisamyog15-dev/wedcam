@@ -201,6 +201,57 @@ test('Phase 16: Bright Kululu 2-box Album Hub, Untitled default, owner max-3 cus
   await expect(page.getByTestId('gallery-tab-blessings')).toContainText('Messages');
 });
 
+test('Phase 16b: Live in-browser 60s HD video recording from camera uploads and plays in album', async ({
+  page,
+  request
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  const createRes = await request.post('/api/events', {
+    data: {
+      name: 'Live Video Capture Wedding',
+      couple_names: 'Aarav & Diya',
+      event_date: '2026-12-30',
+      guest_count_expected: 120,
+      price_per_guest: 25,
+      test_mode: true
+    }
+  });
+  expect(createRes.status()).toBe(201);
+  const created = await createRes.json();
+  const slug: string = created.event.slug;
+  const guestToken: string = created.guest_token;
+
+  await page.goto(`/w/${slug}?t=${encodeURIComponent(guestToken)}`);
+  await page.getByTestId('guest-name-input').fill('Video Guest');
+  await page.getByTestId('continue-camera-btn').click();
+  await expect(page.getByTestId('shutter-btn')).toBeVisible();
+
+  // Switch to VIDEO mode and record a short live clip
+  await page.getByTestId('mode-video-btn').click();
+  const shutter = page.getByTestId('shutter-btn');
+  await expect(shutter).toHaveAttribute('aria-label', 'Start Video Recording');
+
+  await shutter.click();
+  await expect(page.getByTestId('video-recording-pill')).toBeVisible({ timeout: 5000 });
+  await expect(page.getByTestId('video-recording-pill')).toContainText(/REC 0:0\d \/ 1:00/);
+  await expect(shutter).toHaveAttribute('aria-label', 'Stop Video Recording');
+
+  // Record ~1.2s of live video, then stop
+  await page.waitForTimeout(1200);
+  await shutter.click();
+  await expect(page.getByTestId('video-recording-pill')).toHaveCount(0, { timeout: 5000 });
+
+  // Wait for background upload to complete
+  await expect(page.getByTestId('upload-status-pill')).toContainText('All uploaded (1)', { timeout: 15000 });
+
+  // Open album and verify the recorded clip is saved as a playable <video>
+  await page.goto(`/w/${slug}/album`);
+  await page.getByTestId('album-box-full').click();
+  await expect(page.getByTestId('guest-gallery-grid')).toBeVisible();
+  await expect(page.locator('[data-testid^="guest-video-preview-"]').first()).toBeVisible({ timeout: 10000 });
+});
+
 test('Phase 16: GuestCam Nepal client-site Pair Pricing, Lifelong 4,999 promise, Montserrat typography, 0 console errors & 0 broken images', async ({
   page
 }) => {

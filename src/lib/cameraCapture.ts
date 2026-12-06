@@ -139,6 +139,7 @@ export async function persistCameraShotInBackground(params: {
     );
   }
 
+  const isVideo = Boolean(fullBlob.type && fullBlob.type.toLowerCase().startsWith('video/'));
   await writeBinaryFile(`orig_${clientId}`, fullBlob);
   const initialRec: LocalPhotoRecord = {
     clientId,
@@ -147,7 +148,7 @@ export async function persistCameraShotInBackground(params: {
     uploaderName,
     source: 'camera',
     state: 'saved',
-    hdState: 'pending',
+    hdState: isVideo ? 'done' : 'pending',
     width: capturedW,
     height: capturedH,
     blurScore: 150,
@@ -168,11 +169,11 @@ export async function persistCameraShotInBackground(params: {
     await saveLocalPhotoRecord({
       ...initialRec,
       state: 'queued',
-      width: processed.width,
-      height: processed.height,
+      width: processed.width || capturedW,
+      height: processed.height || capturedH,
       blurScore: processed.blurScore,
       tier1Size: processed.tier1Blob.size,
-      thumbDataUrl: processed.thumbDataUrl
+      thumbDataUrl: instantThumbUrl || processed.thumbDataUrl
     });
     await onUpdated();
     void triggerUploadDrain(eventId);
