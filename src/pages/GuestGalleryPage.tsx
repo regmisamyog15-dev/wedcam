@@ -702,6 +702,91 @@ export const GuestGalleryPage: React.FC = () => {
             {(tab === 'main' || consentFace) && (
               displayedPhotos.length === 0 ? <StateBanner type="empty" title={t('emptyGallery')} /> : (
                 <>
+                  {/* Napkin Sketch × Kululu Album Hub: Random Photo Strip + 3-Card Album Showcase */}
+                  {tab === 'main' && (
+                    <div className="space-y-3.5" data-testid="kululu-napkin-hub">
+                      {/* Horizontal strip of recent/random uploaded photos -> tap to open TikTok Reel */}
+                      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                        {photos.slice(0, 8).map((p) => (
+                          <button
+                            key={`strip-${p.id}`}
+                            type="button"
+                            onClick={() => setReelMode(true)}
+                            className="relative w-16 h-20 rounded-2xl overflow-hidden shrink-0 bg-[#F2F2F7] dark:bg-[#2C2C2E] ring-1 ring-black/[0.06] dark:ring-white/[0.1] active:scale-95 transition cursor-pointer"
+                          >
+                            <img
+                              src={buildPhotoFileUrl(p.id, token, { guestName })}
+                              alt={p.uploader_name}
+                              loading="lazy"
+                              className="w-full h-full object-cover"
+                            />
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* 3-Card Kululu-Style Album Showcase (Left: Ceremony 1, Center Hero: View Full Album, Right: Ceremony 2) */}
+                      <div className="grid grid-cols-3 gap-2.5 items-end">
+                        {(
+                          [
+                            {
+                              key: 'Party',
+                              label: lang === 'ne' ? 'विवाह' : 'Wedding',
+                              img: photos[1] ? buildPhotoFileUrl(photos[1].id, token, { guestName }) : reelLeadThumbSrc,
+                              hero: false
+                            },
+                            {
+                              key: 'ALL',
+                              label: lang === 'ne' ? 'पूरा एल्बम' : 'View Full Album',
+                              sub: `${photos.length} ${lang === 'ne' ? 'फोटो' : 'photos'}`,
+                              img: reelLeadThumbSrc,
+                              hero: true
+                            },
+                            {
+                              key: 'Mehendi',
+                              label: lang === 'ne' ? 'मेहन्दी' : 'Mehendi',
+                              img: photos[2] ? buildPhotoFileUrl(photos[2].id, token, { guestName }) : reelLeadThumbSrc,
+                              hero: false
+                            }
+                          ] as Array<{ key: 'Party' | 'ALL' | 'Mehendi'; label: string; sub?: string; img: string; hero: boolean }>
+                        ).map((card) => {
+                          const active = selectedMoment === card.key;
+                          return (
+                            <button
+                              key={card.key}
+                              type="button"
+                              onClick={() => setSelectedMoment(card.key)}
+                              className={`relative rounded-[20px] overflow-hidden text-left transition active:scale-[0.97] cursor-pointer ${
+                                card.hero ? 'h-36 shadow-md' : 'h-28'
+                              } ${
+                                active
+                                  ? 'ring-2 ring-[#FE2C55]'
+                                  : 'ring-1 ring-black/[0.08] dark:ring-white/[0.12]'
+                              }`}
+                            >
+                              {card.img && (
+                                <img
+                                  src={card.img}
+                                  alt={card.label}
+                                  className="w-full h-full object-cover"
+                                />
+                              )}
+                              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent flex flex-col justify-end p-2.5">
+                                <span className="text-[12px] font-bold text-white leading-tight line-clamp-2">
+                                  {card.label}
+                                </span>
+                                {card.sub && (
+                                  <span className="text-[10px] font-medium text-white/80 mt-0.5">
+                                    {card.sub}
+                                  </span>
+                                )}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
                   {/* Clean TikTok-style Reel launcher */}
                   <button
                     type="button"
