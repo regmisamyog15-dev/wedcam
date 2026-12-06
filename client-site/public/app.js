@@ -371,6 +371,7 @@
   /* ================= DEMO CAMERA ================= */
   const FILTER_CSS = {
     original: 'none',
+    flash_drag: 'contrast(1.22) saturate(1.18) brightness(1.06)',
     vintage: 'sepia(0.38) contrast(1.06) saturate(0.88) brightness(1.03)',
     bw: 'grayscale(1) contrast(1.14)',
     vivid: 'saturate(1.42) contrast(1.08) brightness(1.02)'
@@ -401,6 +402,22 @@
         d[i + 1] = Math.max(0, Math.min(255, (mg - 128) * 1.06 + 131));
         d[i + 2] = Math.max(0, Math.min(255, (mb - 128) * 1.06 + 128));
       }
+    } else if (filterName === 'flash_drag') {
+      // Crisp direct-flash contrast + subtle warm party-light trails
+      for (let i = 0; i < len; i += 4) {
+        d[i] = Math.max(0, Math.min(255, (d[i] - 128) * 1.22 + 134));
+        d[i + 1] = Math.max(0, Math.min(255, (d[i + 1] - 128) * 1.20 + 130));
+        d[i + 2] = Math.max(0, Math.min(255, (d[i + 2] - 128) * 1.16 + 126));
+      }
+      ctx.putImageData(imgData, 0, 0);
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      ctx.globalAlpha = 0.22;
+      ctx.drawImage(ctx.canvas, -width * 0.02, -height * 0.01, width * 1.04, height * 1.02);
+      ctx.globalAlpha = 0.14;
+      ctx.drawImage(ctx.canvas, width * 0.02, height * 0.01, width * 1.03, height * 1.02);
+      ctx.restore();
+      return;
     } else if (filterName === 'vivid') {
       for (let i = 0; i < len; i += 4) {
         const r = d[i], g = d[i + 1], b = d[i + 2];

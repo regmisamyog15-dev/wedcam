@@ -4,7 +4,7 @@
 import { DogFacePose, drawSnapchatDogOverlay } from './dogFilterEngine';
 import { drawQuartzDateTimeStamp } from './filmColorScience';
 
-export type FilmFilterId = 'natural' | 'vintage' | 'dog' | 'vivid' | 'bw';
+export type FilmFilterId = 'natural' | 'vintage' | 'flash_drag' | 'dog' | 'vivid' | 'bw';
 
 export interface FilmFilterPreset {
   id: FilmFilterId;
@@ -40,6 +40,16 @@ export const FILM_FILTERS: FilmFilterPreset[] = [
     vignette: true,
     matteWash: true,
     grain: true
+  },
+  {
+    id: 'flash_drag',
+    labelEn: 'Flash Drag',
+    labelNe: 'फ्ल्यास ड्राग',
+    badge: '⚡',
+    cssFilter: 'contrast(1.22) saturate(1.18) brightness(1.06)',
+    dateTimeStamp: false,
+    lightLeak: true,
+    vignette: true
   },
   {
     id: 'dog',
@@ -248,6 +258,48 @@ export function applyCanvasEffects(
     // Warm creamy amber highlight rolloff
     ctx.globalCompositeOperation = 'multiply';
     ctx.fillStyle = hasCssFilter ? 'rgba(255, 240, 212, 0.24)' : 'rgba(246, 224, 188, 0.34)';
+    ctx.fillRect(pad, pad, sw, sh);
+    ctx.restore();
+  } else if (preset.id === 'flash_drag') {
+    // Slow-shutter party flash: crisp center flash + warm amber/crimson light-drag trails on edges
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(pad, pad, sw, sh);
+    ctx.clip();
+
+    // 2a. Ghostly directional/zoom light trails using screen blend
+    ctx.globalCompositeOperation = 'screen';
+    const trails: Array<{ dx: number; dy: number; scale: number; alpha: number }> = [
+      { dx: -sw * 0.022, dy: -sh * 0.012, scale: 1.03, alpha: 0.24 },
+      { dx: sw * 0.026, dy: sh * 0.014, scale: 1.055, alpha: 0.18 },
+      { dx: -sw * 0.012, dy: sh * 0.02, scale: 1.08, alpha: 0.12 }
+    ];
+    for (const t of trails) {
+      ctx.save();
+      ctx.globalAlpha = t.alpha;
+      const cx = pad + sw / 2 + t.dx;
+      const cy = pad + sh / 2 + t.dy;
+      ctx.translate(cx, cy);
+      ctx.scale(t.scale, t.scale);
+      if (options.mirrorX) ctx.scale(-1, 1);
+      ctx.drawImage(sourceCanvas, -sw / 2, -sh / 2, sw, sh);
+      ctx.restore();
+    }
+
+    // 2b. Subtle warm amber/red party-light wash on the outer dance-floor edges
+    ctx.globalCompositeOperation = 'screen';
+    const edgeGlow = ctx.createRadialGradient(
+      pad + sw * 0.5,
+      pad + sh * 0.45,
+      sw * 0.18,
+      pad + sw * 0.5,
+      pad + sh * 0.5,
+      Math.max(sw, sh) * 0.72
+    );
+    edgeGlow.addColorStop(0, 'rgba(255, 255, 255, 0)');
+    edgeGlow.addColorStop(0.65, 'rgba(255, 110, 40, 0.14)');
+    edgeGlow.addColorStop(1, 'rgba(220, 38, 38, 0.24)');
+    ctx.fillStyle = edgeGlow;
     ctx.fillRect(pad, pad, sw, sh);
     ctx.restore();
   } else if (preset.id === 'vivid') {
