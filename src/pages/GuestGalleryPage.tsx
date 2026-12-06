@@ -755,11 +755,11 @@ export const GuestGalleryPage: React.FC = () => {
                               key={card.key}
                               type="button"
                               onClick={() => setSelectedMoment(card.key)}
-                              className={`relative rounded-[20px] overflow-hidden text-left transition active:scale-[0.97] cursor-pointer ${
-                                card.hero ? 'h-36 shadow-md' : 'h-28'
+                              className={`relative rounded-[22px] overflow-hidden text-left transition active:scale-[0.97] cursor-pointer ${
+                                card.hero ? 'h-40 shadow-lg' : 'h-32 shadow-sm'
                               } ${
                                 active
-                                  ? 'ring-2 ring-[#FE2C55]'
+                                  ? 'ring-2 ring-[#C97A63]'
                                   : 'ring-1 ring-black/[0.08] dark:ring-white/[0.12]'
                               }`}
                             >
@@ -770,12 +770,12 @@ export const GuestGalleryPage: React.FC = () => {
                                   className="w-full h-full object-cover"
                                 />
                               )}
-                              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent flex flex-col justify-end p-2.5">
-                                <span className="text-[12px] font-bold text-white leading-tight line-clamp-2">
+                              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-end p-3">
+                                <span className="text-[12.5px] font-bold tracking-tight text-white leading-tight line-clamp-2">
                                   {card.label}
                                 </span>
                                 {card.sub && (
-                                  <span className="text-[10px] font-medium text-white/80 mt-0.5">
+                                  <span className="text-[10.5px] font-medium text-white/80 mt-0.5">
                                     {card.sub}
                                   </span>
                                 )}
