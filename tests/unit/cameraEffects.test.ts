@@ -4,7 +4,7 @@ import { VINTAGE_LUT, VIVID_LUT, DOG_BEAUTY_LUT } from '../../src/lib/filmColorS
 
 describe('cameraEffects curated filters, true film LUTs, and vintage quartz timestamp', () => {
   it('exposes Normal plus exactly 4 curated filters: Vintage, Dog, Vivid, B&W', () => {
-    expect(FILM_FILTERS.map((f) => f.id)).toEqual(['natural', 'vintage', 'dog', 'vivid', 'bw']);
+    expect(FILM_FILTERS.map((f) => f.id)).toEqual(['natural', 'vintage', 'flash_drag', 'dog', 'vivid', 'bw']);
     const vintage = FILM_FILTERS.find((f) => f.id === 'vintage')!;
     expect(vintage.dateTimeStamp).toBe(true);
     expect(vintage.grain).toBe(true);
