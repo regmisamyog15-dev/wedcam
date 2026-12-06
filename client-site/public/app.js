@@ -518,7 +518,7 @@
         const dlLink = document.createElement('a');
         dlLink.className = 'icon-btn';
         dlLink.href = item.dataUrl;
-        dlLink.download = `wedcam-demo-${item.id}.jpg`;
+        dlLink.download = `guestcam-demo-${item.id}.jpg`;
         dlLink.textContent = t('album_save');
 
         const delBtn = document.createElement('button');
