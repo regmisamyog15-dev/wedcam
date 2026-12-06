@@ -23,8 +23,8 @@ const UploadHeadersSchema = z.object({
   caption: z.string().max(140).default('')
 });
 
-const MAX_TIER1_BYTES = 12 * 1024 * 1024; // 12 MB ceiling for Tier 1 images
-const MAX_VIDEO_BYTES = 25 * 1024 * 1024; // 25 MB ceiling for high-quality guest videos
+const MAX_TIER1_BYTES = 12 * 1024 * 1024; // 12 MB ceiling for untouched original photos
+const MAX_VIDEO_BYTES = 45 * 1024 * 1024; // 45 MB ceiling for full-quality 60s HD guest videos
 
 type VideoMimeType = 'video/mp4' | 'video/webm' | 'video/quicktime';
 

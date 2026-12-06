@@ -220,7 +220,7 @@ export const InstantCameraPage: React.FC = () => {
 
   const handleSelectGalleryFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
-    const MAX_VIDEO_BYTES = 25 * 1024 * 1024;
+    const MAX_VIDEO_BYTES = 45 * 1024 * 1024;
     const validFiles: File[] = [];
     let skippedTooBig = 0;
     for (const f of Array.from(files)) {
@@ -235,7 +235,7 @@ export const InstantCameraPage: React.FC = () => {
     }
     if (skippedTooBig > 0) {
       setFilterToast(
-        lang === 'ne' ? 'भिडियो २५ MB भन्दा सानो हुनुपर्छ' : 'Videos must be 25 MB or smaller'
+        lang === 'ne' ? 'भिडियो ४५ MB भन्दा सानो हुनुपर्छ' : 'Videos must be 45 MB or smaller'
       );
       window.setTimeout(() => setFilterToast(null), 2800);
     }
@@ -1512,7 +1512,7 @@ export const InstantCameraPage: React.FC = () => {
             ref={nativeVideoInputRef}
             type="file"
             accept="video/*"
-            capture="environment"
+            capture={facingMode}
             className="hidden"
             onChange={(e) => {
               void handleSelectGalleryFiles(e.target.files);

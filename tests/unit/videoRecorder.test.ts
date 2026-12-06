@@ -7,10 +7,10 @@ import {
 } from '../../src/lib/videoRecorder';
 
 describe('videoRecorder', () => {
-  it('enforces 60-second duration and 24 MB safety byte cap below 25 MB upload limit', () => {
+  it('enforces 60-second duration and 44 MB safety byte cap below 45 MB upload limit', () => {
     expect(MAX_VIDEO_RECORD_SECONDS).toBe(60);
-    expect(MAX_VIDEO_RECORD_BYTES).toBeLessThan(25 * 1024 * 1024);
-    expect(MAX_VIDEO_RECORD_BYTES).toBe(24 * 1024 * 1024);
+    expect(MAX_VIDEO_RECORD_BYTES).toBeLessThan(45 * 1024 * 1024);
+    expect(MAX_VIDEO_RECORD_BYTES).toBe(44 * 1024 * 1024);
   });
 
   it('formats recording durations cleanly as M:SS', () => {
@@ -21,10 +21,10 @@ describe('videoRecorder', () => {
     expect(formatRecordingDuration(-3)).toBe('0:00');
   });
 
-  it('prefers MP4 on Safari/H.264 browsers and falls back to WebM on Chrome/Android', () => {
+  it('prefers H.264 High Profile MP4 on Safari/modern browsers and falls back to WebM on Chrome/Android', () => {
     const safariPick = pickSupportedVideoMimeType((m) => m.startsWith('video/mp4'));
     expect(safariPick.uploadMimeType).toBe('video/mp4');
-    expect(safariPick.recorderMimeType).toContain('video/mp4');
+    expect(safariPick.recorderMimeType).toBe('video/mp4;codecs=avc1.640028,mp4a.40.2');
 
     const chromePick = pickSupportedVideoMimeType((m) => m === 'video/webm;codecs=vp9,opus');
     expect(chromePick.uploadMimeType).toBe('video/webm');

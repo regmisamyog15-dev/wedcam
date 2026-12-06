@@ -59,6 +59,34 @@ export function computeLaplacianVariance(rgba: Uint8ClampedArray, w: number, h: 
   return Math.max(0, sumSq / count - mean * mean);
 }
 
+const MAX_ORIGINAL_PASSTHROUGH_BYTES = 11.5 * 1024 * 1024;
+const PASSTHROUGH_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const HEIC_EXT_RE = /\.(heic|heif)$/i;
+
+function isHeicBlob(blob: Blob): boolean {
+  const raw = (blob.type || '').toLowerCase();
+  if (raw === 'image/heic' || raw === 'image/heif') return true;
+  const name = (blob as File).name || '';
+  return HEIC_EXT_RE.test(name);
+}
+
+function isWebSafeOriginalImage(blob: Blob): boolean {
+  const raw = (blob.type || '').toLowerCase();
+  if (PASSTHROUGH_IMAGE_MIMES.has(raw)) return true;
+  const name = ((blob as File).name || '').toLowerCase();
+  return /\.(jpe?g|png|webp)$/i.test(name);
+}
+
+async function convertHeicOnce(blob: Blob): Promise<Blob> {
+  try {
+    const heic2any = (await import('heic2any')).default;
+    const converted = await heic2any({ blob, toType: 'image/jpeg', quality: 0.95 });
+    return Array.isArray(converted) ? converted[0] : converted;
+  } catch {
+    return blob;
+  }
+}
+
 async function decodeToCanvas(blob: Blob, maxDim: number): Promise<{
   canvas: HTMLCanvasElement;
   width: number;
@@ -66,21 +94,7 @@ async function decodeToCanvas(blob: Blob, maxDim: number): Promise<{
   origWidth: number;
   origHeight: number;
 }> {
-  let sourceBlob = blob;
-  // Convert HEIC if necessary
-  if (
-    blob.type === 'image/heic' ||
-    blob.type === 'image/heif' ||
-    (blob as File).name?.toLowerCase().endsWith('.heic')
-  ) {
-    try {
-      const heic2any = (await import('heic2any')).default;
-      const converted = await heic2any({ blob, toType: 'image/jpeg', quality: 0.92 });
-      sourceBlob = Array.isArray(converted) ? converted[0] : converted;
-    } catch {
-      // Fall through to standard image decode
-    }
-  }
+  const sourceBlob = isHeicBlob(blob) ? await convertHeicOnce(blob) : blob;
 
   const bitmap = await createImageBitmap(sourceBlob).catch(() => null);
   if (bitmap) {
@@ -152,7 +166,7 @@ async function extractVideoPoster(videoBlob: Blob): Promise<{
     const video = document.createElement('video');
     video.muted = true;
     video.playsInline = true;
-    video.preload = 'metadata';
+    video.preload = 'auto';
 
     let settled = false;
     const finish = (res: typeof emptyResult) => {
@@ -163,13 +177,13 @@ async function extractVideoPoster(videoBlob: Blob): Promise<{
       resolve(res);
     };
 
-    const timer = window.setTimeout(() => finish(emptyResult), 1400);
+    const timer = window.setTimeout(() => finish(emptyResult), 3000);
 
-    video.onloadeddata = () => {
+    const drawFrame = () => {
       try {
         const vw = video.videoWidth || 1080;
         const vh = video.videoHeight || 1920;
-        const scale = Math.min(1, 400 / Math.max(vw, vh, 1));
+        const scale = Math.min(1, 720 / Math.max(vw, vh, 1));
         const tw = Math.max(1, Math.round(vw * scale));
         const th = Math.max(1, Math.round(vh * scale));
         const canvas = document.createElement('canvas');
@@ -178,7 +192,7 @@ async function extractVideoPoster(videoBlob: Blob): Promise<{
         const ctx = canvas.getContext('2d');
         if (!ctx) return finish({ ...emptyResult, width: vw, height: vh });
         ctx.drawImage(video, 0, 0, tw, th);
-        const thumbDataUrl = canvas.toDataURL('image/jpeg', 0.72);
+        const thumbDataUrl = canvas.toDataURL('image/jpeg', 0.85);
         canvas.toBlob(
           (b) =>
             finish({
@@ -188,12 +202,25 @@ async function extractVideoPoster(videoBlob: Blob): Promise<{
               height: vh
             }),
           'image/jpeg',
-          0.72
+          0.85
         );
       } catch {
         finish(emptyResult);
       }
     };
+
+    video.onloadedmetadata = () => {
+      try {
+        if (Number.isFinite(video.duration) && video.duration > 0.2) {
+          video.currentTime = 0.1;
+          return;
+        }
+      } catch {
+        // Fall through to loadeddata
+      }
+    };
+    video.onseeked = drawFrame;
+    video.onloadeddata = drawFrame;
 
     video.onerror = () => finish(emptyResult);
     video.src = url;
@@ -223,22 +250,41 @@ export async function processCapturedPhotoInBackground(originalBlob: Blob): Prom
     };
   }
 
-  // High-quality photos: preserve exact native aspect ratio up to 2048px at 0.92 JPEG quality
-  const { canvas: tier1Canvas, origWidth, origHeight } = await decodeToCanvas(originalBlob, 2048);
-  let tier1Blob = await canvasToBlob(tier1Canvas, 0.92);
-  if (tier1Blob.size > 4_800_000) {
-    tier1Blob = await canvasToBlob(tier1Canvas, 0.86);
+  // Original-quality photo passthrough:
+  // Preserve untouched original bytes (JPEG/PNG/WebP up to 11.5 MB) with ZERO re-encoding or downscaling.
+  // For HEIC/HEIF, convert once at 0.95 JPEG and passthrough directly (no second canvas re-encode).
+  const preparedBlob = isHeicBlob(originalBlob) ? await convertHeicOnce(originalBlob) : originalBlob;
+  let tier1Blob: Blob;
+  let origWidth = 1280;
+  let origHeight = 720;
+
+  if (isWebSafeOriginalImage(preparedBlob) && preparedBlob.size > 0 && preparedBlob.size <= MAX_ORIGINAL_PASSTHROUGH_BYTES) {
+    tier1Blob = preparedBlob;
+  } else {
+    const decoded = await decodeToCanvas(preparedBlob, 4096);
+    origWidth = decoded.origWidth;
+    origHeight = decoded.origHeight;
+    tier1Blob = await canvasToBlob(decoded.canvas, 0.92);
+    if (tier1Blob.size > MAX_ORIGINAL_PASSTHROUGH_BYTES) {
+      const smaller = await decodeToCanvas(preparedBlob, 3072);
+      tier1Blob = await canvasToBlob(smaller.canvas, 0.88);
+    }
   }
 
-  const { canvas: thumbCanvas, width: tw, height: th } = await decodeToCanvas(tier1Blob, 400);
+  const { canvas: thumbCanvas, width: tw, height: th, origWidth: thumbOrigW, origHeight: thumbOrigH } =
+    await decodeToCanvas(tier1Blob, 400);
+  if (thumbOrigW > 0 && thumbOrigH > 0) {
+    origWidth = thumbOrigW;
+    origHeight = thumbOrigH;
+  }
   const thumbCtx = thumbCanvas.getContext('2d');
   let blurScore = 150;
   if (thumbCtx) {
     const imgData = thumbCtx.getImageData(0, 0, tw, th);
     blurScore = Math.round(computeLaplacianVariance(imgData.data, tw, th) * 10) / 10;
   }
-  const thumbBlob = await canvasToBlob(thumbCanvas, 0.78);
-  const thumbDataUrl = thumbCanvas.toDataURL('image/jpeg', 0.72);
+  const thumbBlob = await canvasToBlob(thumbCanvas, 0.82);
+  const thumbDataUrl = thumbCanvas.toDataURL('image/jpeg', 0.78);
 
   return {
     tier1Blob,

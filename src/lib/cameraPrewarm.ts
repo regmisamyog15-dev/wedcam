@@ -37,8 +37,9 @@ export async function acquireFastCameraStream(facing: Facing): Promise<MediaStre
       audio: false,
       video: {
         facingMode: { ideal: facing },
-        width: { ideal: 1920 },
-        height: { ideal: 1080 }
+        width: { ideal: 3840 },
+        height: { ideal: 2160 },
+        frameRate: { ideal: 30, min: 24 }
       }
     });
   } catch {

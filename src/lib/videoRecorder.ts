@@ -5,7 +5,7 @@
 // - Releases extra microphone tracks immediately when recording stops so the OS mic dot turns off.
 
 export const MAX_VIDEO_RECORD_SECONDS = 60;
-export const MAX_VIDEO_RECORD_BYTES = 24 * 1024 * 1024;
+export const MAX_VIDEO_RECORD_BYTES = 44 * 1024 * 1024;
 
 export interface VideoMimeSelection {
   recorderMimeType: string;
@@ -33,6 +33,8 @@ const PREFERRED_MIME_CANDIDATES: Array<{
   recorderMimeType: string;
   uploadMimeType: 'video/mp4' | 'video/webm';
 }> = [
+  { recorderMimeType: 'video/mp4;codecs=avc1.640028,mp4a.40.2', uploadMimeType: 'video/mp4' },
+  { recorderMimeType: 'video/mp4;codecs=avc1.4D4028,mp4a.40.2', uploadMimeType: 'video/mp4' },
   { recorderMimeType: 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', uploadMimeType: 'video/mp4' },
   { recorderMimeType: 'video/mp4', uploadMimeType: 'video/mp4' },
   { recorderMimeType: 'video/webm;codecs=vp9,opus', uploadMimeType: 'video/webm' },
@@ -81,7 +83,7 @@ export function captureVideoPosterDataUrl(
   }
   const rawW = videoEl.videoWidth;
   const rawH = videoEl.videoHeight;
-  const scale = Math.min(1, 320 / Math.max(rawW, rawH));
+  const scale = Math.min(1, 720 / Math.max(rawW, rawH));
   const outW = Math.max(2, Math.round(rawW * scale));
   const outH = Math.max(2, Math.round(rawH * scale));
   const canvas = document.createElement('canvas');
@@ -97,7 +99,7 @@ export function captureVideoPosterDataUrl(
   ctx.drawImage(videoEl, 0, 0, outW, outH);
   ctx.restore();
   try {
-    return canvas.toDataURL('image/jpeg', 0.8);
+    return canvas.toDataURL('image/jpeg', 0.85);
   } catch {
     return '';
   }
@@ -131,13 +133,19 @@ export async function startLiveVideoRecording(params: {
     throw new Error('Camera video track is not active');
   }
 
-  // Acquire microphone audio if available; gracefully fall back to silent video if denied
+  // Acquire clean studio/music audio (disable VoIP call DSP that hollows out wedding music & applause)
   let extraAudioTracks: MediaStreamTrack[] = [];
   let hasAudio = false;
   if (navigator.mediaDevices?.getUserMedia) {
     try {
       const audioStream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true }
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
+          sampleRate: { ideal: 48000 },
+          channelCount: { ideal: 2 }
+        }
       });
       extraAudioTracks = audioStream.getAudioTracks();
       hasAudio = extraAudioTracks.length > 0;
@@ -149,9 +157,12 @@ export async function startLiveVideoRecording(params: {
 
   const combinedStream = new MediaStream([...videoTracks, ...extraAudioTracks]);
   const { recorderMimeType, uploadMimeType } = pickSupportedVideoMimeType();
+  const trackSettings = videoTracks[0]?.getSettings?.() || {};
+  const actualHeight = trackSettings.height || videoEl?.videoHeight || 1080;
+  const videoBitsPerSecond = actualHeight >= 1080 ? 5_500_000 : 3_500_000;
   const options: MediaRecorderOptions = {
-    videoBitsPerSecond: 2_500_000,
-    ...(hasAudio ? { audioBitsPerSecond: 128_000 } : {}),
+    videoBitsPerSecond,
+    ...(hasAudio ? { audioBitsPerSecond: 192_000 } : {}),
     ...(recorderMimeType ? { mimeType: recorderMimeType } : {})
   };
 
@@ -206,8 +217,8 @@ export async function startLiveVideoRecording(params: {
     return {
       blob,
       mimeType: finalMime,
-      width: videoEl?.videoWidth || 1280,
-      height: videoEl?.videoHeight || 720,
+      width: trackSettings.width || videoEl?.videoWidth || 1280,
+      height: trackSettings.height || videoEl?.videoHeight || 720,
       durationSeconds,
       thumbDataUrl: posterDataUrl || captureVideoPosterDataUrl(videoEl, mirrorX),
       hasAudio
@@ -272,7 +283,7 @@ export async function startLiveVideoRecording(params: {
     }
   }, maxSeconds * 1000);
 
-  recorder.start(500);
+  recorder.start(1000);
 
   return {
     stop: () => triggerStop(false),

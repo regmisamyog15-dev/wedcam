@@ -13,6 +13,7 @@ import {
   isClientPhotoDeleted
 } from './storage';
 import { getStoredSession } from './session';
+import { inferVideoMimeType, isVideoBlob } from './imageProcessor';
 
 type QueueListener = () => void;
 const listeners = new Set<QueueListener>();
@@ -59,14 +60,14 @@ async function uploadSingleTier1(eventId: string, rec: LocalPhotoRecord): Promis
   await saveLocalPhotoRecord({ ...rec, state: 'uploading' });
   notifyListeners();
 
-  const isVideo = Boolean(blob.type && blob.type.toLowerCase().startsWith('video/'));
+  const isVideo = isVideoBlob(blob);
 
   try {
     const res = await fetch(`/api/events/${eventId}/upload`, {
       method: 'POST',
       credentials: 'same-origin',
       headers: {
-        'Content-Type': blob.type || 'image/jpeg',
+        'Content-Type': isVideo ? inferVideoMimeType(blob) : blob.type || 'image/jpeg',
         'X-Guest-Token': token,
         'X-Client-Id': rec.clientId,
         'X-Uploader-Name': encodeURIComponent(rec.uploaderName || session?.displayName || 'Guest'),

@@ -22,7 +22,7 @@ export function computeAspectCrop(
   rawH: number,
   targetAspect?: number,
   digitalZoom = 1,
-  maxEdge = 1600
+  maxEdge = 4096
 ): AspectCropRect {
   const safeRawW = Math.max(2, rawW || 1280);
   const safeRawH = Math.max(2, rawH || 720);
@@ -82,6 +82,7 @@ export async function persistCameraShotInBackground(params: {
     uploaderName,
     instantThumbUrl,
     video,
+    stream,
     moment = 'Reception',
     filterId = 'natural',
     polaroidFrame = false,
@@ -100,47 +101,77 @@ export async function persistCameraShotInBackground(params: {
   let capturedH = video?.videoHeight || 720;
 
   if (!fullBlob) {
-    const rawW = video?.videoWidth || 1280;
-    const rawH = video?.videoHeight || 720;
-    const crop = computeAspectCrop(rawW, rawH, targetAspect, digitalZoom, 1600);
-    capturedW = crop.outW;
-    capturedH = crop.outH;
-
-    const fullCanvas = document.createElement('canvas');
-    fullCanvas.width = crop.outW;
-    fullCanvas.height = crop.outH;
-    const fCtx = fullCanvas.getContext('2d');
-    if (fCtx && video && video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
-      fCtx.drawImage(video, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, crop.outW, crop.outH);
-    } else if (fCtx) {
-      fCtx.fillStyle = '#262220';
-      fCtx.fillRect(0, 0, crop.outW, crop.outH);
-      fCtx.fillStyle = '#C97A63';
-      fCtx.arc(crop.outW / 2, crop.outH / 2, Math.min(crop.outW, crop.outH) / 4, 0, Math.PI * 2);
-      fCtx.fill();
+    // Prefer hardware full-sensor ImageCapture.takePhoto() when available for maximum megapixel crispness
+    let hardwareBitmap: ImageBitmap | null = null;
+    try {
+      const track = stream?.getVideoTracks?.()[0];
+      const ImageCaptureCtor =
+        typeof window !== 'undefined'
+          ? (window as unknown as { ImageCapture?: new (t: MediaStreamTrack) => { takePhoto: () => Promise<Blob> } })
+              .ImageCapture
+          : undefined;
+      if (track && track.readyState === 'live' && ImageCaptureCtor) {
+        const hwBlob = await new ImageCaptureCtor(track).takePhoto();
+        if (hwBlob && hwBlob.size > 0) {
+          if (!needsEffects && digitalZoom === 1 && !targetAspect) {
+            fullBlob = hwBlob;
+          } else {
+            hardwareBitmap = await createImageBitmap(hwBlob).catch(() => null);
+          }
+        }
+      }
+    } catch {
+      // Fall back smoothly to live <video> frame capture
     }
-    const finalCanvas = needsEffects
-      ? applyCanvasEffects(fullCanvas, {
-          filterId,
-          polaroidFrame,
-          captionText: `${moment} • ${uploaderName}`,
-          dogPoses,
-          mirrorX,
-          videoWidth: rawW,
-          videoHeight: rawH,
-          objectCover: Boolean(targetAspect),
-          capturedAt: new Date(capturedAt)
-        })
-      : fullCanvas;
-    capturedW = finalCanvas.width;
-    capturedH = finalCanvas.height;
-    fullBlob = await new Promise<Blob>((r) =>
-      finalCanvas.toBlob((b) => r(b || new Blob([], { type: 'image/jpeg' })), 'image/jpeg', 0.9)
-    );
+
+    if (!fullBlob) {
+      const rawW = hardwareBitmap?.width || video?.videoWidth || 1280;
+      const rawH = hardwareBitmap?.height || video?.videoHeight || 720;
+      const crop = computeAspectCrop(rawW, rawH, targetAspect, digitalZoom, 4096);
+      capturedW = crop.outW;
+      capturedH = crop.outH;
+
+      const fullCanvas = document.createElement('canvas');
+      fullCanvas.width = crop.outW;
+      fullCanvas.height = crop.outH;
+      const fCtx = fullCanvas.getContext('2d');
+      if (fCtx && hardwareBitmap) {
+        fCtx.drawImage(hardwareBitmap, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, crop.outW, crop.outH);
+        hardwareBitmap.close();
+      } else if (fCtx && video && video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
+        fCtx.drawImage(video, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, crop.outW, crop.outH);
+      } else if (fCtx) {
+        fCtx.fillStyle = '#262220';
+        fCtx.fillRect(0, 0, crop.outW, crop.outH);
+        fCtx.fillStyle = '#C97A63';
+        fCtx.arc(crop.outW / 2, crop.outH / 2, Math.min(crop.outW, crop.outH) / 4, 0, Math.PI * 2);
+        fCtx.fill();
+      }
+      const finalCanvas = needsEffects
+        ? applyCanvasEffects(fullCanvas, {
+            filterId,
+            polaroidFrame,
+            captionText: `${moment} • ${uploaderName}`,
+            dogPoses,
+            mirrorX,
+            videoWidth: rawW,
+            videoHeight: rawH,
+            objectCover: Boolean(targetAspect),
+            capturedAt: new Date(capturedAt)
+          })
+        : fullCanvas;
+      capturedW = finalCanvas.width;
+      capturedH = finalCanvas.height;
+      fullBlob = await new Promise<Blob>((r) =>
+        finalCanvas.toBlob((b) => r(b || new Blob([], { type: 'image/jpeg' })), 'image/jpeg', 0.95)
+      );
+    }
   }
 
   const isVideo = Boolean(fullBlob.type && fullBlob.type.toLowerCase().startsWith('video/'));
-  await writeBinaryFile(`orig_${clientId}`, fullBlob);
+  if (!isVideo) {
+    await writeBinaryFile(`orig_${clientId}`, fullBlob);
+  }
   const initialRec: LocalPhotoRecord = {
     clientId,
     eventId,
@@ -169,6 +200,7 @@ export async function persistCameraShotInBackground(params: {
     await saveLocalPhotoRecord({
       ...initialRec,
       state: 'queued',
+      hdState: isVideo || processed.tier1Blob === fullBlob ? 'done' : 'pending',
       width: processed.width || capturedW,
       height: processed.height || capturedH,
       blurScore: processed.blurScore,
@@ -198,7 +230,10 @@ export async function importGalleryFilesToQueue(
   for (const file of Array.from(files)) {
     const clientId = crypto.randomUUID();
     const capturedAt = new Date().toISOString();
-    await writeBinaryFile(`orig_${clientId}`, file);
+    const isVideo = Boolean(file.type && file.type.toLowerCase().startsWith('video/')) || /\.(mp4|mov|webm|m4v)$/i.test(file.name || '');
+    if (!isVideo) {
+      await writeBinaryFile(`orig_${clientId}`, file);
+    }
     const processed = await processCapturedPhotoInBackground(file);
     await writeBinaryFile(`tier1_${clientId}`, processed.tier1Blob);
     await writeBinaryFile(`thumb_${clientId}`, processed.thumbBlob);
@@ -209,7 +244,7 @@ export async function importGalleryFilesToQueue(
       uploaderName,
       source: 'gallery',
       state: 'queued',
-      hdState: 'pending',
+      hdState: isVideo || processed.tier1Blob === file ? 'done' : 'pending',
       width: processed.width,
       height: processed.height,
       blurScore: processed.blurScore,

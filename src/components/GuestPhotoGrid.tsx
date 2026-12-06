@@ -80,7 +80,7 @@ export const GuestPhotoGrid: React.FC<{
             {isVideo ? (
               <>
                 <video
-                  src={primaryUrl}
+                  src={fallbackThumb ? primaryUrl : `${primaryUrl}#t=0.001`}
                   poster={fallbackThumb || undefined}
                   muted
                   playsInline

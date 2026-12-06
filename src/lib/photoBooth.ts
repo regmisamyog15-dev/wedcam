@@ -54,11 +54,11 @@ export async function capturePhotoBoothStrip(
       ? opts.targetAspect
       : fallbackAspect;
 
-  const frameW = 660;
-  const frameH = Math.max(320, Math.min(1100, Math.round(frameW / frameAspect)));
-  const pad = 36;
-  const gap = 22;
-  const footerH = 144;
+  const frameW = 1080;
+  const frameH = Math.max(520, Math.min(1620, Math.round(frameW / frameAspect)));
+  const pad = 54;
+  const gap = 32;
+  const footerH = 216;
   const stripW = frameW + pad * 2;
   const stripH = pad + 4 * frameH + 3 * gap + footerH;
 
@@ -154,7 +154,7 @@ export async function capturePhotoBoothStrip(
   ctx.fillText(`WEDCAM PHOTO BOOTH  ·  ${formatPrintDate(new Date())}`, stripW / 2, footerCenterY + 24);
 
   const blob = await new Promise<Blob>((r) =>
-    stripCanvas.toBlob((b) => r(b || new Blob([], { type: 'image/jpeg' })), 'image/jpeg', 0.92)
+    stripCanvas.toBlob((b) => r(b || new Blob([], { type: 'image/jpeg' })), 'image/jpeg', 0.95)
   );
   const thumbDataUrl = stripCanvas.toDataURL('image/jpeg', 0.55);
   return { blob, thumbDataUrl };
