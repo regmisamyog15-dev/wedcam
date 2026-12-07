@@ -174,6 +174,77 @@ button { font: inherit; color: inherit; }
 .btn-sm { min-height: 36px; padding: 0 15px; font-size: 13px; }
 .btn-block { width: 100%; }
 
+@media (max-width: 640px) {
+  .container { padding: 0 18px; }
+  .section { padding: 48px 0; }
+  .section-head { margin-bottom: 26px; }
+  .section-title { font-size: clamp(1.5rem, 6.8vw, 1.95rem); line-height: 1.15; }
+  .section-lead { font-size: 14.5px; line-height: 1.5; }
+
+  .hero { padding: 26px 0 28px; }
+  .hero-grid { gap: 26px; }
+  .eyebrow, .kicker { font-size: 11px; margin-bottom: 8px; }
+  .hero-title { font-size: clamp(1.85rem, 8.2vw, 2.35rem); line-height: 1.1; margin-bottom: 12px; }
+  .hero-sub { font-size: 14.5px; line-height: 1.5; margin-bottom: 18px; }
+  .hero-cta { flex-direction: column; gap: 10px; }
+  .hero-cta .btn { width: 100%; min-height: 46px; font-size: 14.5px; }
+  .hero-checks { margin-top: 14px; gap: 6px 14px; font-size: 12.5px; }
+  .hero-stage { padding-bottom: 10px; }
+  .stage-wall { padding: 10px; border-radius: 18px; }
+  .stage-phone { width: 142px; margin: -76px 8px 0 auto; padding: 6px; border-radius: 18px; }
+  .stage-phone-top, .stage-phone-foot { font-size: 9.5px; }
+  .occasion-strip { margin-top: 24px; padding-top: 16px; gap: 8px; }
+  .occasion-list { gap: 6px; }
+  .occasion-list span { font-size: 12px; padding: 4px 10px; }
+
+  .steps-grid { gap: 14px; }
+  .step-body { padding: 16px; }
+  .step-body h3 { font-size: 16px; margin-bottom: 4px; }
+  .step-body p { font-size: 13.5px; line-height: 1.45; }
+
+  .showcase-stack { margin-top: 32px; gap: 32px; }
+  .showcase-row { gap: 18px; }
+  .showcase-visual { min-height: 220px; padding: 8px 4px; transform: scale(0.86); transform-origin: center; }
+  .float-tag { display: none; }
+  .showcase-title { font-size: 1.35rem; margin-bottom: 8px; }
+  .showcase-desc { font-size: 14px; margin-bottom: 12px; }
+  .showcase-checks { font-size: 13.5px; gap: 6px; margin-bottom: 16px; }
+
+  .moments-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .moment-tall, .moment-wide { grid-column: span 2; }
+  .moment-item figcaption { font-size: 12px; padding: 8px 10px; }
+
+  .feature-list { gap: 10px; }
+  .feature-row { padding: 14px 16px; }
+  .feature-row h3 { font-size: 15px; margin-bottom: 4px; }
+  .feature-row p { font-size: 13.5px; line-height: 1.45; }
+
+  .compare-grid { gap: 14px; }
+  .compare-card { padding: 20px 16px; }
+  .compare-list { font-size: 13.5px; gap: 9px; padding-top: 14px; }
+  .compare-cta { flex-direction: column; margin-top: 16px; }
+  .compare-cta .btn { width: 100%; }
+
+  .pricing-grid { gap: 16px; }
+  .price-featured { order: -1; }
+  .price-card { padding: 24px 18px 20px; }
+  .price-top h3 { font-size: 18px; }
+  .price-desc { font-size: 13px; margin-bottom: 14px; }
+  .price-amount { font-size: 32px; }
+  .price-unit { font-size: 12px; margin-bottom: 14px; }
+  .price-features { font-size: 13.5px; gap: 8px; margin-bottom: 18px; padding-top: 14px; }
+  .pricing-trust-strip { padding: 16px; gap: 10px; }
+  .pricing-trust-actions { width: 100%; flex-direction: column; }
+  .pricing-trust-actions .btn { width: 100%; }
+
+  .faq-item { padding: 14px 0; }
+  .faq-item summary { font-size: 14.5px; }
+  .faq-item p { font-size: 13.5px; }
+  .cta-inner { gap: 18px; }
+  .cta-title { font-size: 1.5rem; }
+  .cta-sub { font-size: 14px; }
+}
+
 @media (max-width: 480px) {
   .brand { font-size: 15.5px; }
   .header-actions, .nav-actions { gap: 6px; }
