@@ -3,130 +3,145 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>GuestCam — Collect every photo your guests take</title>
-  <meta name="description" content="No-app QR event camera and live shared album for weddings, birthdays, and celebrations across Nepal. Guests scan, shoot, and share in seconds.">
-  <meta property="og:title" content="GuestCam — Collect every photo your guests take">
-  <meta property="og:description" content="One QR code. Every guest's photos in a live shared album. No app, no login, works offline.">
+  <title>GuestCam Nepal — Collect every photo &amp; video your guests take</title>
+  <meta name="description" content="No-app QR event camera and live shared album for weddings, birthdays, and celebrations across Nepal. Guests scan, shoot, and share in seconds — even offline.">
+  <meta property="og:title" content="GuestCam Nepal — Collect every photo &amp; video your guests take">
+  <meta property="og:description" content="One QR code. Every guest's photos &amp; 60s videos in a live shared album. No app, no login, works offline.">
   <meta property="og:type" content="website">
-  <meta property="og:image" content="./media/hero-wedding.jpg">
+  <meta property="og:image" content="./media/nepal-wedding-hero-qr.jpg">
   <meta name="theme-color" content="#FFFFFF">
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css">
   <script src="./app.js" defer></script>
 </head>
 <body>
   <header class="site-header">
     <div class="container header-inner">
-      <a class="brand" href="./index.html" aria-label="GuestCam home">
+      <a class="brand" href="./index.html" aria-label="GuestCam Nepal home">
         <img class="brand-mark" src="./favicon.svg" alt="" width="26" height="26">
         <span>GuestCam</span>
         <span class="brand-region">Nepal</span>
       </a>
 
       <nav class="nav-links" aria-label="Primary navigation">
-        <a href="#how" data-i18n="nav_how">How it works</a>
-        <a href="#moments" data-i18n="nav_gallery">Moments</a>
-        <a href="#features" data-i18n="nav_features">Features</a>
-        <a href="#pricing" data-i18n="nav_pricing">Pricing</a>
-        <a href="#faq" data-i18n="nav_faq">FAQ</a>
+        <a href="./index.html" data-nav="index.html" data-i18n="nav_home">Home</a>
+        <a href="./why-us.html" data-nav="why-us.html" data-i18n="nav_why">Why Us</a>
+        <a href="./features.html" data-nav="features.html" data-i18n="nav_features">Features</a>
+        <a href="./gallery.html" data-nav="gallery.html" data-i18n="nav_gallery">Moments</a>
+        <a href="./pricing.html" data-nav="pricing.html" data-i18n="nav_pricing">Pricing</a>
+        <a href="./faq.html" data-nav="faq.html" data-i18n="nav_faq">FAQ</a>
       </nav>
 
       <div class="header-actions">
-        <button type="button" class="pill-toggle" data-theme-toggle aria-label="Toggle dark or light theme" title="Toggle theme">
+        <button type="button" class="pill-toggle pill-toggle-icon" data-theme-toggle aria-label="Toggle dark or light theme" title="Toggle theme">
           <span aria-hidden="true">◐</span>
         </button>
         <button type="button" class="pill-toggle" data-lang-toggle data-i18n="lang_btn">नेपाली</button>
-        <a class="btn btn-primary btn-sm" href="./demo.html" data-i18n="nav_try">Try camera</a>
+        <a class="btn btn-primary btn-sm header-cta" href="./demo.html" data-i18n="nav_try">Try Camera</a>
+        <button type="button" class="menu-toggle" data-menu-toggle aria-expanded="false" aria-controls="mobile-drawer" aria-label="Open menu">
+          <svg class="icon-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+          <svg class="icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+        </button>
       </div>
     </div>
   </header>
 
+  <div id="mobile-drawer" class="mobile-drawer" hidden>
+    <div class="mobile-drawer-sheet">
+      <nav class="mobile-nav-list" aria-label="Mobile navigation">
+        <a href="./index.html" data-nav="index.html" data-i18n="nav_home">Home</a>
+        <a href="./why-us.html" data-nav="why-us.html" data-i18n="nav_why">Why Us</a>
+        <a href="./features.html" data-nav="features.html" data-i18n="nav_features">Features</a>
+        <a href="./gallery.html" data-nav="gallery.html" data-i18n="nav_gallery">Moments</a>
+        <a href="./pricing.html" data-nav="pricing.html" data-i18n="nav_pricing">Pricing</a>
+        <a href="./faq.html" data-nav="faq.html" data-i18n="nav_faq">FAQ</a>
+      </nav>
+      <div class="mobile-drawer-actions">
+        <a class="btn btn-primary btn-block" href="./demo.html" data-i18n="hero_cta_demo">Try Live Camera</a>
+        <a class="btn btn-outline btn-block" href="https://www.instagram.com/guestcam_nepal/" target="_blank" rel="noopener noreferrer" data-i18n="hero_cta_contact">Book on Instagram</a>
+      </div>
+    </div>
+  </div>
+
   <main>
-    <!-- Hero: Kululu-inspired clean split layout -->
+    <!-- Hero -->
     <section class="hero">
       <div class="container hero-grid">
         <div class="hero-copy">
-          <p class="eyebrow" data-i18n="hero_eyebrow">For weddings, birthdays &amp; celebrations in Nepal</p>
+          <p class="eyebrow" data-i18n="hero_eyebrow">For weddings &amp; celebrations across Nepal</p>
           <h1 class="hero-title" data-i18n="hero_title">Collect every photo &amp; video your guests take.</h1>
           <p class="hero-sub" data-i18n="hero_subtitle">
-            One QR code on every table. Guests scan, shoot HD photos &amp; 60s videos — even offline — straight into your private live album.
+            One QR code on every table. Guests scan and shoot HD photos &amp; 60s videos straight into your private live album.
           </p>
 
           <div class="hero-cta">
-            <a class="btn btn-primary" href="./demo.html" data-i18n="hero_cta_demo">Try the live camera</a>
-            <a class="btn btn-outline" href="https://www.instagram.com/guestcam_nepal/" target="_blank" rel="noopener noreferrer" data-i18n="hero_cta_contact">Book on Instagram</a>
+            <a class="btn btn-primary" href="./demo.html" data-i18n="hero_cta_demo">Try Live Camera</a>
+            <a class="btn btn-outline" href="./pricing.html" data-i18n="hero_cta_pricing">See Pricing</a>
           </div>
 
           <ul class="hero-checks" aria-label="Key highlights">
             <li data-i18n="hero_bullet_1">No app or login</li>
-            <li data-i18n="hero_bullet_2">HD photos &amp; videos</li>
+            <li data-i18n="hero_bullet_2">HD photos &amp; 60s video</li>
             <li data-i18n="hero_bullet_3">Works offline</li>
           </ul>
         </div>
 
-        <div class="hero-stage" aria-label="Live album and mobile camera preview">
-          <div class="stage-wall">
-            <div class="stage-wall-bar">
-              <span class="stage-dot"></span>
-              <span class="stage-wall-title" data-i18n="hero_card_label">Live Event Wall</span>
-              <span class="stage-wall-count">142 photos</span>
-            </div>
-            <div class="stage-wall-grid">
-              <img src="./media/friends-champagne.jpg" alt="Friends raising a toast at a reception" width="480" height="360">
-              <img src="./media/guests-toast.jpg" alt="Guests celebrating together at dinner" width="480" height="360">
-              <img src="./media/reception-dance.jpg" alt="Couple dancing under warm reception lights" width="480" height="360">
-              <img src="./media/couple-outdoor.jpg" alt="Newlyweds smiling outdoors" width="480" height="360">
+        <div class="hero-stage" aria-label="Live album preview">
+          <div class="hero-photo-frame">
+            <img src="./media/nepal-wedding-hero-qr.jpg" alt="Nepali wedding guest smiling while scanning a tabletop QR stand under fairy lights" width="1200" height="669">
+            <div class="hero-floating-badge">
+              <span class="live-dot" aria-hidden="true"></span>
+              <span data-i18n="hero_card_label">Live Event Album · 142 photos</span>
             </div>
           </div>
 
-          <div class="stage-phone">
-            <div class="stage-phone-top">
-              <span>GuestCam</span>
-              <span class="live-pill" data-i18n="hero_card_badge">Live</span>
+          <div class="hero-album-card">
+            <div class="hero-album-thumbs">
+              <img src="./media/friends-champagne.jpg" alt="" width="76" height="76">
+              <img src="./media/newlyweds-hands.jpg" alt="" width="76" height="76">
+              <img src="./media/reception-dance.jpg" alt="" width="76" height="76">
             </div>
-            <img class="stage-phone-img" src="./media/hero-wedding.jpg" alt="Wedding celebration captured by a guest on their phone" width="420" height="540">
-            <div class="stage-phone-foot">
-              <span data-i18n="hero_card_title">Uploaded by Sita · just now</span>
+            <div class="hero-album-meta">
+              <strong data-i18n="hero_card_title">Uploaded by Sita · just now</strong>
+              <span data-i18n="hero_card_sub">Original HD · Private album</span>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Use-case strip -->
       <div class="container">
         <div class="occasion-strip" aria-label="Works for every celebration">
-          <span class="occasion-label" data-i18n="occ_label">Works for</span>
+          <span class="occasion-label" data-i18n="occ_label">Made for</span>
           <div class="occasion-list">
             <span data-i18n="occ_1">Weddings</span>
             <span data-i18n="occ_2">Engagements</span>
             <span data-i18n="occ_3">Birthdays</span>
             <span data-i18n="occ_4">Anniversaries</span>
             <span data-i18n="occ_5">Graduations</span>
-            <span data-i18n="occ_6">Corporate Parties</span>
+            <span data-i18n="occ_6">Corporate</span>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- How it works: 3 crisp steps -->
-    <section id="how" class="section section-alt">
+    <!-- 3 Visual How-It-Works Cards -->
+    <section class="section section-soft">
       <div class="container">
         <div class="section-head">
           <p class="kicker" data-i18n="how_kicker">How it works</p>
-          <h2 class="section-title" data-i18n="how_title">Zero setup for guests. Complete control for you.</h2>
-          <p class="section-lead" data-i18n="how_lead">We print or send your custom QR cards. Put them on tables, the entrance, or the stage screen.</p>
+          <h2 class="section-title" data-i18n="how_title">Scan, shoot, and relive — in 3 steps.</h2>
         </div>
 
         <div class="steps-grid">
           <article class="step-card">
             <div class="step-media">
-              <img src="./media/step-1-scan-qr.jpg" alt="Wedding guest scanning a tabletop QR code card with their phone" loading="lazy" width="600" height="338">
+              <img src="./media/step-1-scan-qr.jpg" alt="Guest scanning tabletop QR card with smartphone" loading="lazy" width="600" height="375">
+              <span class="step-num-pill">01</span>
             </div>
             <div class="step-body">
-              <span class="step-num">01</span>
               <h3 data-i18n="step_1_t">Scan the table QR</h3>
               <p data-i18n="step_1_d">Opens in Safari or Chrome in 2 seconds — no app, no login.</p>
             </div>
@@ -134,358 +149,132 @@
 
           <article class="step-card">
             <div class="step-media">
-              <img src="./media/step-2-shoot-browser.jpg" alt="Guest snapping a candid photo of friends and couple in their phone browser" loading="lazy" width="600" height="338">
+              <img src="./media/step-2-shoot-browser.jpg" alt="Guest capturing candid moment in phone browser" loading="lazy" width="600" height="375">
+              <span class="step-num-pill">02</span>
             </div>
             <div class="step-body">
-              <span class="step-num">02</span>
               <h3 data-i18n="step_2_t">Shoot — even offline</h3>
-              <p data-i18n="step_2_d">Original HD photos, 60s video &amp; 4-strip booth. Auto-syncs when signal returns.</p>
+              <p data-i18n="step_2_d">HD photos, 60s video &amp; 4-strip booth auto-sync when signal returns.</p>
             </div>
           </article>
 
           <article class="step-card">
             <div class="step-media">
-              <img src="./media/step-3-live-album.jpg" alt="Guests enjoying the live wedding photo wall on a reception projector screen" loading="lazy" width="600" height="338">
+              <img src="./media/step-3-live-album.jpg" alt="Guests enjoying live wedding projector wall" loading="lazy" width="600" height="375">
+              <span class="step-num-pill">03</span>
             </div>
             <div class="step-body">
-              <span class="step-num">03</span>
               <h3 data-i18n="step_3_t">Watch live &amp; keep forever</h3>
-              <p data-i18n="step_3_d">Stream live on the hall screen, curate in Host Studio, or download a 1-click ZIP.</p>
+              <p data-i18n="step_3_d">Stream on the hall screen, curate in Host Studio, or download 1-click ZIP.</p>
             </div>
           </article>
-        </div>
-
-        <!-- Kululu-style Alternating Product Mockups -->
-        <div class="showcase-stack">
-          <div class="showcase-row">
-            <div class="showcase-visual">
-              <div class="qr-sign-frame" aria-hidden="true">
-                <p class="qr-sign-script">Welcome</p>
-                <p class="qr-sign-sub">TO THE CELEBRATION OF</p>
-                <p class="qr-sign-names">AARAV &amp; MAYA</p>
-                <p class="qr-sign-scan">SCAN TO SHARE YOUR PHOTOS WITH US</p>
-              </div>
-              <div class="mini-phone mini-phone-qr" aria-hidden="true">
-                <div class="mini-phone-notch"></div>
-                <div class="mini-qr-pill">guestcam.pages.dev</div>
-                <svg class="mini-qr-svg" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <rect x="4" y="4" width="18" height="18" rx="3" stroke="#151413" stroke-width="4"/>
-                  <rect x="10" y="10" width="6" height="6" fill="#151413"/>
-                  <rect x="42" y="4" width="18" height="18" rx="3" stroke="#151413" stroke-width="4"/>
-                  <rect x="48" y="10" width="6" height="6" fill="#151413"/>
-                  <rect x="4" y="42" width="18" height="18" rx="3" stroke="#151413" stroke-width="4"/>
-                  <rect x="10" y="48" width="6" height="6" fill="#151413"/>
-                  <rect x="28" y="8" width="6" height="6" fill="#151413"/>
-                  <rect x="28" y="20" width="6" height="6" fill="#151413"/>
-                  <rect x="28" y="30" width="8" height="8" fill="#C85A3A"/>
-                  <rect x="8" y="28" width="6" height="6" fill="#151413"/>
-                  <rect x="42" y="28" width="6" height="6" fill="#151413"/>
-                  <rect x="52" y="36" width="6" height="6" fill="#151413"/>
-                  <rect x="36" y="46" width="8" height="8" fill="#151413"/>
-                  <rect x="48" y="50" width="8" height="8" fill="#151413"/>
-                </svg>
-                <div class="mini-cam-bar"><span>VIDEO</span><strong>PHOTO</strong><span>BOOTH</span></div>
-              </div>
-            </div>
-
-            <div class="showcase-copy">
-              <div class="step-badge-row"><span class="step-dot-num">1</span><span class="step-dot-label">Share it with your guests</span></div>
-              <h3 class="showcase-title">One QR card on every table. Zero apps to install.</h3>
-              <p class="showcase-desc">Guests scan your custom QR code with their normal phone camera or tap your private link—before, during, and after your celebration.</p>
-              <ul class="showcase-checks">
-                <li>Share as a QR code on printed table cards &amp; welcome signs</li>
-                <li>Share as a link on WhatsApp, Instagram, or SMS</li>
-                <li>No app downloads. No sign-ups or passwords.</li>
-              </ul>
-            </div>
-          </div>
-
-          <div class="showcase-row showcase-row-flip">
-            <div class="showcase-visual">
-              <span class="float-tag float-tl">📸 Candid Photos</span>
-              <span class="float-tag float-tr">🎉 Celebrations</span>
-              <span class="float-tag float-bl">❤️ Love</span>
-              <span class="float-tag float-br">💌 Blessings</span>
-              <div class="mini-phone mini-phone-album" aria-hidden="true">
-                <div class="mini-phone-cover">
-                  <img src="./media/newlyweds-hands.jpg" alt="" loading="lazy">
-                  <div class="mini-phone-cover-overlay">
-                    <strong>Aarav &amp; Maya</strong>
-                    <span class="mini-upload-btn">Take &amp; Upload Photos</span>
-                  </div>
-                </div>
-                <div class="mini-album-grid">
-                  <img src="./media/friends-champagne.jpg" alt="" loading="lazy">
-                  <img src="./media/guests-toast.jpg" alt="" loading="lazy">
-                  <img src="./media/reception-dance.jpg" alt="" loading="lazy">
-                  <img src="./media/couple-outdoor.jpg" alt="" loading="lazy">
-                  <img src="./media/dance-outdoor.jpg" alt="" loading="lazy">
-                  <img src="./media/hero-wedding.jpg" alt="" loading="lazy">
-                </div>
-              </div>
-            </div>
-
-            <div class="showcase-copy">
-              <div class="step-badge-row"><span class="step-dot-num">2</span><span class="step-dot-label">Enjoy every captured moment</span></div>
-              <h3 class="showcase-title">Every candid shot in one private digital album.</h3>
-              <p class="showcase-desc">Watch photos roll in live during the reception, browse them in a TikTok-style reel, and download your entire collection in one click.</p>
-              <ul class="showcase-checks">
-                <li>Every moment organized by ceremony &amp; guest</li>
-                <li>Download everything as a ZIP folder in one click</li>
-              </ul>
-              <a class="btn btn-primary" href="./demo.html">Try the live camera</a>
-            </div>
-          </div>
         </div>
       </div>
     </section>
 
-    <!-- Real moments: Photos + muted autoplay videos -->
-    <section id="moments" class="section">
+    <!-- Explore GuestCam Multi-Page Hub -->
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <p class="kicker" data-i18n="hub_kicker">Explore GuestCam</p>
+          <h2 class="section-title" data-i18n="hub_title">Jump straight to what you need.</h2>
+        </div>
+
+        <div class="hub-grid">
+          <a class="hub-card hub-card-featured" href="./why-us.html">
+            <div>
+              <span class="hub-tag" data-i18n="nav_why">Why Us</span>
+              <h3 data-i18n="hub_why_t">Why Nepal couples switch</h3>
+              <p data-i18n="hub_why_d">Compare WhatsApp &amp; Drive links vs GuestCam’s offline-proof HD albums.</p>
+            </div>
+            <span class="hub-link-row" data-i18n="hub_why_cta">Compare now →</span>
+          </a>
+
+          <a class="hub-card" href="./features.html">
+            <div>
+              <span class="hub-tag" data-i18n="nav_features">Features</span>
+              <h3 data-i18n="hub_feat_t">Booth, Live Wall &amp; Private Vault</h3>
+              <p data-i18n="hub_feat_d">4-strip booth, 60s video, reception projector wall, and 10 GB couple cloud.</p>
+            </div>
+            <span class="hub-link-row" data-i18n="hub_feat_cta">See all features →</span>
+          </a>
+
+          <a class="hub-card" href="./gallery.html">
+            <div>
+              <span class="hub-tag" data-i18n="nav_gallery">Moments</span>
+              <h3 data-i18n="hub_gal_t">Real celebration candids</h3>
+              <p data-i18n="hub_gal_d">Browse live clips, mandap close-ups, and dance-floor highlights.</p>
+            </div>
+            <span class="hub-link-row" data-i18n="hub_gal_cta">View gallery →</span>
+          </a>
+
+          <a class="hub-card hub-card-span2 hub-card-featured" href="./pricing.html">
+            <div>
+              <span class="hub-tag" data-i18n="nav_pricing">Pricing</span>
+              <h3 data-i18n="hub_price_t">Honest Nepal Pricing — Starting NPR 2,499</h3>
+              <p data-i18n="hub_price_d">Flat fee, unlimited guests. Bundle 2 wedding days + lifelong site &amp; 10 GB cloud for NPR 4,999.</p>
+            </div>
+            <span class="hub-link-row" data-i18n="hub_price_cta">View plans &amp; save NPR 999 →</span>
+          </a>
+
+          <a class="hub-card" href="./faq.html">
+            <div>
+              <span class="hub-tag" data-i18n="nav_faq">FAQ</span>
+              <h3 data-i18n="hub_faq_t">Quick answers</h3>
+              <p data-i18n="hub_faq_d">Weak Wi-Fi, privacy, ZIP downloads, and 2-minute Instagram booking.</p>
+            </div>
+            <span class="hub-link-row" data-i18n="hub_faq_cta">Read FAQ →</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Mini Moments Strip -->
+    <section class="section section-soft">
       <div class="container">
         <div class="section-head split-head">
           <div>
             <p class="kicker" data-i18n="gal_kicker">Real moments</p>
-            <h2 class="section-title" data-i18n="gal_title">The candid shots your photographer can’t be everywhere for.</h2>
+            <h2 class="section-title" data-i18n="gal_home_title">Candid shots from every table.</h2>
           </div>
-          <a class="btn btn-outline" href="./demo.html" data-i18n="gal_try_btn">Test the camera yourself</a>
+          <a class="btn btn-outline btn-sm" href="./gallery.html" data-i18n="gal_see_all">See all moments →</a>
         </div>
 
-        <div class="moments-grid">
-          <figure class="moment-item moment-tall">
+        <div class="mini-moments-grid">
+          <figure class="moment-card moment-card-wide">
             <video src="./media/celebration-sparklers.mp4" poster="./media/hero-wedding.jpg" autoplay muted loop playsinline preload="metadata"></video>
-            <figcaption data-i18n="gal_cap_1">Sparkler exit · captured from the crowd</figcaption>
+            <span class="moment-badge" data-i18n="gal_tag_clip">Live Clip</span>
+            <figcaption data-i18n="gal_cap_1">Sparkler exit · from the crowd</figcaption>
           </figure>
 
-          <figure class="moment-item">
-            <img src="./media/newlyweds-hands.jpg" alt="Newlyweds adorned with flower garlands holding hands" loading="lazy" width="600" height="420">
-            <figcaption data-i18n="gal_cap_2">Close-ups from family at the mandap</figcaption>
+          <figure class="moment-card">
+            <img src="./media/nepal-couple-candids.jpg" alt="Smiling Nepali bride and groom with marigold garlands" loading="lazy" width="600" height="450">
+            <figcaption data-i18n="gal_cap_couple">Golden-hour marigold candids</figcaption>
           </figure>
 
-          <figure class="moment-item">
-            <img src="./media/dance-outdoor.jpg" alt="Guests dancing outdoors during celebration" loading="lazy" width="600" height="420">
-            <figcaption data-i18n="gal_cap_3">Dance floor energy</figcaption>
+          <figure class="moment-card">
+            <img src="./media/reception-dance.jpg" alt="Couple and guests dancing under warm reception lights" loading="lazy" width="600" height="450">
+            <figcaption data-i18n="gal_cap_2">Mandap &amp; dance-floor candids</figcaption>
           </figure>
 
-          <figure class="moment-item moment-wide">
+          <figure class="moment-card moment-card-wide">
             <video src="./media/celebration-toast.mp4" poster="./media/friends-champagne.jpg" autoplay muted loop playsinline preload="metadata"></video>
-            <figcaption data-i18n="gal_cap_4">Table toasts &amp; behind-the-scenes clips</figcaption>
+            <span class="moment-badge" data-i18n="gal_tag_clip">Live Clip</span>
+            <figcaption data-i18n="gal_cap_4">Table toasts &amp; reception cheer</figcaption>
           </figure>
         </div>
       </div>
     </section>
 
-    <!-- Features built for Nepal -->
-    <section id="features" class="section section-alt">
-      <div class="container">
-        <div class="section-head">
-          <p class="kicker" data-i18n="feat_kicker">Built for real Nepali events</p>
-          <h2 class="section-title" data-i18n="feat_title">Designed so guests of every generation succeed on the first tap.</h2>
-        </div>
-
-        <div class="feature-list">
-          <div class="feature-row">
-            <h3 data-i18n="why_3_t">100% Offline Banquet Sync</h3>
-            <p data-i18n="why_3_d">No hall Wi-Fi? Shots save on the guest’s phone and auto-upload once signal returns.</p>
-          </div>
-          <div class="feature-row">
-            <h3 data-i18n="why_2_t">Nepali &amp; English Voice Guide</h3>
-            <p data-i18n="why_2_d">One-tap guest badges and natural Nepali voice prompts make it effortless for elders.</p>
-          </div>
-          <div class="feature-row">
-            <h3 data-i18n="feat_1_t">60s HD Video, Photo Booth &amp; Filters</h3>
-            <p data-i18n="feat_1_d">4-strip countdown booth, Flash Drag glow, vintage film &amp; crisp 60s video in-browser.</p>
-          </div>
-          <div class="feature-row">
-            <h3 data-i18n="why_4_t">Private Host Studio &amp; 3rd Vault Album</h3>
-            <p data-i18n="why_4_d">Custom tags, 1-click ZIP export, plus your couple-only Private Vault with 10 GB cloud.</p>
-          </div>
-          <div class="feature-row">
-            <h3 data-i18n="why_6_t">Live Reception Projector Wall</h3>
-            <p data-i18n="why_6_d">Open one link on any venue TV or projector to stream approved candids live.</p>
-          </div>
-          <div class="feature-row">
-            <h3 data-i18n="why_5_t">TikTok Reel &amp; Blessings Book</h3>
-            <p data-i18n="why_5_d">Vertical swipe reel, double-tap likes, and Wedding Blessings or Party Letters.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Why couples switch to GuestCam: Honest Side-by-Side Comparison -->
-    <section id="switch" class="section compare-section">
-      <div class="container">
-        <div class="section-head center-head">
-          <p class="kicker" data-i18n="cmp_kicker">Why couples switch to GuestCam</p>
-          <h2 class="section-title" data-i18n="cmp_title">Stop chasing 200 friends for blurry forwarded photos.</h2>
-          <p class="section-lead" data-i18n="cmp_lead">Your photographer captures the stage. GuestCam captures the table laughs, baraat energy, and late-night hugs — without the post-wedding headache.</p>
-        </div>
-
-        <div class="compare-grid" data-testid="compare-switch-grid">
-          <article class="compare-card compare-old">
-            <div class="compare-head">
-              <span class="compare-pill compare-pill-muted" data-i18n="cmp_old_badge">The usual headache</span>
-              <h3 data-i18n="cmp_old_title">WhatsApp groups &amp; Drive links</h3>
-            </div>
-            <ul class="compare-list compare-list-old">
-              <li data-i18n="cmp_old_1">Chasing 200 friends for weeks — and still missing half the photos</li>
-              <li data-i18n="cmp_old_2">WhatsApp &amp; Messenger crush your photos and videos into blurry, compressed copies</li>
-              <li data-i18n="cmp_old_3">Drive folders force Google logins, so elders and busy relatives simply give up</li>
-              <li data-i18n="cmp_old_4">Weak banquet hall Wi-Fi fails uploads mid-party and moments stay trapped on phones</li>
-              <li data-i18n="cmp_old_5">Waiting 4–8 weeks just to relive a single candid from your own reception</li>
-            </ul>
-          </article>
-
-          <article class="compare-card compare-new">
-            <div class="compare-head">
-              <span class="compare-pill compare-pill-accent" data-i18n="cmp_new_badge">With GuestCam Nepal</span>
-              <h3 data-i18n="cmp_new_title">Every photo &amp; video, ready tonight</h3>
-            </div>
-            <ul class="compare-list compare-list-new">
-              <li data-i18n="cmp_new_1">Original-quality HD photos &amp; crisp videos saved straight into one private album</li>
-              <li data-i18n="cmp_new_2">Works offline inside crowded party palaces — auto-uploads the moment signal returns</li>
-              <li data-i18n="cmp_new_3">Scan once, tap once — zero app download, zero login, friendly for every generation</li>
-              <li data-i18n="cmp_new_4">Watch candids glow on the reception screen tonight &amp; wake up to 1,000+ memories tomorrow</li>
-              <li data-i18n="cmp_new_5">Keep a lifelong personal site with 10 GB private cloud storage — save your phone storage with zero need to download heavy files every time</li>
-            </ul>
-            <div class="compare-cta">
-              <a class="btn btn-primary" href="https://www.instagram.com/guestcam_nepal/" target="_blank" rel="noopener noreferrer" data-i18n="cmp_cta_book">Reserve on @guestcam_nepal</a>
-              <a class="btn btn-outline" href="./demo.html" data-i18n="cmp_cta_demo">Try live camera</a>
-            </div>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- Transparent Nepal Pair & Value Pricing -->
-    <section id="pricing" class="section section-alt">
-      <div class="container">
-        <div class="section-head center-head">
-          <p class="kicker" data-i18n="price_kicker">Honest Nepal Pricing · Pair &amp; Save</p>
-          <h2 class="section-title" data-i18n="price_title">Less than the cost of one flower garland. Every guest’s memories forever.</h2>
-          <p class="section-lead" data-i18n="price_lead">One flat fee, unlimited guests, HD photos &amp; videos, and offline-proof capture. Bundle two wedding days together and save instantly.</p>
-        </div>
-
-        <div class="pricing-grid" data-testid="pair-pricing-grid">
-          <!-- Tier 1: Single Event -->
-          <article class="price-card" data-testid="price-card-single">
-            <div class="price-top">
-              <p class="price-kicker" data-i18n="p1_kicker">1 Event · 7-Day Album</p>
-              <h3 data-i18n="p1_name">Single Event (Party / Birthday)</h3>
-              <p class="price-desc" data-i18n="p1_desc">Birthdays, engagements, baby showers, house parties &amp; single-day celebrations.</p>
-              <div class="price-amount"><span>NPR</span> 2,499</div>
-              <p class="price-unit" data-i18n="p1_unit">7-day online album · Download ZIP before expiry</p>
-            </div>
-            <ul class="price-features">
-              <li data-i18n="p1_f1">Unlimited guests — zero per-guest fees</li>
-              <li data-i18n="p1_f2">Original-quality HD photos &amp; videos</li>
-              <li data-i18n="p1_f3">Works offline when venue Wi-Fi drops</li>
-              <li data-i18n="p1_f4">Live shared album, TikTok reel &amp; Messages / Letters book</li>
-              <li data-i18n="p1_f5">7-day online gallery access + 1-click full ZIP download</li>
-            </ul>
-            <a class="btn btn-outline btn-block" href="https://www.instagram.com/guestcam_nepal/" target="_blank" rel="noopener noreferrer" data-i18n="p1_cta">Book Single Event</a>
-          </article>
-
-          <!-- Tier 2: Flagship NPR 4,999 Wedding Pair Pack (Most Popular) -->
-          <article class="price-card price-featured" data-testid="price-card-pair">
-            <div class="price-badge" data-i18n="p2_badge">Most Popular · Lifelong Site + 2 Days</div>
-            <div class="price-top">
-              <p class="price-kicker price-kicker-accent" data-i18n="p2_kicker">Mehendi + Wedding or Wedding + Reception</p>
-              <h3 data-i18n="p2_name">Wedding Pair Pack</h3>
-              <p class="price-desc" data-i18n="p2_desc">2 celebration days together + your own lifelong personal photo &amp; video site with 10 GB private cloud storage.</p>
-              <div class="price-pair-row">
-                <div class="price-amount"><span>NPR</span> 4,999</div>
-                <div class="price-save-wrap">
-                  <span class="price-strike">NPR 5,998</span>
-                  <span class="price-save-pill" data-i18n="p2_save">Save NPR 999</span>
-                </div>
-              </div>
-              <p class="price-unit" data-i18n="p2_unit">Lifelong Personal Site · 10 GB Private Cloud Included</p>
-            </div>
-            <ul class="price-features">
-              <li data-i18n="p2_f1">Lifelong personal site — keep every memory forever</li>
-              <li data-i18n="p2_f2">Private Vault Album + 10 GB cloud — save phone storage vs iCloud/Drive</li>
-              <li data-i18n="p2_f3">Unlimited guests, original HD photos &amp; 60s videos (offline-proof)</li>
-              <li data-i18n="p2_f4">4-Strip Photo Booth, Flash Drag, filters &amp; up to 3 custom tags</li>
-              <li data-i18n="p2_f5">Blessings book, Host Studio, Live Wall + printable QR pack</li>
-            </ul>
-            <a class="btn btn-primary btn-block" href="https://www.instagram.com/guestcam_nepal/" target="_blank" rel="noopener noreferrer" data-i18n="p2_cta">Book Wedding Pair Pack</a>
-          </article>
-
-          <!-- Tier 3: Grand Celebration VIP -->
-          <article class="price-card" data-testid="price-card-vip">
-            <div class="price-top">
-              <p class="price-kicker" data-i18n="p3_kicker">Multi-Day Full Coverage</p>
-              <h3 data-i18n="p3_name">Grand Celebration VIP</h3>
-              <p class="price-desc" data-i18n="p3_desc">Complete multi-day weddings (Mehendi, Haldi, Swayamvar &amp; Reception) with white-glove support.</p>
-              <div class="price-amount"><span>NPR</span> 7,999</div>
-              <p class="price-unit" data-i18n="p3_unit">Full multi-day coverage · Unlimited guests</p>
-            </div>
-            <ul class="price-features">
-              <li data-i18n="p3_f1">Everything in Wedding Pair Pack across all event days</li>
-              <li data-i18n="p3_f2">Custom branding, couple colors &amp; custom cover art</li>
-              <li data-i18n="p3_f3">Printed tabletop QR standees ready for your venue</li>
-              <li data-i18n="p3_f4">Dedicated event-day live support &amp; screen setup</li>
-              <li data-i18n="p3_f5">Extended backup archive &amp; full HD delivery</li>
-            </ul>
-            <a class="btn btn-outline btn-block" href="https://www.instagram.com/guestcam_nepal/" target="_blank" rel="noopener noreferrer" data-i18n="p3_cta">Book Grand VIP</a>
-          </article>
-        </div>
-
-        <div class="pricing-trust-strip">
-          <p class="pricing-note" data-i18n="price_note">
-            Test the live camera free on your own phone before booking. DM @guestcam_nepal with your wedding dates to lock your private link in minutes.
-          </p>
-          <div class="pricing-trust-actions">
-            <a class="btn btn-outline btn-sm" href="./demo.html" data-i18n="price_demo_btn">Try free camera demo</a>
-            <a class="btn btn-primary btn-sm" href="https://www.instagram.com/guestcam_nepal/" target="_blank" rel="noopener noreferrer" data-i18n="price_ig_btn">DM @guestcam_nepal</a>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- FAQ -->
-    <section id="faq" class="section">
-      <div class="container faq-wrap">
-        <div class="section-head">
-          <p class="kicker">FAQ</p>
-          <h2 class="section-title" data-i18n="faq_title">Common questions</h2>
-        </div>
-
-        <div class="faq-list">
-          <details class="faq-item" open>
-            <summary data-i18n="faq_1_q">Do guests need to install an app or create an account?</summary>
-            <p data-i18n="faq_1_a">No. They scan the QR code with their normal phone camera and start taking photos in Safari or Chrome immediately.</p>
-          </details>
-          <details class="faq-item">
-            <summary data-i18n="faq_2_q">What if the venue has weak internet?</summary>
-            <p data-i18n="faq_2_a">Photos are saved directly on the guest’s phone first and upload automatically in the background as soon as signal returns.</p>
-          </details>
-          <details class="faq-item">
-            <summary data-i18n="faq_3_q">Can strangers see our private event photos?</summary>
-            <p data-i18n="faq_3_a">No. Only guests with your event QR code or private link can enter, and you can review or hide any photo from your Host Studio.</p>
-          </details>
-          <details class="faq-item">
-            <summary data-i18n="faq_4_q">How do we get all photos after the event?</summary>
-            <p data-i18n="faq_4_a">Open your Host Studio and tap Download ZIP to save the entire collection to your laptop or phone in one click.</p>
-          </details>
-          <details class="faq-item">
-            <summary data-i18n="faq_5_q">How does the demo camera on this website work?</summary>
-            <p data-i18n="faq_5_a">The demo page runs completely on your own phone so you can test the filters and shutter. Nothing is uploaded until you book your own private event site.</p>
-          </details>
-        </div>
-      </div>
-    </section>
-
-    <!-- Final CTA -->
-    <section class="section cta-band">
+    <!-- Compact Final CTA Band -->
+    <section class="cta-band">
       <div class="container cta-inner">
         <div>
           <h2 class="cta-title" data-i18n="cta_title">See how fast it feels on your own phone.</h2>
-          <p class="cta-sub" data-i18n="cta_sub">Open the live browser camera right now, or message us on Instagram to reserve your date.</p>
+          <p class="cta-sub" data-i18n="cta_sub">Test the live camera free right now, or DM us on Instagram to reserve your date.</p>
         </div>
         <div class="hero-cta">
-          <a class="btn btn-primary" href="./demo.html" data-i18n="hero_cta_demo">Try the live camera</a>
+          <a class="btn btn-primary" href="./demo.html" data-i18n="hero_cta_demo">Try Live Camera</a>
           <a class="btn btn-outline" href="https://www.instagram.com/guestcam_nepal/" target="_blank" rel="noopener noreferrer" data-i18n="hero_cta_contact">Book on Instagram</a>
         </div>
       </div>
@@ -493,15 +282,47 @@
   </main>
 
   <footer class="site-footer">
-    <div class="container footer-inner">
-      <div class="footer-brand">
-        <strong>GuestCam Nepal</strong>
-        <span data-i18n="footer_tag">Private QR event camera &amp; live shared album.</span>
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <a class="brand" href="./index.html">
+            <img class="brand-mark" src="./favicon.svg" alt="" width="24" height="24">
+            <span>GuestCam Nepal</span>
+          </a>
+          <p class="footer-brand-desc" data-i18n="footer_tag">Private QR event camera &amp; live shared album for weddings and celebrations across Nepal.</p>
+        </div>
+
+        <div>
+          <h3 class="footer-col-title" data-i18n="footer_col_explore">Explore</h3>
+          <ul class="footer-col-links">
+            <li><a href="./index.html" data-i18n="nav_home">Home</a></li>
+            <li><a href="./why-us.html" data-i18n="nav_why">Why Us</a></li>
+            <li><a href="./features.html" data-i18n="nav_features">Features</a></li>
+            <li><a href="./gallery.html" data-i18n="nav_gallery">Moments</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <h3 class="footer-col-title" data-i18n="footer_col_plan">Plan</h3>
+          <ul class="footer-col-links">
+            <li><a href="./pricing.html" data-i18n="nav_pricing">Pricing</a></li>
+            <li><a href="./faq.html" data-i18n="nav_faq">FAQ</a></li>
+            <li><a href="./demo.html" data-i18n="nav_try">Try Camera</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <h3 class="footer-col-title" data-i18n="footer_col_connect">Connect</h3>
+          <ul class="footer-col-links">
+            <li><a href="https://www.instagram.com/guestcam_nepal/" target="_blank" rel="noopener noreferrer">Instagram @guestcam_nepal</a></li>
+            <li><a href="./CREDITS.txt" data-i18n="footer_credits">Media Credits</a></li>
+          </ul>
+        </div>
       </div>
-      <div class="footer-links">
-        <a href="./demo.html" data-i18n="nav_try">Try camera</a>
-        <a href="#pricing" data-i18n="nav_pricing">Pricing</a>
-        <a href="https://www.instagram.com/guestcam_nepal/" target="_blank" rel="noopener noreferrer">Instagram (@guestcam_nepal)</a>
+
+      <div class="footer-bottom">
+        <span data-i18n="footer_copy">© GuestCam Nepal — Every guest becomes your photographer.</span>
+        <a href="https://www.instagram.com/guestcam_nepal/" target="_blank" rel="noopener noreferrer">@guestcam_nepal</a>
       </div>
     </div>
   </footer>

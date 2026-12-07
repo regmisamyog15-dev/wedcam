@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Features — GuestCam Nepal</title>
+  <meta name="description" content="Explore GuestCam Nepal's QR scanner camera, live shared album, 4-strip photo booth, 60s HD video, reception projector wall, Host Studio, and 3rd Couple Vault.">
+  <meta property="og:title" content="Features — GuestCam Nepal">
+  <meta property="og:description" content="Everything you need for a modern Nepali wedding or celebration — zero apps, offline-ready, live projector wall &amp; 4-strip photo booth.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="./media/photobooth-strip-preview.jpg">
+  <meta name="theme-color" content="#FFFFFF">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./index.html" aria-label="GuestCam Nepal home">
+        <img class="brand-mark" src="./favicon.svg" alt="" width="26" height="26">
+        <span>GuestCam</span>
+        <span class="brand-region">Nepal</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="./index.html" data-nav="index.html" data-i18n="nav_home">Home</a>
+        <a href="./why-us.html" data-nav="why-us.html" data-i18n="nav_why">Why Us</a>
+        <a href="./features.html" data-nav="features.html" data-i18n="nav_features">Features</a>
+        <a href="./gallery.html" data-nav="gallery.html" data-i18n="nav_gallery">Moments</a>
+        <a href="./pricing.html" data-nav="pricing.html" data-i18n="nav_pricing">Pricing</a>
+        <a href="./faq.html" data-nav="faq.html" data-i18n="nav_faq">FAQ</a>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="pill-toggle pill-toggle-icon" data-theme-toggle aria-label="Toggle dark or light theme" title="Toggle theme">
+          <span aria-hidden="true">◐</span>
+        </button>
+        <button type="button" class="pill-toggle" data-lang-toggle data-i18n="lang_btn">नेपाली</button>
+        <a class="btn btn-primary btn-sm header-cta" href="./demo.html" data-i18n="nav_try">Try Camera</a>
+        <button type="button" class="menu-toggle" data-menu-toggle aria-expanded="false" aria-controls="mobile-drawer" aria-label="Open menu">
+          <svg class="icon-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+          <svg class="icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div id="mobile-drawer" class="mobile-drawer" hidden>
+    <div class="mobile-drawer-sheet">
+      <nav class="mobile-nav-list" aria-label="Mobile navigation">
+        <a href="./index.html" data-nav="index.html" data-i18n="nav_home">Home</a>
+        <a href="./why-us.html" data-nav="why-us.html" data-i18n="nav_why">Why Us</a>
+        <a href="./features.html" data-nav="features.html" data-i18n="nav_features">Features</a>
+        <a href="./gallery.html" data-nav="gallery.html" data-i18n="nav_gallery">Moments</a>
+        <a href="./pricing.html" data-nav="pricing.html" data-i18n="nav_pricing">Pricing</a>
+        <a href="./faq.html" data-nav="faq.html" data-i18n="nav_faq">FAQ</a>
+      </nav>
+      <div class="mobile-drawer-actions">
+        <a class="btn btn-primary btn-block" href="./demo.html" data-i18n="hero_cta_demo">Try Live Camera</a>
+        <a class="btn btn-outline btn-block" href="https://www.instagram.com/guestcam_nepal/" target="_blank" rel="noopener noreferrer" data-i18n="hero_cta_contact">Book on Instagram</a>
+      </div>
+    </div>
+  </div>
+
+  <main>
+    <section class="page-hero">
+      <div class="container page-hero-inner page-hero-center">
+        <p class="eyebrow" data-i18n="feat_kicker">Product Features</p>
+        <h1 class="page-title" data-i18n="feat_page_title">Every tool to capture, stream &amp; keep your celebration.</h1>
+        <p class="page-lead" data-i18n="feat_page_lead">
+          Designed so guests of every generation succeed on the first tap — from Mehendi to the final reception dance.
+        </p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container showcase-stack">
+        <!-- (a) Tabletop QR Sign + Phone Scanner Mockup -->
+        <div class="showcase-row">
+          <div class="showcase-visual">
+            <div class="qr-sign-frame" aria-hidden="true">
+              <p class="qr-sign-script">Welcome</p>
+              <p class="qr-sign-sub">TO THE CELEBRATION OF</p>
+              <p class="qr-sign-names">AARAV &amp; MAYA</p>
+              <p class="qr-sign-scan">SCAN TO SHARE YOUR PHOTOS</p>
+            </div>
+            <div class="mini-phone mini-phone-qr" aria-hidden="true">
+              <div class="mini-phone-notch"></div>
+              <div class="mini-qr-pill">guestcam.np/aarav-maya</div>
+              <svg class="mini-qr-svg" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="4" y="4" width="18" height="18" rx="3" stroke="#222222" stroke-width="4"/>
+                <rect x="10" y="10" width="6" height="6" fill="#222222"/>
+                <rect x="42" y="4" width="18" height="18" rx="3" stroke="#222222" stroke-width="4"/>
+                <rect x="48" y="10" width="6" height="6" fill="#222222"/>
+                <rect x="4" y="42" width="18" height="18" rx="3" stroke="#222222" stroke-width="4"/>
+                <rect x="10" y="48" width="6" height="6" fill="#222222"/>
+                <rect x="28" y="8" width="6" height="6" fill="#222222"/>
+                <rect x="28" y="20" width="6" height="6" fill="#222222"/>
+                <rect x="28" y="30" width="8" height="8" fill="#FF385C"/>
+                <rect x="8" y="28" width="6" height="6" fill="#222222"/>
+                <rect x="42" y="28" width="6" height="6" fill="#222222"/>
+                <rect x="52" y="36" width="6" height="6" fill="#222222"/>
+                <rect x="36" y="46" width="8" height="8" fill="#222222"/>
+                <rect x="48" y="50" width="8" height="8" fill="#222222"/>
+              </svg>
+              <div class="mini-cam-bar"><span>VIDEO</span><strong>PHOTO</strong><span>BOOTH</span></div>
+            </div>
+          </div>
+
+          <div class="showcase-copy">
+            <div class="step-badge-row">
+              <span class="step-dot-num">1</span>
+              <span class="step-dot-label" data-i18n="f1_label">Instant QR Access</span>
+            </div>
+            <h2 class="showcase-title" data-i18n="f1_title">One QR card on every table. Zero apps to install.</h2>
+            <p class="showcase-desc" data-i18n="f1_desc">Guests scan with their normal iPhone or Android camera — opens in Safari or Chrome in 2 seconds.</p>
+            <ul class="showcase-checks">
+              <li data-i18n="f1_c1">Printable table cards, entrance signs &amp; WhatsApp invite link</li>
+              <li data-i18n="f1_c2">Zero app downloads, zero sign-ups, zero passwords</li>
+              <li data-i18n="f1_c3">Nepali &amp; English voice guide for elders</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- (b) Live Shared Album + Floating Tags -->
+        <div class="showcase-row showcase-row-flip">
+          <div class="showcase-visual">
+            <span class="float-tag float-tl">📸 Candid Photos</span>
+            <span class="float-tag float-tr">🎉 Celebrations</span>
+            <span class="float-tag float-bl">❤️ Love</span>
+            <span class="float-tag float-br">💌 Blessings</span>
+            <div class="mini-phone mini-phone-album" aria-hidden="true">
+              <div class="mini-phone-cover">
+                <img src="./media/newlyweds-hands.jpg" alt="" loading="lazy">
+                <div class="mini-phone-cover-overlay">
+                  <strong>Aarav &amp; Maya</strong>
+                  <span class="mini-upload-btn">Take &amp; Upload</span>
+                </div>
+              </div>
+              <div class="mini-album-grid">
+                <img src="./media/friends-champagne.jpg" alt="" loading="lazy">
+                <img src="./media/guests-toast.jpg" alt="" loading="lazy">
+                <img src="./media/reception-dance.jpg" alt="" loading="lazy">
+                <img src="./media/couple-outdoor.jpg" alt="" loading="lazy">
+                <img src="./media/dance-outdoor.jpg" alt="" loading="lazy">
+                <img src="./media/nepal-couple-candids.jpg" alt="" loading="lazy">
+              </div>
+            </div>
+          </div>
+
+          <div class="showcase-copy">
+            <div class="step-badge-row">
+              <span class="step-dot-num">2</span>
+              <span class="step-dot-label" data-i18n="f2_label">Live Shared Album</span>
+            </div>
+            <h2 class="showcase-title" data-i18n="f2_title">Every candid shot in one private album — live tonight.</h2>
+            <p class="showcase-desc" data-i18n="f2_desc">Organize memories by ceremony tags (Mehendi, Swayamvar, Reception) and download everything in 1 click.</p>
+            <ul class="showcase-checks">
+              <li data-i18n="f2_c1">Offline-proof queue syncs automatically when venue signal returns</li>
+              <li data-i18n="f2_c2">Custom ceremony tags &amp; guest badges</li>
+              <li data-i18n="f2_c3">1-click full original-resolution ZIP download</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- (c) 60s HD Video, 4-Strip Photo Booth & Filters -->
+        <div class="showcase-row">
+          <div class="showcase-visual showcase-visual-photo">
+            <img src="./media/photobooth-strip-preview.jpg" alt="Studio preview of GuestCam Nepal 4-strip wedding photo booth prints" loading="lazy" width="1200" height="900">
+          </div>
+
+          <div class="showcase-copy">
+            <div class="step-badge-row">
+              <span class="step-dot-num">3</span>
+              <span class="step-dot-label" data-i18n="f3_label">Creative Camera Modes</span>
+            </div>
+            <h2 class="showcase-title" data-i18n="feat_1_t">60s HD Video, 4-Strip Photo Booth &amp; Filters</h2>
+            <p class="showcase-desc" data-i18n="feat_1_d">4-strip countdown booth, Flash Drag party glow, vintage film &amp; crisp 60s video right inside the browser.</p>
+            <ul class="showcase-checks">
+              <li data-i18n="f3_c1">3-2-1 automatic 4-frame photo booth strips</li>
+              <li data-i18n="f3_c2">Flash Drag, Vintage Film, B&amp;W &amp; Vivid filters</li>
+              <li data-i18n="f3_c3">Crisp 60-second HD videos with sound</li>
+            </ul>
+            <a class="btn btn-primary btn-sm" href="./demo.html" data-i18n="f3_cta">Test filters in Live Demo</a>
+          </div>
+        </div>
+
+        <!-- (d) Live Reception Projector Wall -->
+        <div class="showcase-row showcase-row-flip">
+          <div class="showcase-visual showcase-visual-photo">
+            <img src="./media/live-projector-wall.jpg" alt="Banquet hall projector screen displaying live candid guest wedding photos" loading="lazy" width="1200" height="669">
+          </div>
+
+          <div class="showcase-copy">
+            <div class="step-badge-row">
+              <span class="step-dot-num">4</span>
+              <span class="step-dot-label" data-i18n="f4_label">Live Hall Screen</span>
+            </div>
+            <h2 class="showcase-title" data-i18n="why_6_t">Live Reception Projector Wall</h2>
+            <p class="showcase-desc" data-i18n="why_6_d">Open one link on any venue laptop, TV, or LED wall to stream approved guest photos live during dinner.</p>
+            <ul class="showcase-checks">
+              <li data-i18n="f4_c1">Auto-refreshes as guests shoot from their tables</li>
+              <li data-i18n="f4_c2">Displays your QR code on screen so more guests join in</li>
+              <li data-i18n="f4_c3">Full Host Studio moderation before anything appears</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- (e) Private Host Studio & 3rd Couple Vault -->
+        <div class="showcase-row">
+          <div class="showcase-visual">
+            <div class="ui-mockup-card" aria-hidden="true">
+              <div class="ui-mockup-bar">
+                <span>Host Studio</span>
+                <span class="ui-pill">10 GB Cloud</span>
+              </div>
+              <div class="ui-vault-rows">
+                <div class="ui-vault-row">
+                  <div>
+                    <strong>Day 1 · Mehendi &amp; Sangeet</strong>
+                    <span>412 photos · 18 videos</span>
+                  </div>
+                  <span class="ui-pill">ZIP</span>
+                </div>
+                <div class="ui-vault-row">
+                  <div>
+                    <strong>Day 2 · Wedding &amp; Reception</strong>
+                    <span>684 photos · 29 videos</span>
+                  </div>
+                  <span class="ui-pill">ZIP</span>
+                </div>
+                <div class="ui-vault-row">
+                  <div>
+                    <strong>🔐 3rd Couple-Only Private Vault</strong>
+                    <span>Only visible to Bride &amp; Groom</span>
+                  </div>
+                  <span class="ui-pill">Locked</span>
+                </div>
+              </div>
+              <div class="ui-storage-bar">
+                <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);">
+                  <span>Private Cloud Used</span>
+                  <span>3.4 GB / 10 GB</span>
+                </div>
+                <div class="ui-storage-track"><div class="ui-storage-fill"></div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="showcase-copy">
+            <div class="step-badge-row">
+              <span class="step-dot-num">5</span>
+              <span class="step-dot-label" data-i18n="f5_label">Total Privacy &amp; Control</span>
+            </div>
+            <h2 class="showcase-title" data-i18n="why_4_t">Private Host Studio &amp; 3rd Couple Vault</h2>
+            <p class="showcase-desc" data-i18n="why_4_d">Curate every shot, hide anything blurry, and store personal couple-only photos in your 3rd Private Vault with 10 GB cloud.</p>
+            <ul class="showcase-checks">
+              <li data-i18n="f5_c1">Approve, hide, or favorite any guest upload in 1 tap</li>
+              <li data-i18n="f5_c2">Dedicated 3rd Couple-Only Private Vault album</li>
+              <li data-i18n="f5_c3">10 GB private cloud included — save your phone storage</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- (f) TikTok-Style Vertical Reel & Blessings Book -->
+        <div class="showcase-row showcase-row-flip">
+          <div class="showcase-visual">
+            <div class="blessing-stack" aria-hidden="true">
+              <div class="blessing-card">
+                <p>“May your home always be filled with laughter, warmth, and endless happiness. ❤️”</p>
+                <span>— Hajurbuwa &amp; Hajuraama · Wedding Blessing</span>
+              </div>
+              <div class="blessing-card">
+                <p>“Best baraat dance of the year!! Still can’t get over that reception entry 🎉”</p>
+                <span>— Rohan &amp; College Crew · 24 likes</span>
+              </div>
+              <div class="blessing-card">
+                <p>“शुभ विवाहको धेरै धेरै बधाई तथा सुखद दाम्पत्य जीवनको शुभकामना! 🌸”</p>
+                <span>— Sita Didi · Family</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="showcase-copy">
+            <div class="step-badge-row">
+              <span class="step-dot-num">6</span>
+              <span class="step-dot-label" data-i18n="f6_label">Relive &amp; Read Forever</span>
+            </div>
+            <h2 class="showcase-title" data-i18n="why_5_t">TikTok-Style Vertical Reel &amp; Blessings Book</h2>
+            <p class="showcase-desc" data-i18n="why_5_d">Swipe through your celebration in a vertical reel with double-tap likes, paired with a digital Wedding Blessings &amp; Party Messages book.</p>
+            <ul class="showcase-checks">
+              <li data-i18n="f6_c1">Smooth vertical story reel for photos &amp; 60s clips</li>
+              <li data-i18n="f6_c2">Warm English &amp; Nepali wishes saved right beside portraits</li>
+              <li data-i18n="f6_c3">Share one lifelong personal link with family abroad</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta-band">
+      <div class="container cta-inner">
+        <div>
+          <h2 class="cta-title" data-i18n="feat_cta_title">Ready to try the camera yourself?</h2>
+          <p class="cta-sub" data-i18n="feat_cta_sub">Test filters and shutter speed on your phone, or compare our transparent Nepal plans.</p>
+        </div>
+        <div class="hero-cta">
+          <a class="btn btn-primary" href="./demo.html" data-i18n="hero_cta_demo">Try Live Camera</a>
+          <a class="btn btn-outline" href="./pricing.html" data-i18n="hero_cta_pricing">See Pricing</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <a class="brand" href="./index.html">
+            <img class="brand-mark" src="./favicon.svg" alt="" width="24" height="24">
+            <span>GuestCam Nepal</span>
+          </a>
+          <p class="footer-brand-desc" data-i18n="footer_tag">Private QR event camera &amp; live shared album for weddings and celebrations across Nepal.</p>
+        </div>
+        <div>
+          <h3 class="footer-col-title" data-i18n="footer_col_explore">Explore</h3>
+          <ul class="footer-col-links">
+            <li><a href="./index.html" data-i18n="nav_home">Home</a></li>
+            <li><a href="./why-us.html" data-i18n="nav_why">Why Us</a></li>
+            <li><a href="./features.html" data-i18n="nav_features">Features</a></li>
+            <li><a href="./gallery.html" data-i18n="nav_gallery">Moments</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="footer-col-title" data-i18n="footer_col_plan">Plan</h3>
+          <ul class="footer-col-links">
+            <li><a href="./pricing.html" data-i18n="nav_pricing">Pricing</a></li>
+            <li><a href="./faq.html" data-i18n="nav_faq">FAQ</a></li>
+            <li><a href="./demo.html" data-i18n="nav_try">Try Camera</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="footer-col-title" data-i18n="footer_col_connect">Connect</h3>
+          <ul class="footer-col-links">
+            <li><a href="https://www.instagram.com/guestcam_nepal/" target="_blank" rel="noopener noreferrer">Instagram @guestcam_nepal</a></li>
+            <li><a href="./CREDITS.txt" data-i18n="footer_credits">Media Credits</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span data-i18n="footer_copy">© GuestCam Nepal — Every guest becomes your photographer.</span>
+        <a href="https://www.instagram.com/guestcam_nepal/" target="_blank" rel="noopener noreferrer">@guestcam_nepal</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

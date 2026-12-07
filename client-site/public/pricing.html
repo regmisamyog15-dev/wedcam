@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pricing — GuestCam Nepal</title>
+  <meta name="description" content="Transparent Nepal pricing for GuestCam: Single Event NPR 2,499, Wedding Pair Pack NPR 4,999 (Save NPR 999), and Grand Celebration VIP NPR 7,999.">
+  <meta property="og:title" content="Pricing — GuestCam Nepal">
+  <meta property="og:description" content="One flat fee, unlimited guests, HD photos &amp; 60s videos, offline-proof capture. Bundle two wedding days for NPR 4,999.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="./media/nepal-wedding-hero-qr.jpg">
+  <meta name="theme-color" content="#FFFFFF">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./index.html" aria-label="GuestCam Nepal home">
+        <img class="brand-mark" src="./favicon.svg" alt="" width="26" height="26">
+        <span>GuestCam</span>
+        <span class="brand-region">Nepal</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="./index.html" data-nav="index.html" data-i18n="nav_home">Home</a>
+        <a href="./why-us.html" data-nav="why-us.html" data-i18n="nav_why">Why Us</a>
+        <a href="./features.html" data-nav="features.html" data-i18n="nav_features">Features</a>
+        <a href="./gallery.html" data-nav="gallery.html" data-i18n="nav_gallery">Moments</a>
+        <a href="./pricing.html" data-nav="pricing.html" data-i18n="nav_pricing">Pricing</a>
+        <a href="./faq.html" data-nav="faq.html" data-i18n="nav_faq">FAQ</a>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="pill-toggle pill-toggle-icon" data-theme-toggle aria-label="Toggle dark or light theme" title="Toggle theme">
+          <span aria-hidden="true">◐</span>
+        </button>
+        <button type="button" class="pill-toggle" data-lang-toggle data-i18n="lang_btn">नेपाली</button>
+        <a class="btn btn-primary btn-sm header-cta" href="./demo.html" data-i18n="nav_try">Try Camera</a>
+        <button type="button" class="menu-toggle" data-menu-toggle aria-expanded="false" aria-controls="mobile-drawer" aria-label="Open menu">
+          <svg class="icon-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+          <svg class="icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div id="mobile-drawer" class="mobile-drawer" hidden>
+    <div class="mobile-drawer-sheet">
+      <nav class="mobile-nav-list" aria-label="Mobile navigation">
+        <a href="./index.html" data-nav="index.html" data-i18n="nav_home">Home</a>
+        <a href="./why-us.html" data-nav="why-us.html" data-i18n="nav_why">Why Us</a>
+        <a href="./features.html" data-nav="features.html" data-i18n="nav_features">Features</a>
+        <a href="./gallery.html" data-nav="gallery.html" data-i18n="nav_gallery">Moments</a>
+        <a href="./pricing.html" data-nav="pricing.html" data-i18n="nav_pricing">Pricing</a>
+        <a href="./faq.html" data-nav="faq.html" data-i18n="nav_faq">FAQ</a>
+      </nav>
+      <div class="mobile-drawer-actions">
+        <a class="btn btn-primary btn-block" href="./demo.html" data-i18n="hero_cta_demo">Try Live Camera</a>
+        <a class="btn btn-outline btn-block" href="https://www.instagram.com/guestcam_nepal/" target="_blank" rel="noopener noreferrer" data-i18n="hero_cta_contact">Book on Instagram</a>
+      </div>
+    </div>
+  </div>
+
+  <main>
+    <section class="page-hero">
+      <div class="container page-hero-inner page-hero-center">
+        <p class="eyebrow" data-i18n="price_kicker">Honest Nepal Pricing · Pair &amp; Save</p>
+        <h1 class="page-title" data-i18n="price_title">Less than one flower garland. Every guest’s memories forever.</h1>
+        <p class="page-lead" data-i18n="price_lead">
+          One flat fee, unlimited guests, original HD photos &amp; videos, and offline-proof capture.
+        </p>
+      </div>
+    </section>
+
+    <section class="section section-soft">
+      <div class="container">
+        <div class="pricing-grid" data-testid="pair-pricing-grid">
+          <!-- Tier 1: Single Event -->
+          <article class="price-card" data-testid="price-card-single">
+            <div class="price-top">
+              <p class="price-kicker" data-i18n="p1_kicker">1 Event · 7-Day Album</p>
+              <h2 data-i18n="p1_name" style="margin:0 0 6px;font-size:20px;font-weight:700;">Single Event</h2>
+              <p class="price-desc" data-i18n="p1_desc">Birthdays, engagements, baby showers, house parties &amp; single-day celebrations.</p>
+              <div class="price-amount"><span>NPR</span> 2,499</div>
+              <p class="price-unit" data-i18n="p1_unit">7-day online album · 1-click ZIP download</p>
+            </div>
+            <ul class="price-features">
+              <li data-i18n="p1_f1">Unlimited guests — zero per-guest fees</li>
+              <li data-i18n="p1_f2">Original-quality HD photos &amp; videos</li>
+              <li data-i18n="p1_f3">Offline-proof capture for weak venue Wi-Fi</li>
+              <li data-i18n="p1_f4">Live shared album, vertical reel &amp; Messages book</li>
+              <li data-i18n="p1_f5">7-day online gallery + 1-click full ZIP download</li>
+            </ul>
+            <a class="btn btn-outline btn-block" href="https://www.instagram.com/guestcam_nepal/" target="_blank" rel="noopener noreferrer" data-i18n="p1_cta">Book Single Event</a>
+          </article>
+
+          <!-- Tier 2: Flagship NPR 4,999 Wedding Pair Pack (Most Popular, ordered FIRST on mobile) -->
+          <article class="price-card price-featured" data-testid="price-card-pair">
+            <div class="price-badge" data-i18n="p2_badge">Most Popular · Lifelong Site + 2 Days</div>
+            <div class="price-top">
+              <p class="price-kicker price-kicker-accent" data-i18n="p2_kicker">Mehendi + Wedding or Wedding + Reception</p>
+              <h2 data-i18n="p2_name" style="margin:0 0 6px;font-size:20px;font-weight:700;">Wedding Pair Pack</h2>
+              <p class="price-desc" data-i18n="p2_desc">2 celebration days + lifelong personal site + 10 GB private cloud &amp; 3rd Couple Vault.</p>
+              <div class="price-pair-row">
+                <div class="price-amount"><span>NPR</span> 4,999</div>
+                <div class="price-save-wrap">
+                  <span class="price-strike">NPR 5,998</span>
+                  <span class="price-save-pill" data-i18n="p2_save">Save NPR 999</span>
+                </div>
+              </div>
+              <p class="price-unit" data-i18n="p2_unit">Lifelong Personal Site · 10 GB Private Cloud</p>
+            </div>
+            <ul class="price-features">
+              <li data-i18n="p2_f1">2 celebration days + lifelong personal photo &amp; video site</li>
+              <li data-i18n="p2_f2">3rd Couple-Only Private Vault Album + 10 GB private cloud</li>
+              <li data-i18n="p2_f3">Unlimited guests, original HD photos &amp; 60s videos (offline-proof)</li>
+              <li data-i18n="p2_f4">4-Strip Photo Booth, Flash Drag, filters &amp; custom tags</li>
+              <li data-i18n="p2_f5">Blessings book, Host Studio, Live Wall + printable QR pack</li>
+            </ul>
+            <a class="btn btn-primary btn-block" href="https://www.instagram.com/guestcam_nepal/" target="_blank" rel="noopener noreferrer" data-i18n="p2_cta">Book Wedding Pair Pack</a>
+          </article>
+
+          <!-- Tier 3: Grand Celebration VIP -->
+          <article class="price-card" data-testid="price-card-vip">
+            <div class="price-top">
+              <p class="price-kicker" data-i18n="p3_kicker">Multi-Day Full Coverage</p>
+              <h2 data-i18n="p3_name" style="margin:0 0 6px;font-size:20px;font-weight:700;">Grand Celebration VIP</h2>
+              <p class="price-desc" data-i18n="p3_desc">Complete multi-day weddings (Mehendi, Haldi, Swayamvar &amp; Reception) with white-glove support.</p>
+              <div class="price-amount"><span>NPR</span> 7,999</div>
+              <p class="price-unit" data-i18n="p3_unit">Full multi-day coverage · Unlimited guests</p>
+            </div>
+            <ul class="price-features">
+              <li data-i18n="p3_f1">Everything in Wedding Pair Pack across all event days</li>
+              <li data-i18n="p3_f2">Custom branding, couple colors &amp; custom cover art</li>
+              <li data-i18n="p3_f3">Printed tabletop QR standees ready for your venue</li>
+              <li data-i18n="p3_f4">Dedicated event-day live support &amp; screen setup</li>
+              <li data-i18n="p3_f5">Extended backup archive &amp; full HD delivery</li>
+            </ul>
+            <a class="btn btn-outline btn-block" href="https://www.instagram.com/guestcam_nepal/" target="_blank" rel="noopener noreferrer" data-i18n="p3_cta">Book Grand VIP</a>
+          </article>
+        </div>
+
+        <!-- Included in Every Plan Trust Strip -->
+        <div class="included-grid" aria-label="Included in every plan">
+          <div class="included-item">
+            <strong data-i18n="inc_1_t">Unlimited Guests</strong>
+            <span data-i18n="inc_1_d">50 or 500 guests — zero extra fees.</span>
+          </div>
+          <div class="included-item">
+            <strong data-i18n="inc_2_t">No App or Login</strong>
+            <span data-i18n="inc_2_d">Works in Safari &amp; Chrome in 2 seconds.</span>
+          </div>
+          <div class="included-item">
+            <strong data-i18n="inc_3_t">Offline Banquet Sync</strong>
+            <span data-i18n="inc_3_d">Never lose a shot when hall Wi-Fi drops.</span>
+          </div>
+          <div class="included-item">
+            <strong data-i18n="inc_4_t">1-Click Original ZIP</strong>
+            <span data-i18n="inc_4_d">Download every full-res memory at once.</span>
+          </div>
+        </div>
+
+        <!-- Booking CTA Strip -->
+        <div class="pricing-trust-strip">
+          <p class="pricing-note" data-i18n="price_note">
+            Test the live camera on your own phone before booking. DM @guestcam_nepal on Instagram with your event date to lock your private link in minutes.
+          </p>
+          <div class="pricing-trust-actions">
+            <a class="btn btn-primary" href="https://www.instagram.com/guestcam_nepal/" target="_blank" rel="noopener noreferrer" data-i18n="price_ig_btn">DM @guestcam_nepal</a>
+            <a class="btn btn-outline" href="./demo.html" data-i18n="price_demo_btn">Try Camera Demo</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <a class="brand" href="./index.html">
+            <img class="brand-mark" src="./favicon.svg" alt="" width="24" height="24">
+            <span>GuestCam Nepal</span>
+          </a>
+          <p class="footer-brand-desc" data-i18n="footer_tag">Private QR event camera &amp; live shared album for weddings and celebrations across Nepal.</p>
+        </div>
+        <div>
+          <h3 class="footer-col-title" data-i18n="footer_col_explore">Explore</h3>
+          <ul class="footer-col-links">
+            <li><a href="./index.html" data-i18n="nav_home">Home</a></li>
+            <li><a href="./why-us.html" data-i18n="nav_why">Why Us</a></li>
+            <li><a href="./features.html" data-i18n="nav_features">Features</a></li>
+            <li><a href="./gallery.html" data-i18n="nav_gallery">Moments</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="footer-col-title" data-i18n="footer_col_plan">Plan</h3>
+          <ul class="footer-col-links">
+            <li><a href="./pricing.html" data-i18n="nav_pricing">Pricing</a></li>
+            <li><a href="./faq.html" data-i18n="nav_faq">FAQ</a></li>
+            <li><a href="./demo.html" data-i18n="nav_try">Try Camera</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="footer-col-title" data-i18n="footer_col_connect">Connect</h3>
+          <ul class="footer-col-links">
+            <li><a href="https://www.instagram.com/guestcam_nepal/" target="_blank" rel="noopener noreferrer">Instagram @guestcam_nepal</a></li>
+            <li><a href="./CREDITS.txt" data-i18n="footer_credits">Media Credits</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span data-i18n="footer_copy">© GuestCam Nepal — Every guest becomes your photographer.</span>
+        <a href="https://www.instagram.com/guestcam_nepal/" target="_blank" rel="noopener noreferrer">@guestcam_nepal</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

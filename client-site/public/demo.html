@@ -3,46 +3,68 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Try the camera — GuestCam Live Demo</title>
-  <meta name="description" content="Try the GuestCam browser camera right on your phone — test countdown, film filters, and your local demo album with zero uploads.">
-  <meta property="og:title" content="Try the camera — GuestCam Live Demo">
+  <title>Try the Camera — GuestCam Nepal Live Demo</title>
+  <meta name="description" content="Try the GuestCam Nepal browser camera right on your phone — test countdown, Flash Drag, film filters, and your local demo album with zero uploads.">
+  <meta property="og:title" content="Try the Camera — GuestCam Nepal Live Demo">
   <meta property="og:description" content="Live browser event camera demo with countdown, flash, filters, and local-only demo album.">
   <meta property="og:type" content="website">
-  <meta property="og:image" content="./media/hero-wedding.jpg">
-  <meta name="theme-color" content="#FAF9F6">
+  <meta property="og:image" content="./media/nepal-wedding-hero-qr.jpg">
+  <meta name="theme-color" content="#FFFFFF">
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css">
   <script src="./app.js" defer></script>
 </head>
 <body>
   <header class="site-header">
     <div class="container header-inner">
-      <a class="brand" href="./index.html" aria-label="GuestCam home">
+      <a class="brand" href="./index.html" aria-label="GuestCam Nepal home">
         <img class="brand-mark" src="./favicon.svg" alt="" width="26" height="26">
         <span>GuestCam</span>
         <span class="brand-region">Nepal</span>
       </a>
 
       <nav class="nav-links" aria-label="Primary navigation">
-        <a href="./index.html" data-i18n="nav_home">Home</a>
-        <a href="./index.html#how" data-i18n="nav_how">How it works</a>
-        <a href="./index.html#moments" data-i18n="nav_gallery">Moments</a>
-        <a href="./index.html#pricing" data-i18n="nav_pricing">Pricing</a>
-        <a href="./index.html#faq" data-i18n="nav_faq">FAQ</a>
+        <a href="./index.html" data-nav="index.html" data-i18n="nav_home">Home</a>
+        <a href="./why-us.html" data-nav="why-us.html" data-i18n="nav_why">Why Us</a>
+        <a href="./features.html" data-nav="features.html" data-i18n="nav_features">Features</a>
+        <a href="./gallery.html" data-nav="gallery.html" data-i18n="nav_gallery">Moments</a>
+        <a href="./pricing.html" data-nav="pricing.html" data-i18n="nav_pricing">Pricing</a>
+        <a href="./faq.html" data-nav="faq.html" data-i18n="nav_faq">FAQ</a>
       </nav>
 
       <div class="header-actions">
-        <button type="button" class="pill-toggle" data-theme-toggle aria-label="Toggle dark or light theme" title="Toggle theme">
+        <button type="button" class="pill-toggle pill-toggle-icon" data-theme-toggle aria-label="Toggle dark or light theme" title="Toggle theme">
           <span aria-hidden="true">◐</span>
         </button>
         <button type="button" class="pill-toggle" data-lang-toggle data-i18n="lang_btn">नेपाली</button>
-        <a class="btn btn-secondary btn-sm" href="./index.html" data-i18n="nav_home">Home</a>
+        <a class="btn btn-outline btn-sm header-cta" href="./pricing.html" data-i18n="hero_cta_pricing">See Pricing</a>
+        <button type="button" class="menu-toggle" data-menu-toggle aria-expanded="false" aria-controls="mobile-drawer" aria-label="Open menu">
+          <svg class="icon-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+          <svg class="icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+        </button>
       </div>
     </div>
   </header>
+
+  <div id="mobile-drawer" class="mobile-drawer" hidden>
+    <div class="mobile-drawer-sheet">
+      <nav class="mobile-nav-list" aria-label="Mobile navigation">
+        <a href="./index.html" data-nav="index.html" data-i18n="nav_home">Home</a>
+        <a href="./why-us.html" data-nav="why-us.html" data-i18n="nav_why">Why Us</a>
+        <a href="./features.html" data-nav="features.html" data-i18n="nav_features">Features</a>
+        <a href="./gallery.html" data-nav="gallery.html" data-i18n="nav_gallery">Moments</a>
+        <a href="./pricing.html" data-nav="pricing.html" data-i18n="nav_pricing">Pricing</a>
+        <a href="./faq.html" data-nav="faq.html" data-i18n="nav_faq">FAQ</a>
+      </nav>
+      <div class="mobile-drawer-actions">
+        <a class="btn btn-primary btn-block" href="./pricing.html" data-i18n="hero_cta_pricing">See Pricing</a>
+        <a class="btn btn-outline btn-block" href="https://www.instagram.com/guestcam_nepal/" target="_blank" rel="noopener noreferrer" data-i18n="hero_cta_contact">Book on Instagram</a>
+      </div>
+    </div>
+  </div>
 
   <main class="demo-main">
     <section id="demo-camera-section" class="container">
@@ -130,12 +152,43 @@
   </main>
 
   <footer class="site-footer">
-    <div class="container footer-inner">
-      <p style="margin: 0;" data-i18n="footer_copy">GuestCam — Collect every photo your guests take.</p>
-      <div class="footer-links">
-        <a href="./index.html" data-i18n="nav_home">Home</a>
-        <a href="https://www.instagram.com/guestcam_nepal/" target="_blank" rel="noopener noreferrer" data-i18n="footer_insta">Instagram @guestcam_nepal</a>
-        <a href="./CREDITS.txt" data-i18n="footer_credits">Media Credits</a>
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <a class="brand" href="./index.html">
+            <img class="brand-mark" src="./favicon.svg" alt="" width="24" height="24">
+            <span>GuestCam Nepal</span>
+          </a>
+          <p class="footer-brand-desc" data-i18n="footer_tag">Private QR event camera &amp; live shared album for weddings and celebrations across Nepal.</p>
+        </div>
+        <div>
+          <h3 class="footer-col-title" data-i18n="footer_col_explore">Explore</h3>
+          <ul class="footer-col-links">
+            <li><a href="./index.html" data-i18n="nav_home">Home</a></li>
+            <li><a href="./why-us.html" data-i18n="nav_why">Why Us</a></li>
+            <li><a href="./features.html" data-i18n="nav_features">Features</a></li>
+            <li><a href="./gallery.html" data-i18n="nav_gallery">Moments</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="footer-col-title" data-i18n="footer_col_plan">Plan</h3>
+          <ul class="footer-col-links">
+            <li><a href="./pricing.html" data-i18n="nav_pricing">Pricing</a></li>
+            <li><a href="./faq.html" data-i18n="nav_faq">FAQ</a></li>
+            <li><a href="./demo.html" data-i18n="nav_try">Try Camera</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="footer-col-title" data-i18n="footer_col_connect">Connect</h3>
+          <ul class="footer-col-links">
+            <li><a href="https://www.instagram.com/guestcam_nepal/" target="_blank" rel="noopener noreferrer">Instagram @guestcam_nepal</a></li>
+            <li><a href="./CREDITS.txt" data-i18n="footer_credits">Media Credits</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span data-i18n="footer_copy">© GuestCam Nepal — Every guest becomes your photographer.</span>
+        <a href="https://www.instagram.com/guestcam_nepal/" target="_blank" rel="noopener noreferrer">@guestcam_nepal</a>
       </div>
     </div>
   </footer>

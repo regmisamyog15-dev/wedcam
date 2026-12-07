@@ -8,133 +8,177 @@
 
   const I18N = {
     en: {
-      nav_why: 'Why GuestCam',
-      nav_how: 'How it works',
+      /* Shared Navigation & Footer */
+      nav_home: 'Home',
+      nav_why: 'Why Us',
       nav_features: 'Features',
       nav_gallery: 'Moments',
       nav_pricing: 'Pricing',
       nav_faq: 'FAQ',
-      nav_home: 'Home',
-      nav_try: 'Try the camera',
+      nav_try: 'Try Camera',
       lang_btn: 'नेपाली',
-      theme_auto: 'Theme',
+      footer_tag: 'Private QR event camera & live shared album for weddings and celebrations across Nepal.',
+      footer_col_explore: 'Explore',
+      footer_col_plan: 'Plan',
+      footer_col_connect: 'Connect',
+      footer_credits: 'Media Credits',
+      footer_copy: '© GuestCam Nepal — Every guest becomes your photographer.',
 
-      hero_eyebrow: 'For weddings, birthdays & celebrations in Nepal',
+      /* Home Page */
+      hero_eyebrow: 'For weddings & celebrations across Nepal',
       hero_title: 'Collect every photo & video your guests take.',
-      hero_subtitle:
-        'One QR code on every table. Guests scan, shoot HD photos & 60s videos — even offline — straight into your private live album.',
-      hero_cta_demo: 'Try the live camera',
+      hero_subtitle: 'One QR code on every table. Guests scan and shoot HD photos & 60s videos straight into your private live album.',
+      hero_cta_demo: 'Try Live Camera',
+      hero_cta_pricing: 'See Pricing',
       hero_cta_contact: 'Book on Instagram',
       hero_bullet_1: 'No app or login',
-      hero_bullet_2: 'HD photos & videos',
+      hero_bullet_2: 'HD photos & 60s video',
       hero_bullet_3: 'Works offline',
-      hero_card_label: 'Live Event Wall',
+      hero_card_label: 'Live Event Album · 142 photos',
       hero_card_title: 'Uploaded by Sita · just now',
-      hero_card_badge: 'Live',
-      occ_label: 'Works for',
+      hero_card_sub: 'Original HD · Private album',
+
+      occ_label: 'Made for',
       occ_1: 'Weddings',
       occ_2: 'Engagements',
       occ_3: 'Birthdays',
       occ_4: 'Anniversaries',
       occ_5: 'Graduations',
-      occ_6: 'Corporate Parties',
-
-      why_kicker: 'Why Choose Us',
-      why_title: 'Made for real weddings, from the first ritual to the last dance',
-      why_lead:
-        'Traditional disposable cameras run out and shared drive folders stay empty. GuestCam makes capturing memories effortless for every relative and friend.',
-      why_1_t: 'No app required',
-      why_1_d: 'Guests simply point their phone camera at your wedding QR code and start shooting in seconds.',
-      why_2_t: 'Nepali & English Voice Guide',
-      why_2_d: 'One-tap guest badges and natural Nepali voice prompts make it effortless for elders.',
-      why_3_t: '100% Offline Banquet Sync',
-      why_3_d: 'No hall Wi-Fi? Shots save on the guest’s phone and auto-upload once signal returns.',
-      why_4_t: 'Private Host Studio & 3rd Vault Album',
-      why_4_d: 'Custom tags, 1-click ZIP export, plus your couple-only Private Vault with 10 GB cloud.',
-      why_5_t: 'TikTok Reel & Blessings Book',
-      why_5_d: 'Vertical swipe reel, double-tap likes, and Wedding Blessings or Party Letters.',
-      why_6_t: 'Live Reception Projector Wall',
-      why_6_d: 'Open one link on any venue TV or projector to stream approved candids live.',
-      why_7_t: 'TikTok-style reel',
-      why_7_d: 'Browse the celebration as a smooth vertical story reel built for sharing with family and friends.',
-      why_8_t: 'Works on every phone',
-      why_8_d: 'Runs smoothly in Safari and Chrome on iPhone and Android without filling up anyone’s storage.',
+      occ_6: 'Corporate',
 
       how_kicker: 'How it works',
-      how_title: 'Zero setup for guests. Complete control for you.',
-      how_lead: 'We print or send your custom QR cards. Put them on tables, the entrance, or the stage screen.',
+      how_title: 'Scan, shoot, and relive — in 3 steps.',
       step_1_t: 'Scan the table QR',
       step_1_d: 'Opens in Safari or Chrome in 2 seconds — no app, no login.',
       step_2_t: 'Shoot — even offline',
-      step_2_d: 'Original HD photos, 60s video & 4-strip booth. Auto-syncs when signal returns.',
+      step_2_d: 'HD photos, 60s video & 4-strip booth auto-sync when signal returns.',
       step_3_t: 'Watch live & keep forever',
-      step_3_d: 'Stream live on the hall screen, curate in Host Studio, or download a 1-click ZIP.',
-      studio_kicker: 'Couple Studio',
-      studio_title: 'Curate every shot from your own dashboard',
-      studio_desc: 'You always stay in charge of your wedding memories. Review incoming guest shots anytime and decide what shines.',
-      studio_pill_1: 'Publish favorites',
-      studio_pill_2: 'Hide off-moments',
-      studio_pill_3: 'Download full ZIP',
+      step_3_d: 'Stream on the hall screen, curate in Host Studio, or download 1-click ZIP.',
 
-      feat_kicker: 'Built for real Nepali events',
-      feat_title: 'Designed so guests of every generation succeed on the first tap.',
-      feat_lead: 'From mehendi and swayambar to late-night dance floors, every feature feels natural on the big day.',
-      feat_1_t: '60s HD Video, Photo Booth & Filters',
-      feat_1_d: '4-strip countdown booth, Flash Drag glow, vintage film & crisp 60s video in-browser.',
-      feat_2_t: 'Blessings & Notes',
-      feat_2_d: 'Pair candid portraits with warm English or Nepali wishes from elders, cousins, and college friends.',
-      feat_3_t: 'Live Reception Wall',
-      feat_3_d: 'Connect any laptop or TV to display a fresh, moderated slideshow of guest photos during dinner.',
-      feat_4_t: 'Vertical Story Reel',
-      feat_4_d: 'Swipe through highlights in a full-screen TikTok-style vertical reel the morning after the wedding.',
-      feat_5_t: 'Venue-Ready Resilience',
-      feat_5_d: 'Designed for crowded banquet halls and outdoor gardens where mobile networks slow down.',
-      feat_6_t: 'One-Click Keepsake ZIP',
-      feat_6_d: 'Download every original high-resolution guest photo and blessing neatly bundled in a single ZIP file.',
+      hub_kicker: 'Explore GuestCam',
+      hub_title: 'Jump straight to what you need.',
+      hub_why_t: 'Why Nepal couples switch',
+      hub_why_d: 'Compare WhatsApp & Drive links vs GuestCam’s offline-proof HD albums.',
+      hub_why_cta: 'Compare now →',
+      hub_feat_t: 'Booth, Live Wall & Private Vault',
+      hub_feat_d: '4-strip booth, 60s video, reception projector wall, and 10 GB couple cloud.',
+      hub_feat_cta: 'See all features →',
+      hub_gal_t: 'Real celebration candids',
+      hub_gal_d: 'Browse live clips, mandap close-ups, and dance-floor highlights.',
+      hub_gal_cta: 'View gallery →',
+      hub_price_t: 'Honest Nepal Pricing — Starting NPR 2,499',
+      hub_price_d: 'Flat fee, unlimited guests. Bundle 2 wedding days + lifelong site & 10 GB cloud for NPR 4,999.',
+      hub_price_cta: 'View plans & save NPR 999 →',
+      hub_faq_t: 'Quick answers',
+      hub_faq_d: 'Weak Wi-Fi, privacy, ZIP downloads, and 2-minute Instagram booking.',
+      hub_faq_cta: 'Read FAQ →',
 
-      cmp_kicker: 'Why couples switch to GuestCam',
-      cmp_title: 'Stop chasing 200 friends for blurry forwarded photos.',
-      cmp_lead: 'Your photographer captures the stage. GuestCam captures the table laughs, baraat energy, and late-night hugs — without the post-wedding headache.',
+      cta_title: 'See how fast it feels on your own phone.',
+      cta_sub: 'Test the live camera free right now, or DM us on Instagram to reserve your date.',
+
+      /* Why Us Page */
+      why_page_eyebrow: 'Why GuestCam Nepal',
+      why_page_title: 'Why couples & families across Nepal switch to GuestCam.',
+      why_page_lead: 'Your photographer captures the stage. GuestCam captures the table laughs, baraat energy, and late-night hugs — without chasing 200 phones.',
       cmp_old_badge: 'The usual headache',
-      cmp_old_title: 'WhatsApp groups & Drive links',
+      cmp_old_title: 'WhatsApp & Drive Links',
       cmp_old_1: 'Chasing 200 friends for weeks — and still missing half the photos',
-      cmp_old_2: 'WhatsApp & Messenger crush your photos and videos into blurry, compressed copies',
-      cmp_old_3: 'Drive folders force Google logins, so elders and busy relatives simply give up',
-      cmp_old_4: 'Weak banquet hall Wi-Fi fails uploads mid-party and moments stay trapped on phones',
-      cmp_old_5: 'Waiting 4–8 weeks just to relive a single candid from your own reception',
+      cmp_old_2: 'WhatsApp & Messenger crush photos and videos into blurry copies',
+      cmp_old_3: 'Drive links force Google logins, so elders and relatives give up',
+      cmp_old_4: 'Weak banquet Wi-Fi fails uploads mid-party and shots stay trapped',
+      cmp_old_5: 'Waiting 4–8 weeks just to relive a single candid from reception',
       cmp_new_badge: 'With GuestCam Nepal',
       cmp_new_title: 'Every photo & video, ready tonight',
-      cmp_new_1: 'Original-quality HD photos & crisp videos saved straight into one private album',
-      cmp_new_2: 'Works offline inside crowded party palaces — auto-uploads the moment signal returns',
-      cmp_new_3: 'Scan once, tap once — zero app download, zero login, friendly for every generation',
-      cmp_new_4: 'Watch candids glow on the reception screen tonight & wake up to 1,000+ memories tomorrow',
-      cmp_new_5: 'Keep a lifelong personal site with 10 GB private cloud storage — save your phone storage with zero need to download heavy files every time',
-      cmp_cta_book: 'Reserve on @guestcam_nepal',
-      cmp_cta_demo: 'Try live camera',
+      cmp_new_1: 'Original-quality HD photos & 60s videos straight into one private album',
+      cmp_new_2: 'Works offline inside crowded party palaces — auto-syncs when signal returns',
+      cmp_new_3: 'Scan once, tap once — zero app download, zero login, friendly for all ages',
+      cmp_new_4: 'Stream candids live on the reception projector & wake up to 1,000+ memories',
+      cmp_new_5: 'Lifelong personal site + 10 GB private cloud — keep memories off your phone storage',
 
+      why_pillars_kicker: 'Built for real Nepali venues',
+      why_pillars_title: 'Four things generic photo apps get wrong.',
+      why_3_t: '100% Offline Banquet Sync',
+      why_3_d: 'No hall Wi-Fi? Shots save safely on the guest’s phone and auto-upload the second signal returns.',
+      why_2_t: 'Elders-Friendly Nepali & English Voice Guide',
+      why_2_d: 'One-tap guest badges and natural Nepali voice prompts make it effortless for parents and grandparents.',
+      why_hd_t: 'Original-Quality HD Photos & 60s Video',
+      why_hd_d: 'Zero messaging compression. Every photo and 60-second video arrives crisp and ready to print or share.',
+      why_4_t: 'Private Host Studio & 3rd Couple Vault',
+      why_4_d: 'Moderate shots, export 1-click ZIPs, and keep private couple memories in your 3rd Vault with 10 GB cloud.',
+
+      why_ed_kicker: 'Designed for every generation',
+      why_ed_title: 'From grandparents at the mandap to college friends on the dance floor.',
+      why_ed_body: 'When there is no app to install and no password to remember, everyone actually participates. You get hundreds of real angles you would never see otherwise.',
+      stat_open: 'To open camera',
+      stat_apps: 'Apps or logins',
+      stat_offline: 'Offline-ready',
+
+      /* Features Page */
+      feat_kicker: 'Product Features',
+      feat_page_title: 'Every tool to capture, stream & keep your celebration.',
+      feat_page_lead: 'Designed so guests of every generation succeed on the first tap — from Mehendi to the final reception dance.',
+      f1_label: 'Instant QR Access',
+      f1_title: 'One QR card on every table. Zero apps to install.',
+      f1_desc: 'Guests scan with their normal iPhone or Android camera — opens in Safari or Chrome in 2 seconds.',
+      f1_c1: 'Printable table cards, entrance signs & WhatsApp invite link',
+      f1_c2: 'Zero app downloads, zero sign-ups, zero passwords',
+      f1_c3: 'Nepali & English voice guide for elders',
+      f2_label: 'Live Shared Album',
+      f2_title: 'Every candid shot in one private album — live tonight.',
+      f2_desc: 'Organize memories by ceremony tags (Mehendi, Swayamvar, Reception) and download everything in 1 click.',
+      f2_c1: 'Offline-proof queue syncs automatically when venue signal returns',
+      f2_c2: 'Custom ceremony tags & guest badges',
+      f2_c3: '1-click full original-resolution ZIP download',
+      f3_label: 'Creative Camera Modes',
+      feat_1_t: '60s HD Video, 4-Strip Photo Booth & Filters',
+      feat_1_d: '4-strip countdown booth, Flash Drag party glow, vintage film & crisp 60s video right inside the browser.',
+      f3_c1: '3-2-1 automatic 4-frame photo booth strips',
+      f3_c2: 'Flash Drag, Vintage Film, B&W & Vivid filters',
+      f3_c3: 'Crisp 60-second HD videos with sound',
+      f3_cta: 'Test filters in Live Demo',
+      f4_label: 'Live Hall Screen',
+      why_6_t: 'Live Reception Projector Wall',
+      why_6_d: 'Open one link on any venue laptop, TV, or LED wall to stream approved guest photos live during dinner.',
+      f4_c1: 'Auto-refreshes as guests shoot from their tables',
+      f4_c2: 'Displays your QR code on screen so more guests join in',
+      f4_c3: 'Full Host Studio moderation before anything appears',
+      f5_label: 'Total Privacy & Control',
+      f5_c1: 'Approve, hide, or favorite any guest upload in 1 tap',
+      f5_c2: 'Dedicated 3rd Couple-Only Private Vault album',
+      f5_c3: '10 GB private cloud included — save your phone storage',
+      f6_label: 'Relive & Read Forever',
+      why_5_t: 'TikTok-Style Vertical Reel & Blessings Book',
+      why_5_d: 'Swipe through your celebration in a vertical reel with double-tap likes, paired with a digital Wedding Blessings & Party Messages book.',
+      f6_c1: 'Smooth vertical story reel for photos & 60s clips',
+      f6_c2: 'Warm English & Nepali wishes saved right beside portraits',
+      f6_c3: 'Share one lifelong personal link with family abroad',
+      feat_cta_title: 'Ready to try the camera yourself?',
+      feat_cta_sub: 'Test filters and shutter speed on your phone, or compare our transparent Nepal plans.',
+
+      /* Pricing Page */
       price_kicker: 'Honest Nepal Pricing · Pair & Save',
-      price_title: 'Less than the cost of one flower garland. Every guest’s memories forever.',
-      price_lead: 'One flat fee, unlimited guests, HD photos & videos, and offline-proof capture. Bundle two wedding days together and save instantly.',
+      price_title: 'Less than one flower garland. Every guest’s memories forever.',
+      price_lead: 'One flat fee, unlimited guests, original HD photos & videos, and offline-proof capture.',
       p1_kicker: '1 Event · 7-Day Album',
-      p1_name: 'Single Event (Party / Birthday)',
+      p1_name: 'Single Event',
       p1_desc: 'Birthdays, engagements, baby showers, house parties & single-day celebrations.',
-      p1_unit: '7-day online album · Download ZIP before expiry',
+      p1_unit: '7-day online album · 1-click ZIP download',
       p1_f1: 'Unlimited guests — zero per-guest fees',
       p1_f2: 'Original-quality HD photos & videos',
-      p1_f3: 'Works offline when venue Wi-Fi drops',
-      p1_f4: 'Live shared album, TikTok reel & Messages / Letters book',
-      p1_f5: '7-day online gallery access + 1-click full ZIP download',
+      p1_f3: 'Offline-proof capture for weak venue Wi-Fi',
+      p1_f4: 'Live shared album, vertical reel & Messages book',
+      p1_f5: '7-day online gallery + 1-click full ZIP download',
       p1_cta: 'Book Single Event',
       p2_badge: 'Most Popular · Lifelong Site + 2 Days',
       p2_kicker: 'Mehendi + Wedding or Wedding + Reception',
       p2_name: 'Wedding Pair Pack',
-      p2_desc: '2 celebration days together + your own lifelong personal photo & video site with 10 GB private cloud storage.',
+      p2_desc: '2 celebration days + lifelong personal site + 10 GB private cloud & 3rd Couple Vault.',
       p2_save: 'Save NPR 999',
-      p2_unit: 'Lifelong Personal Site · 10 GB Private Cloud Included',
-      p2_f1: 'Lifelong personal site — keep every memory forever',
-      p2_f2: 'Private Vault Album + 10 GB cloud — save phone storage vs iCloud/Drive',
+      p2_unit: 'Lifelong Personal Site · 10 GB Private Cloud',
+      p2_f1: '2 celebration days + lifelong personal photo & video site',
+      p2_f2: '3rd Couple-Only Private Vault Album + 10 GB private cloud',
       p2_f3: 'Unlimited guests, original HD photos & 60s videos (offline-proof)',
-      p2_f4: '4-Strip Photo Booth, Flash Drag, filters & up to 3 custom tags',
+      p2_f4: '4-Strip Photo Booth, Flash Drag, filters & custom tags',
       p2_f5: 'Blessings book, Host Studio, Live Wall + printable QR pack',
       p2_cta: 'Book Wedding Pair Pack',
       p3_kicker: 'Multi-Day Full Coverage',
@@ -147,62 +191,67 @@
       p3_f4: 'Dedicated event-day live support & screen setup',
       p3_f5: 'Extended backup archive & full HD delivery',
       p3_cta: 'Book Grand VIP',
-      price_note: 'Test the live camera free on your own phone before booking. DM @guestcam_nepal with your wedding dates to lock your private link in minutes.',
-      price_demo_btn: 'Try free camera demo',
+      inc_1_t: 'Unlimited Guests',
+      inc_1_d: '50 or 500 guests — zero extra fees.',
+      inc_2_t: 'No App or Login',
+      inc_2_d: 'Works in Safari & Chrome in 2 seconds.',
+      inc_3_t: 'Offline Banquet Sync',
+      inc_3_d: 'Never lose a shot when hall Wi-Fi drops.',
+      inc_4_t: '1-Click Original ZIP',
+      inc_4_d: 'Download every full-res memory at once.',
+      price_note: 'Test the live camera on your own phone before booking. DM @guestcam_nepal on Instagram with your event date to lock your private link in minutes.',
+      price_demo_btn: 'Try Camera Demo',
       price_ig_btn: 'DM @guestcam_nepal',
 
+      /* Gallery / Moments Page */
       gal_kicker: 'Real moments',
+      gal_home_title: 'Candid shots from every table.',
+      gal_see_all: 'See all moments →',
       gal_title: 'The candid shots your photographer can’t be everywhere for.',
-      gal_try_btn: 'Test the camera yourself',
+      gal_lead: 'Unscripted laughter, marigold garlands, table toasts, and live reception walls captured straight from guest phones.',
+      gal_f_all: 'All',
+      gal_f_weddings: 'Weddings',
+      gal_f_candids: 'Candids',
+      gal_f_booth: 'Booth & Wall',
+      gal_tag_clip: 'Live Clip',
+      gal_tag_booth: '4-Strip Booth',
+      gal_tag_wall: 'Live Wall',
       gal_cap_1: 'Sparkler exit · captured from the crowd',
+      gal_cap_couple: 'Golden-hour marigold candids',
       gal_cap_2: 'Close-ups from family at the mandap',
       gal_cap_3: 'Dance floor energy',
       gal_cap_4: 'Table toasts & behind-the-scenes clips',
-      cta_sub: 'Open the live browser camera right now, or message us on Instagram to reserve your date.',
-      footer_tag: 'Private QR event camera & live shared album.',
-      gal_lead: 'The unscripted laughter, floral garlands, toasts, and dance-floor energy your guests see up close.',
-      gal_tag_photo: 'Guest Shot',
-      gal_tag_clip: 'Live Reel Clip',
-      gal_c1: 'Swayambar garlands & courtyard walk',
-      gal_c2: 'Close-up ring ceremony blessing',
-      gal_c3: 'Quiet smiles between rituals',
+      gal_c_qr: 'Scanning the tabletop QR card',
+      gal_c_booth: '4-strip in-browser photo booth',
+      gal_c_wall: 'Live reception projector wall',
       gal_c4: 'Warm outdoor embrace after vows',
       gal_c5: 'Evening reception toast with friends',
-      gal_c6: 'Sparklers & midnight cheer',
-      gal_c7: 'Aisle cheers from family & bridesmaids',
-      gal_c8: 'First dance floor spin under fairy lights',
-      gal_c9: 'Champagne toast at the family table',
-      gal_c10: 'Pure laughter during cocktail hour',
+      gal_c8: 'First dance under fairy lights',
+      gal_c9: 'Cheers from the family table',
+      gal_cta_title: 'Want your celebration album to look like this?',
+      gal_cta_sub: 'Try our interactive browser camera right now or check our flat Nepal pricing.',
 
-      callout_title: 'See how effortless it feels for your guests',
-      callout_desc: 'Open our interactive browser camera right now — test the countdown, film filters, and local demo album on your own phone.',
-      callout_btn: 'Open live camera demo',
-
+      /* FAQ Page */
       faq_kicker: 'FAQ',
-      faq_title: 'Quick answers before your big day',
-      faq_1_q: 'Do our guests have to download an app or create an account?',
-      faq_1_a: 'Never. Guests scan one QR code and the GuestCam camera opens straight in Safari or Chrome — no app store download, no password, and no login.',
-      faq_2_q: 'What happens if the banquet hall or garden venue has weak Wi-Fi?',
-      faq_2_a: 'GuestCam is offline-friendly. If signal drops while a guest takes photos, those shots stay safe on their phone and upload automatically as soon as connection returns.',
-      faq_3_q: 'Can we hide photos we don’t want shown publicly?',
-      faq_3_a: 'Yes. With Couple Studio, you can publish your favorite photos, hide anything blurry or private, and download the full collection as a ZIP archive.',
-      faq_4_q: 'Does it work on older iPhones and Android phones?',
-      faq_4_a: 'Yes. GuestCam runs in standard mobile web browsers and works smoothly across iOS and Android devices.',
-      faq_5_q: 'How do we book GuestCam for our wedding?',
-      faq_5_a: 'Send us a message on Instagram at @guestcam_nepal with your wedding date and venue, and we will help set up your custom QR album.',
+      faq_title: 'Quick answers before your big day.',
+      faq_lead: 'Everything you need to know about QR scanning, weak banquet Wi-Fi, privacy, and booking.',
+      faq_1_q: 'Do guests need to install an app or create an account?',
+      faq_1_a: 'No. Guests scan your QR code with their normal phone camera and start shooting in Safari or Chrome immediately — zero app downloads, zero passwords, zero logins.',
+      faq_2_q: 'What if the banquet hall or venue has weak Wi-Fi?',
+      faq_2_a: 'GuestCam is built for crowded Nepali party palaces. Photos and videos save safely on the guest’s phone first and auto-upload in the background the moment signal returns.',
+      faq_3_q: 'Are our photos private, and what is the 3rd Couple Vault?',
+      faq_3_a: 'Yes. Only guests with your private QR code or link can enter, and you can hide any photo from Host Studio. Wedding Pair Pack & VIP also include a locked 3rd Couple-Only Private Vault album with 10 GB private cloud storage.',
+      faq_4_q: 'How do we download all photos and videos after the event?',
+      faq_4_a: 'Open your Host Studio and tap Download ZIP to save every original-resolution photo and video to your laptop or phone in one click.',
+      faq_5_q: 'How does the local demo camera on this website work?',
+      faq_5_a: 'The demo page runs completely on your own phone so you can test the shutter, timer, and film filters. Nothing is uploaded until you book your own private event site.',
+      faq_6_q: 'How do we book and get our printable QR cards?',
+      faq_6_a: 'Send a DM to @guestcam_nepal on Instagram with your event dates and couple names. We set up your private album and send print-ready QR cards (or deliver printed standees on VIP) within minutes.',
+      faq_book_kicker: 'Fast Booking',
+      faq_book_title: 'Book in 2 Minutes on Instagram @guestcam_nepal',
+      faq_book_desc: 'Send us your wedding or celebration dates on Instagram DM. We’ll reply quickly with your custom preview and QR card pack.',
 
-      cta_kicker: 'Get In Touch',
-      cta_title: 'Ready to see your wedding through every guest’s eyes?',
-      cta_lead: 'Message us on Instagram to bring GuestCam to your celebration, or try the interactive camera demo right now.',
-      cta_insta: 'Message us on Instagram (@guestcam_nepal)',
-      cta_demo: 'Try the camera',
-
-      footer_copy: 'GuestCam — Every guest becomes your photographer.',
-      footer_insta: 'Instagram @guestcam_nepal',
-      footer_demo: 'Live Camera Demo',
-      footer_credits: 'Media Credits',
-
-      /* Demo page */
+      /* Demo Camera Page */
       demo_kicker: 'Interactive Browser Camera',
       demo_title: 'Try the camera',
       demo_notice: 'Demo mode — photos stay on your phone, nothing is uploaded. At a real wedding they appear in the live shared album instantly.',
@@ -217,6 +266,7 @@
       cam_upload_short: 'Pick photo',
       cam_shutter_aria: 'Take photo',
       filter_original: 'Original',
+      filter_flash_drag: 'Flash Drag',
       filter_vintage: 'Vintage',
       filter_bw: 'B&W',
       filter_vivid: 'Vivid',
@@ -230,134 +280,178 @@
       album_count_zero: '0 photos'
     },
     ne: {
-      nav_why: 'किन GuestCam?',
-      nav_how: 'कसरी चल्छ',
+      /* Shared Navigation & Footer */
+      nav_home: 'गृहपृष्ठ',
+      nav_why: 'किन हामी?',
       nav_features: 'विशेषताहरू',
-      nav_gallery: 'उत्सवका झलक',
+      nav_gallery: 'झलकहरू',
       nav_pricing: 'मूल्य',
       nav_faq: 'प्रश्नोत्तर',
-      nav_home: 'गृहपृष्ठ',
       nav_try: 'क्यामेरा चलाउनुहोस्',
       lang_btn: 'English',
-      theme_auto: 'थिम',
+      footer_tag: 'नेपालका विवाह र उत्सवहरूका लागि निजी QR इभेन्ट क्यामेरा र लाइभ साझा एल्बम।',
+      footer_col_explore: 'अन्वेषण',
+      footer_col_plan: 'योजना',
+      footer_col_connect: 'सम्पर्क',
+      footer_credits: 'मिडिया क्रेडिट',
+      footer_copy: '© GuestCam Nepal — हरेक पाहुना बन्छन् तपाईंको फोटोग्राफर।',
 
-      hero_eyebrow: 'नेपालका विवाह, जन्मदिन र उत्सवहरूका लागि',
+      /* Home Page */
+      hero_eyebrow: 'नेपालभरका विवाह र उत्सवहरूका लागि',
       hero_title: 'पाहुनाले खिचेका हरेक फोटो र भिडियो एकै ठाउँमा।',
-      hero_subtitle:
-        'टेबलमा एउटा QR कोड राख्नुहोस्। पाहुनाले स्क्यान गरेर फोनकै ब्राउजरबाट सक्कली गुणस्तरका फोटो र भिडियो खिच्छन् — अफलाइनमा पनि — अनि सबै पल तपाईंको निजी लाइभ एल्बममा जम्मा हुन्छन्।',
+      hero_subtitle: 'टेबलमा एउटा QR कोड राख्नुहोस्। पाहुनाले स्क्यान गरी HD फोटो र ६० सेकेन्डको भिडियो सीधै तपाईंको निजी लाइभ एल्बममा पठाउँछन्।',
       hero_cta_demo: 'लाइभ क्यामेरा चलाउनुहोस्',
+      hero_cta_pricing: 'मूल्य हेर्नुहोस्',
       hero_cta_contact: 'Instagram मा बुक गर्नुहोस्',
       hero_bullet_1: 'एप र लगइन नचाहिने',
-      hero_bullet_2: 'HD फोटो र भिडियो',
+      hero_bullet_2: 'HD फोटो र ६० से. भिडियो',
       hero_bullet_3: 'अफलाइनमा पनि चल्ने',
-      hero_card_label: 'लाइभ साझा एल्बम',
+      hero_card_label: 'लाइभ एल्बम · १४२ फोटो',
       hero_card_title: 'सीताले भर्खरै पठाएको',
-      hero_card_badge: 'लाइभ',
+      hero_card_sub: 'सक्कली HD · निजी एल्बम',
+
       occ_label: 'उपयुक्त उत्सव',
       occ_1: 'विवाह',
       occ_2: 'इन्गेजमेन्ट',
       occ_3: 'जन्मदिन',
       occ_4: 'वार्षिकोत्सव',
       occ_5: 'दीक्षान्त',
-      occ_6: 'कर्पोरेट पार्टी',
-
-      why_kicker: 'किन हामीलाई रोज्ने',
-      why_title: 'मण्डपदेखि रिसेप्सनको नाचसम्म, हरेक विवाहका लागि बनाइएको',
-      why_lead:
-        'डिस्पोजेबल क्यामेरा सकिन्छन् र साझा फोल्डर खाली नै रहन्छन्। GuestCam ले हरेक आफन्त र साथीका लागि फोटो खिच्न सजिलो बनाउँछ।',
-      why_1_t: 'कुनै एप चाहिँदैन',
-      why_1_d: 'पाहुनाले फोनको क्यामेराले विवाहको QR कोड स्क्यान गरेर तुरुन्तै फोटो खिच्न सक्छन्।',
-      why_2_t: 'नेपाली र अंग्रेजी आवाज निर्देशन',
-      why_2_d: 'एकै ट्यापमा पाहुना ब्याच र नेपाली आवाज गाइडले गर्दा परिवार र ज्येष्ठ नागरिकलाई टाइप वा लगइनको झन्झट हुँदैन।',
-      why_3_t: 'पार्टी प्यालेसको वाइफाइ नचले पनि अफलाइन काम गर्छ',
-      why_3_d: 'हलभित्र नेटवर्क कमजोर भए पनि सक्कली HD फोटो र भिडियो फोनमै सुरक्षित रहन्छन् र सिग्नल आउनासाथ आफैँ अपलोड हुन्छन्।',
-      why_4_t: 'निजी Host Studio र आफ्नै ट्याग',
-      why_4_d: 'सफा ड्यासबोर्डबाट आफ्नै कार्यक्रम ट्याग राख्नुहोस्, फोटो छान्नुहोस्, नचाहिने लुकाउनुहोस् र एक क्लिकमा पूरा ZIP डाउनलोड गर्नुहोस्।',
-      why_5_t: 'टिकटक-शैलीको रिल, विवाह आशीर्वाद र पार्टी सन्देश',
-      why_5_d: 'पाहुनाले फोटो र भिडियो ठाडो स्वाइप गरेर हेर्न, डबल-ट्यापमा लाइक गर्न र विवाहका लागि आशीर्वाद तथा पार्टी/जन्मदिनका लागि सन्देश र चिठी छोड्न सक्छन्।',
-      why_6_t: 'लाइभ रिसेप्सन प्रोजेक्टर वाल',
-      why_6_d: 'हलको जुनसुकै ल्यापटप वा टिभीमा एउटा लिंक खोलेर स्वीकृत फोटोहरू भोजकै बेला लाइभ देखाउनुहोस्।',
-      why_7_t: 'टिकटक-शैलीको रिल',
-      why_7_d: 'पूरा विवाहको सम्झनालाई परिवार र साथीहरूसँग रमाउँदै ठाडो स्टोरी रिलका रूपमा हेर्नुहोस्।',
-      why_8_t: 'हरेक फोनमा चल्छ',
-      why_8_d: 'iPhone र Android दुवैको Safari र Chrome मा कसैको फोन स्टोरेज नभरिएरै सहज चल्छ।',
+      occ_6: 'कर्पोरेट',
 
       how_kicker: 'कसरी चल्छ',
-      how_title: 'पाहुनाका लागि शून्य झन्झट। तपाईंको पूर्ण नियन्त्रण।',
-      how_lead: 'हामी कस्टम QR कार्ड तयार गर्छौं। टेबल, प्रवेशद्वार वा स्टेज स्क्रिनमा राख्नुहोस्।',
-      step_1_t: 'पाहुनाले QR कोड स्क्यान गर्छन्',
-      step_1_d: 'जुनसुकै iPhone वा Android क्यामेराले कार्ड स्क्यान गर्नासाथ २ सेकेन्डमा ब्राउजर क्यामेरा खुल्छ — न एप, न लगइन।',
-      step_2_t: 'ब्राउजरमै खिच्नुहोस् — अफलाइनमा पनि',
-      step_2_d: 'हलको वाइफाइ नचले पनि क्यान्डिड फोटो, ४-स्ट्रिप फोटो बुथ र फिल्म फिल्टर सुरक्षित सेभ भई आफैँ अपलोड हुन्छन्।',
-      step_3_t: 'लाइभ हेर्नुहोस् र सबै डाउनलोड गर्नुहोस्',
-      step_3_d: 'हरेक फोटो लाइभ रिसेप्सन वाल र निजी Host Studio मा पुग्छ। मनपरेका छान्नुहोस् र एक क्लिकमा ZIP डाउनलोड गर्नुहोस्।',
-      studio_kicker: 'Couple Studio',
-      studio_title: 'आफ्नै ड्यासबोर्डबाट हरेक फोटो छान्नुहोस्',
-      studio_desc: 'विवाहका सम्झनाको नियन्त्रण सधैँ तपाईंको हातमा रहन्छ। पाहुनाका फोटो हेर्नुहोस् र कुन देखाउने आफैँ तय गर्नुहोस्।',
-      studio_pill_1: 'मनपरेका प्रकाशित गर्नुहोस्',
-      studio_pill_2: 'नचाहिने लुकाउनुहोस्',
-      studio_pill_3: 'पूरा ZIP डाउनलोड गर्नुहोस्',
+      how_title: 'स्क्यान, क्लिक र सम्झना — मात्र ३ चरणमा।',
+      step_1_t: 'टेबलको QR स्क्यान गर्नुहोस्',
+      step_1_d: 'Safari वा Chrome मा २ सेकेन्डमै खुल्छ — न एप, न लगइन।',
+      step_2_t: 'खिच्नुहोस् — अफलाइनमा पनि',
+      step_2_d: 'HD फोटो, ६० से. भिडियो र ४-स्ट्रिप बुथ सिग्नल आउनासाथ आफैँ अपलोड हुन्छ।',
+      step_3_t: 'लाइभ हेर्नुहोस् र सधैँ राख्नुहोस्',
+      step_3_d: 'हलको स्क्रिनमा लाइभ देखाउनुहोस्, Host Studio बाट छान्नुहोस् वा १-क्लिक ZIP डाउनलोड गर्नुहोस्।',
 
-      feat_kicker: 'वास्तविक नेपाली कार्यक्रमका लागि निर्मित',
-      feat_title: 'हरेक उमेरका पाहुनाले पहिलो ट्यापमै सजिलै चलाउन सक्ने।',
-      feat_lead: 'मेहेन्दी, स्वयंवरदेखि रातिको डान्स फ्लोरसम्म हरेक क्षण स्वाभाविक रूपमा कैद हुन्छ।',
-      feat_1_t: '४-स्ट्रिप फोटो बुथ, Flash Drag र फिल्म फिल्टर',
-      feat_1_d: '३-२-१ काउन्टडाउन फोटो बुथ, फ्ल्यास, Flash Drag पार्टी इफेक्ट, भिन्टेज फिल्म र HD भिडियो सीधै ब्राउजरमै।',
-      feat_2_t: 'आशीर्वाद र सन्देश',
-      feat_2_d: 'प्राकृतिक फोटोहरूसँगै मान्यजन र साथीहरूका नेपाली वा अंग्रेजी शुभकामना सँगाल्नुहोस्।',
-      feat_3_t: 'लाइभ रिसेप्सन वाल',
-      feat_3_d: 'जुनसुकै ल्यापटप वा टिभी जोडेर भोजकै बेला पाहुनाका ताजा फोटो स्क्रिनमा देखाउनुहोस्।',
-      feat_4_t: 'ठाडो स्टोरी रिल',
-      feat_4_d: 'विवाहको भोलिपल्टै पूरै उत्सवका उत्कृष्ट पलहरू रमाइलो रिल जस्तै स्वाइप गरेर हेर्नुहोस्।',
-      feat_5_t: 'भीडभाडमा पनि स्थिर',
-      feat_5_d: 'मोबाइल नेटवर्क सुस्त हुने ठूलो ब्याङ्क्वेट वा बगैँचामा पनि बिना अवरोध काम गर्ने।',
-      feat_6_t: 'एक क्लिकमै ZIP संग्रह',
-      feat_6_d: 'सबै उच्च-गुणस्तरका फोटो र आशीर्वाद सन्देशहरू एउटै ZIP फाइलमा डाउनलोड गर्नुहोस्।',
+      hub_kicker: 'GuestCam अन्वेषण गर्नुहोस्',
+      hub_title: 'तपाईंलाई चाहेको खण्डमा सीधै जानुहोस्।',
+      hub_why_t: 'किन नेपाली जोडीहरूले हामीलाई रोज्छन्',
+      hub_why_d: 'WhatsApp र Drive लिंक बनाम GuestCam को अफलाइन HD एल्बम तुलना गर्नुहोस्।',
+      hub_why_cta: 'तुलना हेर्नुहोस् →',
+      hub_feat_t: 'फोटो बुथ, लाइभ वाल र निजी भल्ट',
+      hub_feat_d: '४-स्ट्रिप बुथ, ६० से. भिडियो, प्रोजेक्टर वाल र १० GB निजी क्लाउड।',
+      hub_feat_cta: 'सबै विशेषता हेर्नुहोस् →',
+      hub_gal_t: 'उत्सवका वास्तविक पलहरू',
+      hub_gal_d: 'लाइभ क्लिप, मण्डपका नजिकका पल र डान्स फ्लोरका झलक हेर्नुहोस्।',
+      hub_gal_cta: 'ग्यालेरी हेर्नुहोस् →',
+      hub_price_t: 'स्पष्ट नेपाली मूल्य — रु २,४९९ बाट सुरु',
+      hub_price_d: 'असीमित पाहुना। २ दिनको विवाह प्याक + आजीवन साइट र १० GB क्लाउड मात्र रु ४,९९९ मा।',
+      hub_price_cta: 'प्याकेज हेर्नुहोस् र रु ९९९ बचत गर्नुहोस् →',
+      hub_faq_t: 'छिटो उत्तरहरू',
+      hub_faq_d: 'कमजोर वाइफाइ, गोपनीयता, ZIP डाउनलोड र २ मिनेटमै Instagram बुकिङ।',
+      hub_faq_cta: 'प्रश्नोत्तर पढ्नुहोस् →',
 
-      cmp_kicker: 'किन जोडीहरूले GuestCam रोज्छन्',
-      cmp_title: 'धमिलो फोटोको लागि २०० साथीलाई पछ्याउन छाड्नुहोस्।',
-      cmp_lead: 'फोटोग्राफरले स्टेज खिच्नुहुन्छ। GuestCam ले हरेक टेबलको हाँसो, जन्तीको रौनक र आत्मीय पल त्यही रात तपाईंको हातमा पुर्‍याउँछ।',
+      cta_title: 'आफ्नै फोनमा कति छिटो चल्छ हेर्नुहोस्।',
+      cta_sub: 'अहिले नै लाइभ क्यामेरा परीक्षण गर्नुहोस् वा मिति सुरक्षित गर्न Instagram मा सन्देश पठाउनुहोस्।',
+
+      /* Why Us Page */
+      why_page_eyebrow: 'किन GuestCam Nepal',
+      why_page_title: 'नेपालभरका जोडी र परिवारहरूले किन GuestCam रोज्छन्।',
+      why_page_lead: 'फोटोग्राफरले स्टेज खिच्नुहुन्छ। GuestCam ले हरेक टेबलको हाँसो, जन्तीको रौनक र आत्मीय पल त्यही रात तपाईंको हातमा पुर्‍याउँछ।',
       cmp_old_badge: 'पुरानो झन्झट',
-      cmp_old_title: 'WhatsApp ग्रुप र Drive लिंक',
+      cmp_old_title: 'WhatsApp र Drive लिंक',
       cmp_old_1: 'हप्तौंसम्म २०० साथीलाई फोटो पठाऊ भन्नुपर्ने — तैपनि आधा फोटो नआउने',
       cmp_old_2: 'WhatsApp र Messenger ले फोटो र भिडियो कम्प्रेस गरेर धमिलो बनाइदिने',
-      cmp_old_3: 'Drive मा गुगल लगइन चाहिने भएकाले परिवार र ज्येष्ठ पाहुनाले अपलोड नगर्ने',
+      cmp_old_3: 'Drive मा गुगल लगइन चाहिने भएकाले ज्येष्ठ पाहुनाले अपलोड नगर्ने',
       cmp_old_4: 'पार्टी प्यालेसमा वाइफाइ कमजोर हुँदा अपलोड रोकिने र फोटो फोनमै हराउने',
       cmp_old_5: 'आफ्नै रिसेप्सनको रमाइलो पल हेर्न ४–८ हप्ता कुर्नुपर्ने',
       cmp_new_badge: 'GuestCam नेपालसँग',
       cmp_new_title: 'हरेक फोटो र भिडियो, आजै राति तयार',
-      cmp_new_1: 'सक्कली उच्च-गुणस्तरका HD फोटो र भिडियो एउटै निजी एल्बममा सुरक्षित',
-      cmp_new_2: 'भीडभाड पार्टी प्यालेसमा अफलाइनमै चल्ने — सिग्नल आउनासाथ आफैँ अपलोड हुने',
+      cmp_new_1: 'सक्कली HD फोटो र ६० से. भिडियो एउटै निजी एल्बममा सुरक्षित',
+      cmp_new_2: 'भीडभाड पार्टी प्यालेसमा अफलाइनमै चल्ने — सिग्नल आउनासाथ आफैँ अपलोड',
       cmp_new_3: 'एक स्क्यान, एक ट्याप — न एप, न लगइन, हरेक उमेरका पाहुनामैत्री',
-      cmp_new_4: 'त्यही रात हलको स्क्रिनमा लाइभ देखिने र भोलिपल्टै १,०००+ सम्झना तयार हुने',
-      cmp_new_5: '१० GB निजी क्लाउड स्टोरेजसहितको आजीवन व्यक्तिगत साइट — हरेक पटक भारी फाइल डाउनलोड नगरी फोन स्टोरेज जोगाउनुहोस्',
-      cmp_cta_book: '@guestcam_nepal मा बुक गर्नुहोस्',
-      cmp_cta_demo: 'लाइभ क्यामेरा चलाउनुहोस्',
+      cmp_new_4: 'त्यही रात हलको प्रोजेक्टरमा लाइभ देखिने र भोलिपल्टै १,०००+ सम्झना तयार',
+      cmp_new_5: 'आजीवन व्यक्तिगत साइट + १० GB निजी क्लाउड — फोन स्टोरेज जोगाउनुहोस्',
 
+      why_pillars_kicker: 'नेपाली ब्याङ्क्वेटका लागि निर्मित',
+      why_pillars_title: 'सामान्य फोटो एपहरूले नसक्ने चार कुरा।',
+      why_3_t: '१००% अफलाइन ब्याङ्क्वेट सिङ्क',
+      why_3_d: 'हलको वाइफाइ नचले पनि फोटो पाहुनाको फोनमै सुरक्षित रहन्छ र सिग्नल आउनासाथ अपलोड हुन्छ।',
+      why_2_t: 'ज्येष्ठ पाहुनामैत्री नेपाली र अंग्रेजी आवाज गाइड',
+      why_2_d: 'एकै ट्यापको पाहुना ब्याज र सरल नेपाली आवाज निर्देशनले आमाबुवा र हजुरबुवा-हजुरआमालाई सजिलो बनाउँछ।',
+      why_hd_t: 'सक्कली गुणस्तरको HD फोटो र ६० से. भिडियो',
+      why_hd_d: 'कुनै कम्प्रेसन छैन। हरेक फोटो र भिडियो प्रिन्ट वा सेयर गर्न तयार सफा गुणस्तरमा आउँछ।',
+      why_4_t: 'निजी Host Studio र तेस्रो दम्पती भल्ट',
+      why_4_d: 'फोटो छान्नुहोस्, १-क्लिक ZIP डाउनलोड गर्नुहोस् र १० GB क्लाउडसहितको तेस्रो निजी भल्टमा दम्पतीका सम्झना राख्नुहोस्।',
+
+      why_ed_kicker: 'हरेक पुस्ताका लागि बनाइएको',
+      why_ed_title: 'मण्डपमा बसेका मान्यजनदेखि डान्स फ्लोरका साथीहरूसम्म।',
+      why_ed_body: 'एप डाउनलोड र पासवर्डको झन्झट नहुँदा सबै पाहुनाले रमाउँदै फोटो खिच्छन्। तपाईंले नदेखेका सयौँ आत्मीय कोणहरू सँगालिन्छन्।',
+      stat_open: 'क्यामेरा खुल्ने समय',
+      stat_apps: 'एप वा लगइन',
+      stat_offline: 'अफलाइन क्षमता',
+
+      /* Features Page */
+      feat_kicker: 'मुख्य विशेषताहरू',
+      feat_page_title: 'उत्सव कैद गर्न, लाइभ देखाउन र सधैँ सुरक्षित राख्न चाहिने सबै कुरा।',
+      feat_page_lead: 'मेहेन्दीदेखि रिसेप्सनको अन्तिम नाचसम्म हरेक उमेरका पाहुनाले पहिलो ट्यापमै चलाउन सक्ने।',
+      f1_label: 'तुरुन्त QR पहुँच',
+      f1_title: 'हरेक टेबलमा एउटा QR कार्ड। कुनै एप डाउनलोड गर्नु पर्दैन।',
+      f1_desc: 'सामान्य iPhone वा Android क्यामेराले स्क्यान गर्नासाथ २ सेकेन्डमा Safari वा Chrome मा खुल्छ।',
+      f1_c1: 'प्रिन्टेबल टेबल कार्ड, स्वागत बोर्ड र WhatsApp निमन्त्रणा लिंक',
+      f1_c2: 'न एप डाउनलोड, न साइन-अप, न पासवर्ड',
+      f1_c3: 'ज्येष्ठ पाहुनाका लागि नेपाली र अंग्रेजी आवाज गाइड',
+      f2_label: 'लाइभ साझा एल्बम',
+      f2_title: 'हरेक क्यान्डिड पल एउटै निजी एल्बममा — आजै राति।',
+      f2_desc: 'मेहेन्दी, स्वयंवर र रिसेप्सन ट्यागअनुसार सम्झना मिलाउनुहोस् र १ क्लिकमा डाउनलोड गर्नुहोस्।',
+      f2_c1: 'सिग्नल फर्किनासाथ आफैँ अपलोड हुने अफलाइन क्यु',
+      f2_c2: 'कस्टम कार्यक्रम ट्याग र पाहुना ब्याज',
+      f2_c3: '१-क्लिकमा सक्कली गुणस्तरको पूरा ZIP डाउनलोड',
+      f3_label: 'रचनात्मक क्यामेरा मोडहरू',
+      feat_1_t: '६० से. HD भिडियो, ४-स्ट्रिप फोटो बुथ र फिल्टर',
+      feat_1_d: '४-स्ट्रिप काउन्टडाउन बुथ, Flash Drag पार्टी ग्लो, भिन्टेज फिल्म र सफा ६० से. भिडियो सीधै ब्राउजरमै।',
+      f3_c1: '३-२-१ स्वचालित ४-फ्रेम फोटो बुथ स्ट्रिप',
+      f3_c2: 'Flash Drag, भिन्टेज फिल्म, B&W र Vivid फिल्टर',
+      f3_c3: 'आवाजसहितको सफा ६० सेकेन्डको HD भिडियो',
+      f3_cta: 'लाइभ डेमोमा फिल्टर परीक्षण गर्नुहोस्',
+      f4_label: 'हलको लाइभ स्क्रिन',
+      why_6_t: 'लाइभ रिसेप्सन प्रोजेक्टर वाल',
+      why_6_d: 'हलको जुनसुकै ल्यापटप, टिभी वा LED स्क्रिनमा एउटा लिंक खोलेर स्वीकृत फोटोहरू लाइभ देखाउनुहोस्।',
+      f4_c1: 'पाहुनाले फोटो खिच्दै जाँदा आफैँ अपडेट हुने',
+      f4_c2: 'थप पाहुना जोडिन स्क्रिनमै QR कोड देखिने',
+      f4_c3: 'कुनै पनि फोटो देखिनुअघि Host Studio बाट पूर्ण नियन्त्रण',
+      f5_label: 'पूर्ण गोपनीयता र नियन्त्रण',
+      f5_c1: 'एकै ट्यापमा फोटो स्वीकृत गर्न, लुकाउन वा मनपराउन मिल्ने',
+      f5_c2: 'दम्पती मात्रका लागि तेस्रो निजी भल्ट एल्बम',
+      f5_c3: '१० GB निजी क्लाउड समावेश — फोन स्टोरेज जोगाउनुहोस्',
+      f6_label: 'सधैँ हेर्नुहोस् र पढ्नुहोस्',
+      why_5_t: 'टिकटक-शैलीको ठाडो रिल र आशीर्वाद पुस्तक',
+      why_5_d: 'डबल-ट्याप लाइकसहित ठाडो रिलमा उत्सव हेर्नुहोस् र विवाह आशीर्वाद तथा पार्टी सन्देश पुस्तक सँगाल्नुहोस्।',
+      f6_c1: 'फोटो र ६० से. क्लिपका लागि सहज ठाडो स्टोरी रिल',
+      f6_c2: 'फोटोसँगै नेपाली र अंग्रेजी शुभकामना सन्देश सुरक्षित',
+      f6_c3: 'विदेशमा रहेका आफन्तसँग एउटै आजीवन लिंक सेयर गर्नुहोस्',
+      feat_cta_title: 'आफैँ क्यामेरा चलाएर हेर्न तयार हुनुहुन्छ?',
+      feat_cta_sub: 'आफ्नै फोनमा फिल्टर र सटर परीक्षण गर्नुहोस् वा स्पष्ट नेपाली मूल्य हेर्नुहोस्।',
+
+      /* Pricing Page */
       price_kicker: 'स्पष्ट नेपाली मूल्य · जोडी प्याक बचत',
-      price_title: 'एउटा मालाको खर्चभन्दा कममा — हरेक पाहुनाका अमूल्य सम्झना सधैँका लागि।',
-      price_lead: 'एउटै स्पष्ट शुल्क, असीमित पाहुना, HD फोटो र भिडियो, र अफलाइन सुरक्षा। दुई दिनको विवाह प्याक सँगै बुक गरी तुरुन्त बचत गर्नुहोस्।',
+      price_title: 'एउटा मालाको खर्चभन्दा कममा — हरेक पाहुनाका सम्झना सधैँका लागि।',
+      price_lead: 'एउटै स्पष्ट शुल्क, असीमित पाहुना, सक्कली HD फोटो र भिडियो, र अफलाइन सुरक्षा।',
       p1_kicker: '१ कार्यक्रम · ७ दिने एल्बम',
-      p1_name: 'सिंगल इभेन्ट (पार्टी / जन्मदिन)',
+      p1_name: 'सिंगल इभेन्ट',
       p1_desc: 'जन्मदिन, इन्गेजमेन्ट, बेबी सावर, हाउस पार्टी र एकदिने उत्सवका लागि।',
-      p1_unit: '७ दिन अनलाइन एल्बम · म्याद सकिनुअघि ZIP डाउनलोड',
+      p1_unit: '७ दिन अनलाइन एल्बम · १-क्लिक ZIP डाउनलोड',
       p1_f1: 'असीमित पाहुना — प्रति पाहुना कुनै अतिरिक्त शुल्क छैन',
       p1_f2: 'सक्कली HD गुणस्तरका फोटो र भिडियो',
-      p1_f3: 'हलको वाइफाइ नचले पनि अफलाइन काम गर्ने',
-      p1_f4: 'लाइभ साझा एल्बम, टिकटक रिल र सन्देश / चिठी पुस्तक',
-      p1_f5: '७ दिन अनलाइन ग्यालेरी + एक क्लिकमै पूरा ZIP डाउनलोड',
+      p1_f3: 'हलको वाइफाइ कमजोर हुँदा पनि अफलाइन चल्ने',
+      p1_f4: 'लाइभ साझा एल्बम, ठाडो रिल र सन्देश पुस्तक',
+      p1_f5: '७ दिन अनलाइन ग्यालेरी + १-क्लिक पूरा ZIP डाउनलोड',
       p1_cta: 'सिंगल इभेन्ट बुक गर्नुहोस्',
       p2_badge: 'सबैभन्दा लोकप्रिय · आजीवन साइट + २ दिन',
       p2_kicker: 'मेहेन्दी + विवाह वा विवाह + रिसेप्सन',
       p2_name: 'वेडिङ पेयर प्याक',
-      p2_desc: '२ दिनको उत्सव सँगै + १० GB निजी क्लाउड स्टोरेजसहितको तपाईंको आजीवन व्यक्तिगत फोटो र भिडियो साइट।',
+      p2_desc: '२ दिनको उत्सव + आजीवन व्यक्तिगत साइट + १० GB निजी क्लाउड र तेस्रो दम्पती भल्ट।',
       p2_save: 'रु ९९९ बचत',
-      p2_unit: 'आजीवन व्यक्तिगत साइट · १० GB निजी क्लाउड समावेश',
-      p2_f1: 'आजीवन व्यक्तिगत फोटो र भिडियो साइट — हरेक सम्झना सधैँ सुरक्षित',
-      p2_f2: 'निजी भल्ट एल्बम (दम्पती मात्रका लागि तेस्रो एल्बम) + १० GB निजी क्लाउड समावेश — आइक्लाउड वा गुगल ड्राइभको मासिक शुल्क बचाउनुहोस्',
-      p2_f3: 'असीमित पाहुना, HD फोटो र भिडियो — जुनसुकै हलमा अफलाइन चल्ने',
-      p2_f4: '४-स्ट्रिप फोटो बुथ, Flash Drag, फिल्म फिल्टर र कस्टम अनर ट्याग (अधिकतम ३)',
-      p2_f5: 'विवाह आशीर्वाद र पार्टी सन्देश पुस्तक, Host Studio, लाइभ प्रोजेक्टर वाल + प्रिन्टेबल QR प्याक',
+      p2_unit: 'आजीवन व्यक्तिगत साइट · १० GB निजी क्लाउड',
+      p2_f1: '२ दिनको उत्सव + आजीवन व्यक्तिगत फोटो र भिडियो साइट',
+      p2_f2: 'तेस्रो दम्पती-मात्र निजी भल्ट एल्बम + १० GB निजी क्लाउड',
+      p2_f3: 'असीमित पाहुना, सक्कली HD फोटो र ६० से. भिडियो (अफलाइन-मैत्री)',
+      p2_f4: '४-स्ट्रिप फोटो बुथ, Flash Drag, फिल्टर र कस्टम ट्याग',
+      p2_f5: 'आशीर्वाद पुस्तक, Host Studio, लाइभ वाल + प्रिन्टेबल QR प्याक',
       p2_cta: 'वेडिङ पेयर प्याक बुक गर्नुहोस्',
       p3_kicker: 'बहु-दिवसीय पूर्ण कभरेज',
       p3_name: 'ग्रान्ड सेलिब्रेसन VIP',
@@ -369,62 +463,67 @@
       p3_f4: 'कार्यक्रमको दिन लाइभ सहायता र स्क्रिन सेटअप',
       p3_f5: 'विस्तारित ब्याकअप र पूर्ण HD डेलिभरी',
       p3_cta: 'ग्रान्ड VIP बुक गर्नुहोस्',
-      price_note: 'बुक गर्नुअघि आफ्नै फोनमा लाइभ क्यामेरा निःशुल्क चलाएर हेर्नुहोस्। विवाहको मितिसहित @guestcam_nepal मा म्यासेज गरी केही मिनेटमै मिति सुरक्षित गर्नुहोस्।',
-      price_demo_btn: 'निःशुल्क क्यामेरा डेमो चलाउनुहोस्',
-      price_ig_btn: '@guestcam_nepal मा म्यासेज गर्नुहोस्',
+      inc_1_t: 'असीमित पाहुना',
+      inc_1_d: '५० वा ५०० पाहुना — कुनै अतिरिक्त शुल्क छैन।',
+      inc_2_t: 'न एप, न लगइन',
+      inc_2_d: 'Safari र Chrome मा २ सेकेन्डमै खुल्छ।',
+      inc_3_t: 'अफलाइन ब्याङ्क्वेट सिङ्क',
+      inc_3_d: 'हलको वाइफाइ जाँदा पनि एउटा फोटो हराउँदैन।',
+      inc_4_t: '१-क्लिक सक्कली ZIP',
+      inc_4_d: 'सबै उच्च-गुणस्तरका सम्झना एकैपटक डाउनलोड।',
+      price_note: 'बुक गर्नुअघि आफ्नै फोनमा लाइभ क्यामेरा परीक्षण गर्नुहोस्। कार्यक्रमको मितिसहित @guestcam_nepal मा Instagram DM पठाई केही मिनेटमै बुक गर्नुहोस्।',
+      price_demo_btn: 'क्यामेरा डेमो चलाउनुहोस्',
+      price_ig_btn: '@guestcam_nepal मा DM गर्नुहोस्',
 
-      gal_kicker: 'उत्सवका झलक',
+      /* Gallery / Moments Page */
+      gal_kicker: 'वास्तविक पलहरू',
+      gal_home_title: 'हरेक टेबलका जीवन्त सम्झना।',
+      gal_see_all: 'सबै झलक हेर्नुहोस् →',
       gal_title: 'तपाईंको फोटोग्राफर पुग्न नभ्याउने हरेक रमाइला पल।',
-      gal_try_btn: 'आफैँ क्यामेरा परीक्षण गर्नुहोस्',
+      gal_lead: 'मञ्च बाहिरको हाँसो, वरमाला, टेबल टोस्ट र लाइभ रिसेप्सन वाल पाहुनाकै फोनबाट कैद।',
+      gal_f_all: 'सबै',
+      gal_f_weddings: 'विवाह',
+      gal_f_candids: 'क्यान्डिड',
+      gal_f_booth: 'बुथ र वाल',
+      gal_tag_clip: 'लाइभ क्लिप',
+      gal_tag_booth: '४-स्ट्रिप बुथ',
+      gal_tag_wall: 'लाइभ वाल',
       gal_cap_1: 'स्पार्कलर बिदाइ · पाहुनाको बीचबाट कैद',
+      gal_cap_couple: 'सयपत्री मालासहितको सुनौलो पल',
       gal_cap_2: 'मण्डपमा परिवारका नजिकका पल',
       gal_cap_3: 'डान्स फ्लोरको उमङ्ग',
       gal_cap_4: 'टेबल टोस्ट र पर्दापछाडिका भिडियो क्लिप',
-      cta_sub: 'अहिले नै लाइभ ब्राउजर क्यामेरा चलाउनुहोस्, वा मिति सुरक्षित गर्न Instagram मा सन्देश पठाउनुहोस्।',
-      footer_tag: 'निजी QR इभेन्ट क्यामेरा र लाइभ साझा एल्बम।',
-      gal_lead: 'मञ्च बाहिरको हाँसो, वरमाला, चियर्स र नाचगानका जीवन्त सम्झनाहरू।',
-      gal_tag_photo: 'पाहुनाको क्लिक',
-      gal_tag_clip: 'लाइभ रिल क्लिप',
-      gal_c1: 'वरमाला र मण्डपको खुसी',
-      gal_c2: 'औँठी साटासाटको न्यानो पल',
-      gal_c3: 'परम्पराबीचको मुस्कान',
+      gal_c_qr: 'टेबलटप QR कार्ड स्क्यान गर्दै',
+      gal_c_booth: 'ब्राउजरमै ४-स्ट्रिप फोटो बुथ',
+      gal_c_wall: 'लाइभ रिसेप्सन प्रोजेक्टर वाल',
       gal_c4: 'फेरालगत्तैको आत्मीय अँगालो',
       gal_c5: 'साथीहरूसँग साँझको चियर्स',
-      gal_c6: 'स्पार्कलर र मध्यरातको उमङ्ग',
-      gal_c7: 'परिवार र साथीहरूको ताली र उत्साह',
       gal_c8: 'झिलिमिली बत्तीमुनि पहिलो नाच',
       gal_c9: 'परिवारको टेबलमा उत्सवको टोस्ट',
-      gal_c10: 'रिसेप्सनमा खुलेको हाँसो',
+      gal_cta_title: 'आफ्नो उत्सवको एल्बम पनि यस्तै बनाउन चाहनुहुन्छ?',
+      gal_cta_sub: 'अहिले नै लाइभ ब्राउजर क्यामेरा चलाएर हेर्नुहोस् वा स्पष्ट नेपाली मूल्य हेर्नुहोस्।',
 
-      callout_title: 'तपाईंका पाहुनाका लागि कति सजिलो छ आफैँ हेर्नुहोस्',
-      callout_desc: 'अहिले नै ब्राउजर क्यामेरा खोल्नुहोस् — काउन्टडाउन, फिल्टर र स्थानीय डेमो एल्बम आफ्नै फोनमा परीक्षण गर्नुहोस्।',
-      callout_btn: 'लाइभ क्यामेरा डेमो खोल्नुहोस्',
-
-      faq_kicker: 'बारम्बार सोधिने प्रश्न',
-      faq_title: 'विवाहअघि जान्नुपर्ने कुराहरू',
+      /* FAQ Page */
+      faq_kicker: 'प्रश्नोत्तर',
+      faq_title: 'विवाहअघि जान्नुपर्ने छिटो उत्तरहरू।',
+      faq_lead: 'QR स्क्यान, कमजोर ब्याङ्क्वेट वाइफाइ, गोपनीयता र बुकिङबारे सबै जानकारी।',
       faq_1_q: 'के पाहुनाले कुनै एप डाउनलोड गर्न वा खाता खोल्नुपर्छ?',
-      faq_1_a: 'पर्दैन। पाहुनाले एउटा QR कोड स्क्यान गर्नासाथ Safari वा Chrome मै GuestCam क्यामेरा खुल्छ — न एप स्टोर, न पासवर्ड, न लगइन।',
-      faq_2_q: 'ब्याङ्क्वेट हलमा वाइफाइ वा सिग्नल कमजोर भयो भने के हुन्छ?',
-      faq_2_a: 'GuestCam अफलाइन-मैत्री छ। नेटवर्क टुट्दा खिचिएका फोटो पाहुनाको फोनमै सुरक्षित रहन्छन् र सिग्नल आउनासाथ स्वतः एल्बममा थपिन्छन्।',
-      faq_3_q: 'के हामीले नचाहिने वा धमिलो फोटो लुकाउन सक्छौँ?',
-      faq_3_a: 'सक्नुहुन्छ। Couple Studio बाट मनपरेका फोटो प्रकाशित गर्न, नचाहिने लुकाउन र सबै फोटो ZIP मा डाउनलोड गर्न मिल्छ।',
-      faq_4_q: 'के यो पुराना iPhone र Android फोनमा पनि चल्छ?',
-      faq_4_a: 'हो, सामान्य मोबाइल वेब ब्राउजरमै चल्ने भएकाले सबैजसो iOS र Android फोनमा सहज चल्छ।',
-      faq_5_q: 'हाम्रो विवाहका लागि GuestCam कसरी बुक गर्ने?',
-      faq_5_a: 'तपाईंको विवाहको मिति र स्थानसहित Instagram मा @guestcam_nepal लाई सन्देश पठाउनुहोस्, हामी तपाईंको कस्टम QR एल्बम तयार गरिदिन्छौँ।',
+      faq_1_a: 'पर्दैन। पाहुनाले सामान्य फोन क्यामेराले QR कोड स्क्यान गर्नासाथ Safari वा Chrome मै तुरुन्तै फोटो खिच्न सक्छन् — न एप, न पासवर्ड, न लगइन।',
+      faq_2_q: 'ब्याङ्क्वेट हलमा वाइफाइ कमजोर भयो भने के हुन्छ?',
+      faq_2_a: 'GuestCam भीडभाड नेपाली पार्टी प्यालेसका लागि बनाइएको हो। फोटो र भिडियो पहिले पाहुनाको फोनमै सुरक्षित रहन्छन् र सिग्नल आउनासाथ आफैँ अपलोड हुन्छन्।',
+      faq_3_q: 'के हाम्रा फोटो निजी रहन्छन्, र तेस्रो दम्पती भल्ट के हो?',
+      faq_3_a: 'हो। तपाईंको निजी QR कोड वा लिंक भएका पाहुनाले मात्र प्रवेश पाउँछन् र Host Studio बाट नचाहिने फोटो लुकाउन मिल्छ। Wedding Pair Pack र VIP मा १० GB क्लाउडसहितको लक गरिएको तेस्रो दम्पती-मात्र निजी भल्ट पनि समावेश छ।',
+      faq_4_q: 'कार्यक्रमपछि सबै फोटो र भिडियो कसरी डाउनलोड गर्ने?',
+      faq_4_a: 'आफ्नो Host Studio खोलेर Download ZIP थिच्नासाथ सबै सक्कली उच्च-गुणस्तरका फोटो र भिडियो एकै क्लिकमा ल्यापटप वा फोनमा सेभ हुन्छन्।',
+      faq_5_q: 'यो वेबसाइटको डेमो क्यामेरा कसरी काम गर्छ?',
+      faq_5_a: 'डेमो पृष्ठ पूर्ण रूपमा तपाईंको आफ्नै फोनमै चल्छ जसबाट सटर, टाइमर र फिल्टर परीक्षण गर्न सकिन्छ। तपाईंले निजी इभेन्ट साइट बुक नगरेसम्म केही पनि अपलोड हुँदैन।',
+      faq_6_q: 'कसरी बुक गर्ने र प्रिन्टेबल QR कार्ड कसरी पाउने?',
+      faq_6_a: 'तपाईंको कार्यक्रमको मिति र जोडीको नामसहित Instagram मा @guestcam_nepal लाई DM पठाउनुहोस्। हामी केही मिनेटमै निजी एल्बम र प्रिन्ट-रेडी QR कार्ड तयार गरिदिन्छौँ।',
+      faq_book_kicker: 'छिटो बुकिङ',
+      faq_book_title: 'Instagram @guestcam_nepal मा २ मिनेटमै बुक गर्नुहोस्',
+      faq_book_desc: 'विवाह वा उत्सवको मिति Instagram DM मा पठाउनुहोस्। हामी तुरुन्तै कस्टम प्रिभ्यू र QR कार्ड प्याकसहित जवाफ दिनेछौँ।',
 
-      cta_kicker: 'सम्पर्क गर्नुहोस्',
-      cta_title: 'हरेक पाहुनाको आँखाबाट आफ्नो विवाह हेर्न तयार हुनुहुन्छ?',
-      cta_lead: 'आफ्नो उत्सवमा GuestCam जोड्न Instagram मा सन्देश पठाउनुहोस्, वा अहिले नै लाइभ क्यामेरा डेमो चलाएर हेर्नुहोस्।',
-      cta_insta: 'Instagram मा सन्देश पठाउनुहोस् (@guestcam_nepal)',
-      cta_demo: 'क्यामेरा चलाउनुहोस्',
-
-      footer_copy: 'GuestCam — हरेक पाहुना बन्छन् तपाईंको फोटोग्राफर।',
-      footer_insta: 'Instagram @guestcam_nepal',
-      footer_demo: 'लाइभ क्यामेरा डेमो',
-      footer_credits: 'मिडिया क्रेडिट',
-
-      /* Demo page */
+      /* Demo Camera Page */
       demo_kicker: 'अन्तर्क्रियात्मक ब्राउजर क्यामेरा',
       demo_title: 'क्यामेरा चलाएर हेर्नुहोस्',
       demo_notice: 'डेमो मोड — फोटोहरू तपाईंको फोनमै रहन्छन्, केही पनि अपलोड हुँदैन। वास्तविक विवाहमा भने यी तुरुन्तै लाइभ साझा एल्बममा देखिन्छन्।',
@@ -439,6 +538,7 @@
       cam_upload_short: 'फोटो छान्नुहोस्',
       cam_shutter_aria: 'फोटो खिच्नुहोस्',
       filter_original: 'सामान्य',
+      filter_flash_drag: 'Flash Drag',
       filter_vintage: 'विन्टेज',
       filter_bw: 'श्यामश्वेत',
       filter_vivid: 'रंगीन',
@@ -515,6 +615,98 @@
     });
   }
 
+  function initActiveNav() {
+    const path = window.location.pathname;
+    let file = path.split('/').pop() || 'index.html';
+    if (!file.includes('.')) {
+      file = 'index.html';
+    }
+    document.querySelectorAll('[data-nav]').forEach((link) => {
+      const target = link.getAttribute('data-nav');
+      if (target === file) {
+        link.classList.add('is-active');
+        link.setAttribute('aria-current', 'page');
+      } else {
+        link.classList.remove('is-active');
+        link.removeAttribute('aria-current');
+      }
+    });
+  }
+
+  function initMobileDrawer() {
+    const toggleBtn = document.querySelector('[data-menu-toggle]');
+    const drawer = document.getElementById('mobile-drawer');
+    if (!toggleBtn || !drawer) return;
+
+    function openDrawer() {
+      drawer.hidden = false;
+      requestAnimationFrame(() => {
+        drawer.classList.add('is-open');
+      });
+      toggleBtn.setAttribute('aria-expanded', 'true');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeDrawer() {
+      drawer.classList.remove('is-open');
+      toggleBtn.setAttribute('aria-expanded', 'false');
+      document.body.style.overflow = '';
+      setTimeout(() => {
+        if (!drawer.classList.contains('is-open')) {
+          drawer.hidden = true;
+        }
+      }, 200);
+    }
+
+    toggleBtn.addEventListener('click', () => {
+      const expanded = toggleBtn.getAttribute('aria-expanded') === 'true';
+      if (expanded) {
+        closeDrawer();
+      } else {
+        openDrawer();
+      }
+    });
+
+    drawer.addEventListener('click', (e) => {
+      if (e.target === drawer) {
+        closeDrawer();
+      }
+    });
+
+    drawer.querySelectorAll('a').forEach((link) => {
+      link.addEventListener('click', closeDrawer);
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && toggleBtn.getAttribute('aria-expanded') === 'true') {
+        closeDrawer();
+      }
+    });
+  }
+
+  function initGalleryFilters() {
+    const filterBtns = document.querySelectorAll('[data-gallery-filter]');
+    const grid = document.querySelector('[data-gallery-grid]');
+    if (!filterBtns.length || !grid) return;
+
+    const items = grid.querySelectorAll('.gallery-item');
+
+    filterBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const filter = btn.getAttribute('data-gallery-filter') || 'all';
+        filterBtns.forEach((b) => {
+          const isCurrent = b === btn;
+          b.classList.toggle('is-active', isCurrent);
+          b.setAttribute('aria-pressed', String(isCurrent));
+        });
+        items.forEach((item) => {
+          const cat = item.getAttribute('data-category') || '';
+          item.hidden = filter !== 'all' && cat !== filter;
+        });
+      });
+    });
+  }
+
   /* ================= DEMO CAMERA ================= */
   const FILTER_CSS = {
     original: 'none',
@@ -550,7 +742,6 @@
         d[i + 2] = Math.max(0, Math.min(255, (mb - 128) * 1.06 + 128));
       }
     } else if (filterName === 'flash_drag') {
-      // Crisp direct-flash contrast + subtle warm party-light trails
       for (let i = 0; i < len; i += 4) {
         d[i] = Math.max(0, Math.min(255, (d[i] - 128) * 1.22 + 134));
         d[i + 1] = Math.max(0, Math.min(255, (d[i + 1] - 128) * 1.20 + 130));
@@ -878,6 +1069,9 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     initThemeToggle();
+    initActiveNav();
+    initMobileDrawer();
+    initGalleryFilters();
     initLanguageToggle();
     initDemoCamera();
   });
