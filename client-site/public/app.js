@@ -1148,12 +1148,85 @@
     restart();
   }
 
+  function initReactBitsEffects() {
+    const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // 1. SpotlightCard pointer-tracking CSS vars
+    const spotTargets = document.querySelectorAll('.explore-tile, .video-slot-card, .price-card, .pillar-card, .compare-card');
+    spotTargets.forEach((card) => {
+      card.addEventListener('pointermove', (e) => {
+        const rect = card.getBoundingClientRect();
+        card.style.setProperty('--spot-x', (e.clientX - rect.left) + 'px');
+        card.style.setProperty('--spot-y', (e.clientY - rect.top) + 'px');
+      });
+    });
+
+    if (reducedMotion) return;
+
+    // 2. AnimatedContent progressive scroll reveal
+    const revealEls = document.querySelectorAll('.video-slot-card, .explore-tile, .home-step-row, .price-card, .pillar-card, .showcase-row');
+    if (revealEls.length > 0 && 'IntersectionObserver' in window) {
+      document.documentElement.classList.add('rb-ready');
+      const vh = window.innerHeight || 800;
+      const io = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            io.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.08, rootMargin: '0px 0px -24px 0px' });
+
+      revealEls.forEach((el, idx) => {
+        el.classList.add('rb-reveal');
+        el.style.setProperty('--rb-delay', ((idx % 4) * 55) + 'ms');
+        const rect = el.getBoundingClientRect();
+        if (rect.top < vh * 0.92) {
+          el.classList.add('is-visible');
+        } else {
+          io.observe(el);
+        }
+      });
+    }
+
+    // 3. ClickSpark radial burst on primary CTAs & featured tiles
+    const sparkColors = ['#FF385C', '#FF8A5B', '#FFB400', '#E00B41'];
+    document.addEventListener('click', (e) => {
+      const target = e.target.closest('.btn-primary, .explore-tile-accent');
+      if (!target) return;
+      const cx = e.clientX || (target.getBoundingClientRect().left + target.offsetWidth / 2);
+      const cy = e.clientY || (target.getBoundingClientRect().top + target.offsetHeight / 2);
+      const count = 8;
+
+      for (let i = 0; i < count; i += 1) {
+        const dot = document.createElement('span');
+        dot.className = 'rb-spark-dot';
+        dot.style.left = cx + 'px';
+        dot.style.top = cy + 'px';
+        dot.style.background = sparkColors[i % sparkColors.length];
+        document.body.appendChild(dot);
+
+        const angle = (Math.PI * 2 * i) / count;
+        const dist = 22 + (i % 2) * 10;
+        const dx = Math.cos(angle) * dist;
+        const dy = Math.sin(angle) * dist;
+
+        requestAnimationFrame(() => {
+          dot.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.2)`;
+          dot.style.opacity = '0';
+        });
+        window.setTimeout(() => dot.remove(), 480);
+      }
+    });
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     initThemeToggle();
     initActiveNav();
     initMobileDrawer();
     initGalleryFilters();
     initTypewriter();
+    initReactBitsEffects();
     initLanguageToggle();
     initDemoCamera();
   });

@@ -60,11 +60,14 @@
     - Instagram (`https://www.instagram.com/reel/Dgnl32zhIXH/`): 70 views, 0 likes, 1 comment, 1 share
     - TikTok (`https://www.tiktok.com/@guestcam_nepal/video/7716273104586018055`): 0 views, 0 likes, 0 comments
 
-#### C. `awesome-design-md` Skill Installed (Both Local Global & Repo Cloud)
+#### C. `awesome-design-md` & `react-bits` Skills Installed (Both Local Global & Repo Cloud)
 - **`awesome-design-md`** (`https://github.com/VoltAgent/awesome-design-md`, 134 brand `DESIGN.md` systems) is installed in **two** places:
   - **In-Repo (works in Cloud/Remote Linux & Local):** `.agents/skills/awesome-design-md/SKILL.md` + `.agents/skills/awesome-design-md/design-md/`
   - **Local Mac Global:** `/Users/regmi/.gemini/config/skills/awesome-design-md/SKILL.md`
-  - Automatically discovered by Antigravity in both Local and Cloud chats!
+- **`react-bits`** (`https://github.com/DavidHDev/react-bits`, 223+ animated UI components) is installed in **two** places:
+  - **In-Repo (works in Cloud/Remote Linux & Local):** `.agents/skills/react-bits/SKILL.md`
+  - **Local Mac Global:** `/Users/regmi/.gemini/config/skills/react-bits/SKILL.md`
+- Both are automatically discovered by Antigravity in Local and Cloud chats!
 
 ---
 
@@ -131,6 +134,6 @@
 ```text
 Continue working on GuestCam Nepal using HANDOFF.md at the root of this repository.
 First, read HANDOFF.md to restore full context. Do NOT modify src/components/GuestbookSection.tsx, never mention Cloudflare/infra names in user-facing copy, and never include phone numbers.
-You also have the awesome-design-md skill (134 brand DESIGN.md systems) bundled at .agents/skills/awesome-design-md/ if we work on UI design.
+You also have awesome-design-md (.agents/skills/awesome-design-md/) and react-bits (.agents/skills/react-bits/) bundled for UI design & animations.
 Wait for my next instruction after confirming you have the context.
 ```

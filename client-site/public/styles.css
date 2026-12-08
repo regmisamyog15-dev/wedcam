@@ -2726,3 +2726,143 @@ button { font: inherit; color: inherit; }
     padding: 4px;
   }
 }
+
+/* ==========================================================================
+   React Bits Effects (SoftAurora, ShinyText, SpotlightCard, AnimatedContent, ClickSpark)
+   ========================================================================== */
+
+/* 1. SoftAurora Ambient Wash behind Centered Hero */
+.hero-kululu-centered {
+  position: relative;
+  overflow: hidden;
+}
+.hero-kululu-centered::before {
+  content: "";
+  position: absolute;
+  top: -120px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(920px, 140vw);
+  height: 420px;
+  background:
+    radial-gradient(ellipse 55% 60% at 32% 45%, rgba(255, 56, 92, 0.11), transparent 72%),
+    radial-gradient(ellipse 50% 55% at 68% 40%, rgba(255, 168, 122, 0.10), transparent 72%);
+  pointer-events: none;
+  z-index: 0;
+}
+.hero-kululu-centered > .container {
+  position: relative;
+  z-index: 1;
+}
+
+/* 2. ShinyText Shimmer Sweep + Primary Button Sheen */
+.rb-shiny-text {
+  background: linear-gradient(120deg, var(--ink) 35%, var(--primary) 50%, var(--ink) 65%);
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: rbShineSweep 4.8s linear infinite;
+}
+@keyframes rbShineSweep {
+  0% { background-position: 100% 50%; }
+  100% { background-position: -140% 50%; }
+}
+
+.btn-primary {
+  position: relative;
+  overflow: hidden;
+}
+.btn-primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.24) 50%, transparent 75%);
+  transform: translateX(-120%);
+  transition: transform 0.65s ease;
+  pointer-events: none;
+}
+.btn-primary:hover::after {
+  transform: translateX(120%);
+}
+
+/* 3. SpotlightCard Pointer-Tracking Radial Glow */
+.explore-tile,
+.video-slot-card,
+.price-card,
+.pillar-card,
+.compare-card {
+  position: relative;
+  overflow: hidden;
+}
+.explore-tile::after,
+.video-slot-card::after,
+.price-card::after,
+.pillar-card::after,
+.compare-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.28s ease;
+  background: radial-gradient(
+    260px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(255, 56, 92, 0.11),
+    transparent 70%
+  );
+}
+.explore-tile:hover::after,
+.video-slot-card:hover::after,
+.price-card:hover::after,
+.pillar-card:hover::after,
+.compare-card:hover::after {
+  opacity: 1;
+}
+
+/* 4. AnimatedContent Progressive Scroll Reveal */
+html.rb-ready .rb-reveal {
+  opacity: 0;
+  transform: translateY(16px);
+  transition:
+    opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1) var(--rb-delay, 0ms),
+    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1) var(--rb-delay, 0ms);
+}
+html.rb-ready .rb-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* 5. ClickSpark Particle Bursts */
+.rb-spark-dot {
+  position: fixed;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 9999;
+  transform: translate(-50%, -50%) scale(1);
+  transition:
+    transform 0.44s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.44s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rb-shiny-text {
+    animation: none;
+    background: none;
+    color: var(--ink);
+    -webkit-text-fill-color: currentColor;
+  }
+  .btn-primary::after,
+  .rb-spark-dot {
+    display: none !important;
+  }
+  html.rb-ready .rb-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
