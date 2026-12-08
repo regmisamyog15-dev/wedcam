@@ -67,46 +67,75 @@
   </div>
 
   <main>
-    <!-- Hero -->
-    <section class="hero">
+    <!-- 1. Kululu-Style Compact Split Hero -->
+    <section class="hero hero-kululu">
       <div class="container hero-grid">
         <div class="hero-copy">
-          <p class="eyebrow" data-i18n="hero_eyebrow">For weddings &amp; celebrations across Nepal</p>
+          <p class="eyebrow" data-i18n="hero_eyebrow">Weddings &amp; celebrations in Nepal</p>
           <h1 class="hero-title" data-i18n="hero_title">Collect every photo &amp; video your guests take.</h1>
           <p class="hero-sub" data-i18n="hero_subtitle">
-            One QR code on every table. Guests scan and shoot HD photos &amp; 60s videos straight into your private live album.
+            One QR code. Zero apps. HD photos &amp; 60s videos — even offline.
           </p>
 
-          <div class="hero-cta">
+          <div class="hero-cta hero-cta-split">
             <a class="btn btn-primary" href="./demo.html" data-i18n="hero_cta_demo">Try Live Camera</a>
             <a class="btn btn-outline" href="./pricing.html" data-i18n="hero_cta_pricing">See Pricing</a>
           </div>
 
           <ul class="hero-checks" aria-label="Key highlights">
-            <li data-i18n="hero_bullet_1">No app or login</li>
-            <li data-i18n="hero_bullet_2">HD photos &amp; 60s video</li>
+            <li data-i18n="hero_bullet_1">No app</li>
+            <li data-i18n="hero_bullet_2">Original HD</li>
             <li data-i18n="hero_bullet_3">Works offline</li>
           </ul>
         </div>
 
-        <div class="hero-stage" aria-label="Live album preview">
-          <div class="hero-photo-frame">
-            <img src="./media/nepal-wedding-hero-qr.jpg" alt="Nepali wedding guest smiling while scanning a tabletop QR stand under fairy lights" width="1200" height="669">
-            <div class="hero-floating-badge">
-              <span class="live-dot" aria-hidden="true"></span>
-              <span data-i18n="hero_card_label">Live Event Album · 142 photos</span>
-            </div>
-          </div>
+        <div class="kululu-hero-stage" aria-label="QR table sign and live album preview">
+          <div class="kululu-stage-card">
+            <span class="kululu-chip kululu-chip-tl" data-i18n="hero_chip_1">📸 Candids</span>
+            <span class="kululu-chip kululu-chip-tr" data-i18n="hero_chip_2">🎬 60s Video</span>
+            <span class="kululu-chip kululu-chip-bl" data-i18n="hero_chip_3">📶 Offline Sync</span>
 
-          <div class="hero-album-card">
-            <div class="hero-album-thumbs">
-              <img src="./media/friends-champagne.jpg" alt="" width="76" height="76">
-              <img src="./media/newlyweds-hands.jpg" alt="" width="76" height="76">
-              <img src="./media/reception-dance.jpg" alt="" width="76" height="76">
-            </div>
-            <div class="hero-album-meta">
-              <strong data-i18n="hero_card_title">Uploaded by Sita · just now</strong>
-              <span data-i18n="hero_card_sub">Original HD · Private album</span>
+            <div class="kululu-stage-pair">
+              <div class="qr-sign-frame" aria-hidden="true">
+                <p class="qr-sign-script">Welcome</p>
+                <p class="qr-sign-sub">CELEBRATION OF</p>
+                <p class="qr-sign-names">AARAV &amp; MAYA</p>
+                <svg class="qr-sign-code" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <rect x="4" y="4" width="18" height="18" rx="3" stroke="#222222" stroke-width="4"/>
+                  <rect x="10" y="10" width="6" height="6" fill="#222222"/>
+                  <rect x="42" y="4" width="18" height="18" rx="3" stroke="#222222" stroke-width="4"/>
+                  <rect x="48" y="10" width="6" height="6" fill="#222222"/>
+                  <rect x="4" y="42" width="18" height="18" rx="3" stroke="#222222" stroke-width="4"/>
+                  <rect x="10" y="48" width="6" height="6" fill="#222222"/>
+                  <rect x="28" y="8" width="6" height="6" fill="#222222"/>
+                  <rect x="28" y="20" width="6" height="6" fill="#222222"/>
+                  <rect x="28" y="30" width="8" height="8" fill="#FF385C"/>
+                  <rect x="8" y="28" width="6" height="6" fill="#222222"/>
+                  <rect x="42" y="28" width="6" height="6" fill="#222222"/>
+                  <rect x="52" y="36" width="6" height="6" fill="#222222"/>
+                  <rect x="36" y="46" width="8" height="8" fill="#222222"/>
+                  <rect x="48" y="50" width="8" height="8" fill="#222222"/>
+                </svg>
+                <p class="qr-sign-scan">SCAN TO SHARE PHOTOS</p>
+              </div>
+
+              <div class="mini-phone mini-phone-album" aria-hidden="true">
+                <div class="mini-phone-cover">
+                  <img src="./media/nepal-couple-candids.jpg" alt="" width="300" height="180">
+                  <div class="mini-phone-cover-overlay">
+                    <strong>Aarav &amp; Maya</strong>
+                    <span class="mini-upload-btn" data-i18n="hero_phone_btn">Take &amp; Upload</span>
+                  </div>
+                </div>
+                <div class="mini-album-grid">
+                  <img src="./media/friends-champagne.jpg" alt="" width="90" height="90">
+                  <img src="./media/guests-toast.jpg" alt="" width="90" height="90">
+                  <img src="./media/reception-dance.jpg" alt="" width="90" height="90">
+                  <img src="./media/couple-outdoor.jpg" alt="" width="90" height="90">
+                  <img src="./media/dance-outdoor.jpg" alt="" width="90" height="90">
+                  <img src="./media/newlyweds-hands.jpg" alt="" width="90" height="90">
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -127,153 +156,177 @@
       </div>
     </section>
 
-    <!-- 3 Visual How-It-Works Cards -->
-    <section class="section section-soft">
+    <!-- 2. Ultra-Compact 3 Steps -->
+    <section class="section section-soft home-steps-section">
       <div class="container">
-        <div class="section-head">
+        <div class="section-head section-head-compact">
           <p class="kicker" data-i18n="how_kicker">How it works</p>
-          <h2 class="section-title" data-i18n="how_title">Scan, shoot, and relive — in 3 steps.</h2>
+          <h2 class="section-title" data-i18n="how_title">Scan, shoot, relive.</h2>
         </div>
 
-        <div class="steps-grid">
-          <article class="step-card">
-            <div class="step-media">
-              <img src="./media/step-1-scan-qr.jpg" alt="Guest scanning tabletop QR card with smartphone" loading="lazy" width="600" height="375">
+        <div class="home-steps-list">
+          <article class="home-step-row">
+            <div class="home-step-thumb">
+              <img src="./media/step-1-scan-qr.jpg" alt="Guest scanning tabletop QR card" loading="lazy" width="240" height="160">
               <span class="step-num-pill">01</span>
             </div>
-            <div class="step-body">
+            <div class="home-step-body">
               <h3 data-i18n="step_1_t">Scan the table QR</h3>
-              <p data-i18n="step_1_d">Opens in Safari or Chrome in 2 seconds — no app, no login.</p>
+              <p data-i18n="step_1_d">Opens in Safari or Chrome. Zero apps or logins.</p>
             </div>
           </article>
 
-          <article class="step-card">
-            <div class="step-media">
-              <img src="./media/step-2-shoot-browser.jpg" alt="Guest capturing candid moment in phone browser" loading="lazy" width="600" height="375">
+          <article class="home-step-row">
+            <div class="home-step-thumb">
+              <img src="./media/step-2-shoot-browser.jpg" alt="Guest capturing candid moment on phone" loading="lazy" width="240" height="160">
               <span class="step-num-pill">02</span>
             </div>
-            <div class="step-body">
+            <div class="home-step-body">
               <h3 data-i18n="step_2_t">Shoot — even offline</h3>
-              <p data-i18n="step_2_d">HD photos, 60s video &amp; 4-strip booth auto-sync when signal returns.</p>
+              <p data-i18n="step_2_d">Original HD photos, 60s video &amp; 4-strip booth.</p>
             </div>
           </article>
 
-          <article class="step-card">
-            <div class="step-media">
-              <img src="./media/step-3-live-album.jpg" alt="Guests enjoying live wedding projector wall" loading="lazy" width="600" height="375">
+          <article class="home-step-row">
+            <div class="home-step-thumb">
+              <img src="./media/step-3-live-album.jpg" alt="Guests enjoying live reception wall" loading="lazy" width="240" height="160">
               <span class="step-num-pill">03</span>
             </div>
-            <div class="step-body">
-              <h3 data-i18n="step_3_t">Watch live &amp; keep forever</h3>
-              <p data-i18n="step_3_d">Stream on the hall screen, curate in Host Studio, or download 1-click ZIP.</p>
+            <div class="home-step-body">
+              <h3 data-i18n="step_3_t">Watch live &amp; keep</h3>
+              <p data-i18n="step_3_d">Stream on the hall screen or 1-click ZIP.</p>
             </div>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- Explore GuestCam Multi-Page Hub -->
-    <section class="section">
+    <!-- 3. Dedicated Kululu-Style Video Placeholder Sections (Animation Guide + YouTube Video) -->
+    <section class="section home-videos-section" aria-label="Product walkthroughs">
       <div class="container">
-        <div class="section-head">
+        <div class="section-head split-head section-head-compact">
+          <div>
+            <p class="kicker" data-i18n="home_vid_kicker">See GuestCam in action</p>
+            <h2 class="section-title" data-i18n="home_vid_title">Interactive guide &amp; walkthrough.</h2>
+          </div>
+          <a class="btn btn-outline btn-sm" href="./gallery.html" data-i18n="home_vid_more">Moments gallery →</a>
+        </div>
+
+        <div class="home-videos-grid">
+          <!-- HOME VIDEO SLOT 1: Replace inner .anim-guide-stage with <video autoplay muted loop playsinline src="./media/your-guide.mp4"></video> when ready -->
+          <div class="video-slot-card" data-video-slot="1">
+            <div class="video-slot-media anim-guide-stage" aria-label="Animated QR scan and photo capture preview">
+              <span class="slot-badge slot-badge-live" data-i18n="home_vid_1_badge">Visual Guide · Slot 1</span>
+              <div class="anim-flow-track">
+                <div class="anim-phone-card">
+                  <div class="anim-qr-box">
+                    <span class="anim-scan-line"></span>
+                    <svg viewBox="0 0 40 40" fill="none" aria-hidden="true">
+                      <rect x="3" y="3" width="12" height="12" rx="2" stroke="#222" stroke-width="3"/>
+                      <rect x="25" y="3" width="12" height="12" rx="2" stroke="#222" stroke-width="3"/>
+                      <rect x="3" y="25" width="12" height="12" rx="2" stroke="#222" stroke-width="3"/>
+                      <rect x="17" y="17" width="6" height="6" fill="#FF385C"/>
+                      <rect x="27" y="27" width="8" height="8" fill="#222"/>
+                    </svg>
+                  </div>
+                  <span class="anim-step-label" data-i18n="anim_step_1">1. Scan QR</span>
+                </div>
+                <span class="anim-arrow" aria-hidden="true">→</span>
+                <div class="anim-phone-card anim-phone-cam">
+                  <div class="anim-cam-preview">
+                    <img src="./media/nepal-couple-candids.jpg" alt="" loading="lazy" width="160" height="120">
+                    <span class="anim-shutter-dot"></span>
+                  </div>
+                  <span class="anim-step-label" data-i18n="anim_step_2">2. Click Photo</span>
+                </div>
+                <span class="anim-arrow" aria-hidden="true">→</span>
+                <div class="anim-phone-card">
+                  <div class="anim-album-mini">
+                    <img src="./media/friends-champagne.jpg" alt="" loading="lazy" width="80" height="80">
+                    <img src="./media/reception-dance.jpg" alt="" loading="lazy" width="80" height="80">
+                    <img src="./media/guests-toast.jpg" alt="" loading="lazy" width="80" height="80">
+                    <img src="./media/newlyweds-hands.jpg" alt="" loading="lazy" width="80" height="80">
+                  </div>
+                  <span class="anim-step-label" data-i18n="anim_step_3">3. Live Album</span>
+                </div>
+              </div>
+            </div>
+            <div class="video-slot-meta">
+              <h3 data-i18n="home_vid_1_title">Scan-to-Share Animation Guide</h3>
+              <p data-i18n="home_vid_1_cap">Reserved space for our looping guest guide video.</p>
+            </div>
+          </div>
+
+          <!-- HOME VIDEO SLOT 2: Replace .youtube-placeholder with <iframe src="https://www.youtube.com/embed/YOUR_VIDEO_ID" ...></iframe> when ready -->
+          <div class="video-slot-card" data-video-slot="2">
+            <div class="video-slot-media youtube-placeholder">
+              <img src="./media/hero-wedding.jpg" alt="GuestCam Nepal YouTube walkthrough preview" loading="lazy" width="1200" height="800">
+              <div class="youtube-scrim"></div>
+              <span class="slot-badge slot-badge-yt" data-i18n="home_vid_2_badge">YouTube Video · Slot 2</span>
+              <div class="youtube-play-orb" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="8 5 19 12 8 19 8 5"/></svg>
+              </div>
+              <span class="youtube-coming-pill" data-i18n="home_vid_2_pill">60s Walkthrough · Embed Ready</span>
+            </div>
+            <div class="video-slot-meta">
+              <h3 data-i18n="home_vid_2_title">GuestCam Nepal Walkthrough</h3>
+              <p data-i18n="home_vid_2_cap">Reserved YouTube video slot showing a real wedding live.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Quick Multi-Page Explore Grid -->
+    <section class="section section-soft home-explore-section">
+      <div class="container">
+        <div class="section-head section-head-compact">
           <p class="kicker" data-i18n="hub_kicker">Explore GuestCam</p>
           <h2 class="section-title" data-i18n="hub_title">Jump straight to what you need.</h2>
         </div>
 
-        <div class="hub-grid">
-          <a class="hub-card hub-card-featured" href="./why-us.html">
-            <div>
-              <span class="hub-tag" data-i18n="nav_why">Why Us</span>
-              <h3 data-i18n="hub_why_t">Why Nepal couples switch</h3>
-              <p data-i18n="hub_why_d">Compare WhatsApp &amp; Drive links vs GuestCam’s offline-proof HD albums.</p>
-            </div>
-            <span class="hub-link-row" data-i18n="hub_why_cta">Compare now →</span>
+        <div class="explore-tiles">
+          <a class="explore-tile" href="./why-us.html">
+            <span class="hub-tag" data-i18n="nav_why">Why Us</span>
+            <h3 data-i18n="tile_why_t">Why couples switch</h3>
+            <p data-i18n="tile_why_d">WhatsApp vs GuestCam →</p>
           </a>
 
-          <a class="hub-card" href="./features.html">
-            <div>
-              <span class="hub-tag" data-i18n="nav_features">Features</span>
-              <h3 data-i18n="hub_feat_t">Booth, Live Wall &amp; Private Vault</h3>
-              <p data-i18n="hub_feat_d">4-strip booth, 60s video, reception projector wall, and 10 GB couple cloud.</p>
-            </div>
-            <span class="hub-link-row" data-i18n="hub_feat_cta">See all features →</span>
+          <a class="explore-tile" href="./features.html">
+            <span class="hub-tag" data-i18n="nav_features">Features</span>
+            <h3 data-i18n="tile_feat_t">Booth, Wall &amp; Vault</h3>
+            <p data-i18n="tile_feat_d">60s video &amp; 10 GB cloud →</p>
           </a>
 
-          <a class="hub-card" href="./gallery.html">
-            <div>
-              <span class="hub-tag" data-i18n="nav_gallery">Moments</span>
-              <h3 data-i18n="hub_gal_t">Real celebration candids</h3>
-              <p data-i18n="hub_gal_d">Browse live clips, mandap close-ups, and dance-floor highlights.</p>
-            </div>
-            <span class="hub-link-row" data-i18n="hub_gal_cta">View gallery →</span>
+          <a class="explore-tile" href="./gallery.html">
+            <span class="hub-tag" data-i18n="nav_gallery">Moments</span>
+            <h3 data-i18n="tile_gal_t">Real gallery</h3>
+            <p data-i18n="tile_gal_d">Photos &amp; live clips →</p>
           </a>
 
-          <a class="hub-card hub-card-span2 hub-card-featured" href="./pricing.html">
-            <div>
-              <span class="hub-tag" data-i18n="nav_pricing">Pricing</span>
-              <h3 data-i18n="hub_price_t">Honest Nepal Pricing — Starting NPR 2,499</h3>
-              <p data-i18n="hub_price_d">Flat fee, unlimited guests. Bundle 2 wedding days + lifelong site &amp; 10 GB cloud for NPR 4,999.</p>
-            </div>
-            <span class="hub-link-row" data-i18n="hub_price_cta">View plans &amp; save NPR 999 →</span>
+          <a class="explore-tile" href="./faq.html">
+            <span class="hub-tag" data-i18n="nav_faq">FAQ</span>
+            <h3 data-i18n="tile_faq_t">Quick answers</h3>
+            <p data-i18n="tile_faq_d">Offline Wi-Fi &amp; booking →</p>
           </a>
 
-          <a class="hub-card" href="./faq.html">
-            <div>
-              <span class="hub-tag" data-i18n="nav_faq">FAQ</span>
-              <h3 data-i18n="hub_faq_t">Quick answers</h3>
-              <p data-i18n="hub_faq_d">Weak Wi-Fi, privacy, ZIP downloads, and 2-minute Instagram booking.</p>
-            </div>
-            <span class="hub-link-row" data-i18n="hub_faq_cta">Read FAQ →</span>
+          <a class="explore-tile explore-tile-accent" href="./pricing.html">
+            <span class="hub-tag" data-i18n="nav_pricing">Pricing</span>
+            <h3 data-i18n="tile_price_t">From NPR 2,499</h3>
+            <p data-i18n="tile_price_d">Wedding Pair Pack NPR 4,999 (Save NPR 999) →</p>
           </a>
         </div>
       </div>
     </section>
 
-    <!-- Mini Moments Strip -->
-    <section class="section section-soft">
-      <div class="container">
-        <div class="section-head split-head">
-          <div>
-            <p class="kicker" data-i18n="gal_kicker">Real moments</p>
-            <h2 class="section-title" data-i18n="gal_home_title">Candid shots from every table.</h2>
-          </div>
-          <a class="btn btn-outline btn-sm" href="./gallery.html" data-i18n="gal_see_all">See all moments →</a>
-        </div>
-
-        <div class="mini-moments-grid">
-          <figure class="moment-card moment-card-wide">
-            <video src="./media/celebration-sparklers.mp4" poster="./media/hero-wedding.jpg" autoplay muted loop playsinline preload="metadata"></video>
-            <span class="moment-badge" data-i18n="gal_tag_clip">Live Clip</span>
-            <figcaption data-i18n="gal_cap_1">Sparkler exit · from the crowd</figcaption>
-          </figure>
-
-          <figure class="moment-card">
-            <img src="./media/nepal-couple-candids.jpg" alt="Smiling Nepali bride and groom with marigold garlands" loading="lazy" width="600" height="450">
-            <figcaption data-i18n="gal_cap_couple">Golden-hour marigold candids</figcaption>
-          </figure>
-
-          <figure class="moment-card">
-            <img src="./media/reception-dance.jpg" alt="Couple and guests dancing under warm reception lights" loading="lazy" width="600" height="450">
-            <figcaption data-i18n="gal_cap_2">Mandap &amp; dance-floor candids</figcaption>
-          </figure>
-
-          <figure class="moment-card moment-card-wide">
-            <video src="./media/celebration-toast.mp4" poster="./media/friends-champagne.jpg" autoplay muted loop playsinline preload="metadata"></video>
-            <span class="moment-badge" data-i18n="gal_tag_clip">Live Clip</span>
-            <figcaption data-i18n="gal_cap_4">Table toasts &amp; reception cheer</figcaption>
-          </figure>
-        </div>
-      </div>
-    </section>
-
-    <!-- Compact Final CTA Band -->
+    <!-- 5. Compact Final CTA Band -->
     <section class="cta-band">
       <div class="container cta-inner">
         <div>
-          <h2 class="cta-title" data-i18n="cta_title">See how fast it feels on your own phone.</h2>
-          <p class="cta-sub" data-i18n="cta_sub">Test the live camera free right now, or DM us on Instagram to reserve your date.</p>
+          <h2 class="cta-title" data-i18n="cta_title">Try it on your phone right now.</h2>
+          <p class="cta-sub" data-i18n="cta_sub">Free browser demo, or DM @guestcam_nepal to book.</p>
         </div>
-        <div class="hero-cta">
+        <div class="hero-cta hero-cta-split">
           <a class="btn btn-primary" href="./demo.html" data-i18n="hero_cta_demo">Try Live Camera</a>
           <a class="btn btn-outline" href="https://www.instagram.com/guestcam_nepal/" target="_blank" rel="noopener noreferrer" data-i18n="hero_cta_contact">Book on Instagram</a>
         </div>
