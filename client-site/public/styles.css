@@ -2444,3 +2444,285 @@ button { font: inherit; color: inherit; }
   .explore-tiles { grid-template-columns: repeat(5, 1fr); }
   .explore-tile-accent { grid-column: span 1; }
 }
+
+/* ==========================================================================
+   Kululu-Centered Hero (Laurel Trust Badge, Typewriter Headline, Tablet+Phone)
+   ========================================================================== */
+.hero-kululu-centered {
+  padding: 24px 0 28px;
+}
+.hero-center-stack {
+  max-width: 720px;
+  margin: 0 auto;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.hero-laurel-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  color: var(--ink);
+}
+.laurel-svg {
+  width: 26px;
+  height: 44px;
+  flex-shrink: 0;
+}
+.laurel-svg-right {
+  transform: scaleX(-1);
+}
+.laurel-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.25;
+}
+.laurel-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+.laurel-stars {
+  font-size: 13px;
+  letter-spacing: 2px;
+  color: var(--ink);
+  margin-top: 2px;
+}
+
+.hero-title-centered {
+  margin: 0 0 14px;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(1.68rem, 6.2vw, 2.95rem);
+  line-height: 1.18;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  max-width: 680px;
+}
+.typewriter-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  white-space: nowrap;
+  color: var(--primary);
+}
+.typewriter-cursor {
+  display: inline-block;
+  width: 2.5px;
+  height: 0.9em;
+  margin-left: 3px;
+  background: var(--primary);
+  vertical-align: -0.06em;
+  animation: typewriterBlink 0.85s step-end infinite;
+}
+@keyframes typewriterBlink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.hero-sub-centered {
+  margin: 0 0 22px;
+  font-size: 15.5px;
+  line-height: 1.55;
+  color: var(--body);
+  max-width: 560px;
+}
+
+.hero-cta-kululu {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.btn-kululu {
+  width: 100%;
+  min-height: 50px;
+  border-radius: 12px;
+  font-size: 15.5px;
+  font-weight: 600;
+}
+
+.hero-micro-note {
+  margin: 12px 0 22px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* Tablet + Overlapping Phone Stage */
+.hero-device-stage {
+  position: relative;
+  width: 100%;
+  max-width: 340px;
+  margin: 0 auto 8px;
+  padding-bottom: 14px;
+}
+.hero-tablet {
+  position: relative;
+  width: 86%;
+  margin-left: auto;
+  background: #2A2A2E;
+  padding: 8px;
+  border-radius: 16px;
+  box-shadow: var(--shadow-float);
+}
+.hero-tablet-screen {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #1A1A1D;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.hero-tablet-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(10px) brightness(0.42);
+  transform: scale(1.1);
+}
+.hero-tablet-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(16, 16, 20, 0.25);
+}
+.hero-tablet-main {
+  position: relative;
+  z-index: 2;
+  width: 64%;
+  height: 82%;
+  object-fit: cover;
+  border-radius: 8px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+}
+.hero-tablet-thumb {
+  position: absolute;
+  z-index: 2;
+  width: 14%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1.5px solid rgba(255, 255, 255, 0.78);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+}
+.hero-tablet-thumb.thumb-tl { top: 8%; left: 4%; }
+.hero-tablet-thumb.thumb-tr { top: 10%; right: 4%; }
+.hero-tablet-thumb.thumb-mr { top: 40%; right: 3%; width: 12%; }
+
+.hero-tablet-qr {
+  position: absolute;
+  right: 7px;
+  bottom: 7px;
+  z-index: 3;
+  width: 44px;
+  height: 44px;
+  background: #FFFFFF;
+  border: 2.5px solid var(--primary);
+  border-radius: 8px;
+  padding: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+.hero-tablet-qr svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.hero-phone-overlap {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 34%;
+  z-index: 4;
+  background: #141416;
+  color: #FFFFFF;
+  border: 3.5px solid #222225;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: var(--shadow-float);
+}
+.hero-phone-overlap .mini-phone-cover {
+  height: 58px;
+}
+.hero-phone-overlap .mini-phone-cover-overlay {
+  font-size: 9.5px;
+  gap: 3px;
+}
+.hero-phone-overlap .mini-upload-btn {
+  font-size: 7.5px;
+  padding: 2px 7px;
+}
+.hero-phone-overlap .mini-album-grid {
+  gap: 2px;
+  padding: 3px;
+}
+
+.hero-kululu-centered .occasion-strip {
+  margin-top: 22px;
+  padding-top: 16px;
+  justify-content: center;
+}
+
+@media (min-width: 744px) {
+  .hero-kululu-centered { padding: 36px 0 32px; }
+  .hero-sub-centered { font-size: 16.5px; }
+  .hero-cta-kululu {
+    flex-direction: row;
+    justify-content: center;
+    max-width: 480px;
+    gap: 12px;
+  }
+  .btn-kululu {
+    width: auto;
+    min-width: 210px;
+  }
+  .hero-device-stage {
+    max-width: 560px;
+    padding-bottom: 22px;
+  }
+  .hero-tablet {
+    width: 84%;
+    padding: 12px;
+    border-radius: 22px;
+  }
+  .hero-tablet-screen {
+    aspect-ratio: 16 / 10;
+  }
+  .hero-tablet-qr {
+    width: 62px;
+    height: 62px;
+    right: 10px;
+    bottom: 10px;
+    border-radius: 10px;
+    padding: 5px;
+  }
+  .hero-phone-overlap {
+    width: 31%;
+    border-width: 5px;
+    border-radius: 24px;
+  }
+  .hero-phone-overlap .mini-phone-cover {
+    height: 98px;
+  }
+  .hero-phone-overlap .mini-phone-cover-overlay {
+    font-size: 12.5px;
+  }
+  .hero-phone-overlap .mini-upload-btn {
+    font-size: 9.5px;
+    padding: 4px 10px;
+  }
+  .hero-phone-overlap .mini-album-grid {
+    gap: 3px;
+    padding: 4px;
+  }
+}

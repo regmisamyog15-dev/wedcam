@@ -25,19 +25,15 @@
       footer_copy: '© GuestCam Nepal — Every guest becomes your photographer.',
 
       /* Home Page */
-      hero_eyebrow: 'Weddings & celebrations in Nepal',
-      hero_title: 'Collect every photo & video your guests take.',
-      hero_subtitle: 'One QR code. Zero apps. HD photos & 60s videos — even offline.',
+      hero_laurel: '#1 QR Event Camera in Nepal',
+      hero_title_prefix: 'Easily Collect Photos From Every Guest At Your',
+      hero_subtitle: 'Gather every photo & 60s video from your guests into one private live album — no apps, no logins, even offline. So simple even grandma can use it.',
       hero_cta_demo: 'Try Live Camera',
+      hero_cta_watch: 'Watch How It Works',
       hero_cta_pricing: 'See Pricing',
       hero_cta_contact: 'Book on Instagram',
-      hero_bullet_1: 'No app',
-      hero_bullet_2: 'Original HD',
-      hero_bullet_3: 'Works offline',
-      hero_chip_1: '📸 Candids',
-      hero_chip_2: '🎬 60s Video',
-      hero_chip_3: '📶 Offline Sync',
-      hero_phone_btn: 'Take & Upload',
+      hero_micro_note: 'Test free right now. Setup in under 2 minutes.',
+      hero_phone_btn: 'Upload Photos',
 
       occ_label: 'Made for',
       occ_1: 'Weddings',
@@ -307,19 +303,15 @@
       footer_copy: '© GuestCam Nepal — हरेक पाहुना बन्छन् तपाईंको फोटोग्राफर।',
 
       /* Home Page */
-      hero_eyebrow: 'नेपालका विवाह र उत्सवहरूका लागि',
-      hero_title: 'पाहुनाले खिचेका हरेक फोटो र भिडियो एकै ठाउँमा।',
-      hero_subtitle: 'एउटा QR कोड। एप नचाहिने। HD फोटो र ६० सेकेन्डको भिडियो — अफलाइनमा पनि।',
-      hero_cta_demo: 'लाइभ क्यामेरा',
+      hero_laurel: 'नेपालको #१ QR इभेन्ट क्यामेरा',
+      hero_title_prefix: 'हरेक पाहुनाका फोटो सहजै सँगाल्नुहोस् तपाईंको',
+      hero_subtitle: 'पाहुनाले खिचेका हरेक फोटो र ६० से. भिडियो एउटै निजी लाइभ एल्बममा — न एप, न लगइन, अफलाइनमा पनि। हजुरआमा-हजुरबुबाले समेत सजिलै चलाउन सक्ने।',
+      hero_cta_demo: 'लाइभ क्यामेरा चलाउनुहोस्',
+      hero_cta_watch: 'कसरी चल्छ हेर्नुहोस्',
       hero_cta_pricing: 'मूल्य हेर्नुहोस्',
       hero_cta_contact: 'Instagram मा बुक',
-      hero_bullet_1: 'एप नचाहिने',
-      hero_bullet_2: 'सक्कली HD',
-      hero_bullet_3: 'अफलाइन सिङ्क',
-      hero_chip_1: '📸 क्यान्डिड',
-      hero_chip_2: '🎬 ६० से. भिडियो',
-      hero_chip_3: '📶 अफलाइन सिङ्क',
-      hero_phone_btn: 'खिच्नुहोस् र पठाउनुहोस्',
+      hero_micro_note: 'अहिले नै निःशुल्क परीक्षण गर्नुहोस्। २ मिनेटमै तयार।',
+      hero_phone_btn: 'फोटो अपलोड गर्नुहोस्',
 
       occ_label: 'उपयुक्त उत्सव',
       occ_1: 'विवाह',
@@ -604,6 +596,9 @@
     }
     if (typeof window.__wedcamRenderAlbum === 'function') {
       window.__wedcamRenderAlbum();
+    }
+    if (typeof window.__wedcamRestartTypewriter === 'function') {
+      window.__wedcamRestartTypewriter();
     }
   }
 
@@ -1087,11 +1082,78 @@
     startCamera();
   }
 
+  function initTypewriter() {
+    const el = document.querySelector('[data-typewriter]');
+    if (!el) return;
+
+    const WORDS = {
+      en: ['Wedding', 'Event', 'Birthday', 'Conference', 'Party'],
+      ne: ['विवाहमा', 'उत्सवमा', 'जन्मदिनमा', 'कन्फरेन्समा', 'पार्टीमा']
+    };
+
+    const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let timerId = null;
+    let wordIndex = 0;
+    let charIndex = 0;
+    let isDeleting = false;
+
+    function getList() {
+      return WORDS[currentLang] || WORDS.en;
+    }
+
+    function tick() {
+      const words = getList();
+      const word = words[wordIndex % words.length];
+
+      if (!isDeleting) {
+        charIndex += 1;
+        el.textContent = word.slice(0, charIndex);
+        if (charIndex >= word.length) {
+          isDeleting = true;
+          timerId = window.setTimeout(tick, 1500);
+          return;
+        }
+        timerId = window.setTimeout(tick, 85);
+      } else {
+        charIndex -= 1;
+        el.textContent = word.slice(0, Math.max(0, charIndex));
+        if (charIndex <= 0) {
+          isDeleting = false;
+          wordIndex = (wordIndex + 1) % words.length;
+          timerId = window.setTimeout(tick, 260);
+          return;
+        }
+        timerId = window.setTimeout(tick, 48);
+      }
+    }
+
+    function restart() {
+      if (timerId) {
+        window.clearTimeout(timerId);
+        timerId = null;
+      }
+      const words = getList();
+      wordIndex = 0;
+      if (reducedMotion) {
+        el.textContent = words[0];
+        return;
+      }
+      charIndex = words[0].length;
+      el.textContent = words[0];
+      isDeleting = true;
+      timerId = window.setTimeout(tick, 1400);
+    }
+
+    window.__wedcamRestartTypewriter = restart;
+    restart();
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     initThemeToggle();
     initActiveNav();
     initMobileDrawer();
     initGalleryFilters();
+    initTypewriter();
     initLanguageToggle();
     initDemoCamera();
   });
