@@ -123,6 +123,7 @@
 - **Frozen File:** NEVER modify `src/components/GuestbookSection.tsx`.
 - **No Infrastructure Names in UI/Copy:** NEVER mention Cloudflare, Workers, Pages, D1, R2, OPFS, IndexedDB, free tier, or `$0` in any user-facing UI, website copy, or social caption.
 - **No Phone Numbers:** NEVER put any personal phone number on `guestcam.pages.dev`, Instagram, TikTok, Facebook, or post captions.
+- **Anti-AI-Slop Design Rule:** Always follow `.agents/rules/no-ai-slop-design.md` (and `/Users/regmi/.gemini/config/rules/no-ai-slop-design.md`) — none of the 20 AI-slop signs (arrows on buttons, middots `·`, eyebrows, click sparks, scroll-fades, hero blurs, numbered section badges, `"real"`/`"quiet"`, made-up stats, etc.) may ever be used locally or in cloud.
 - **Bilingual Sync:** Always keep English (`index.html`) and Nepali (`app.js`) in sync when editing `client-site/public/`.
 - **Chat 20 MB Upload Cap:** Never ask the user to upload videos > 20 MB into chat—read them directly from `~/Downloads` and stage into `<ArtifactDir>/browser_sandbox/uploads/`.
 - **Google Vids Sandbox Downloads:** Automated downloads from `docs.usercontent.google.com` abort in sandbox; have the user click Download in their browser into `~/Downloads`, then pick it up via shell.

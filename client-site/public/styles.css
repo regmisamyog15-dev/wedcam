@@ -556,13 +556,6 @@ button { font: inherit; color: inherit; }
   font-weight: 600;
   box-shadow: var(--shadow-card);
 }
-.live-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #008A05;
-  flex-shrink: 0;
-}
 
 .hero-album-card {
   position: relative;
@@ -2728,34 +2721,10 @@ button { font: inherit; color: inherit; }
 }
 
 /* ==========================================================================
-   React Bits Effects (SoftAurora, ShinyText, SpotlightCard, AnimatedContent, ClickSpark)
+   React Bits Effects (ShinyText & SpotlightCard)
    ========================================================================== */
 
-/* 1. SoftAurora Ambient Wash behind Centered Hero */
-.hero-kululu-centered {
-  position: relative;
-  overflow: hidden;
-}
-.hero-kululu-centered::before {
-  content: "";
-  position: absolute;
-  top: -120px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(920px, 140vw);
-  height: 420px;
-  background:
-    radial-gradient(ellipse 55% 60% at 32% 45%, rgba(255, 56, 92, 0.11), transparent 72%),
-    radial-gradient(ellipse 50% 55% at 68% 40%, rgba(255, 168, 122, 0.10), transparent 72%);
-  pointer-events: none;
-  z-index: 0;
-}
-.hero-kululu-centered > .container {
-  position: relative;
-  z-index: 1;
-}
-
-/* 2. ShinyText Shimmer Sweep + Primary Button Sheen */
+/* 1. ShinyText Shimmer Sweep + Primary Button Sheen */
 .rb-shiny-text {
   background: linear-gradient(120deg, var(--ink) 35%, var(--primary) 50%, var(--ink) 65%);
   background-size: 240% 100%;
@@ -2787,7 +2756,7 @@ button { font: inherit; color: inherit; }
   transform: translateX(120%);
 }
 
-/* 3. SpotlightCard Pointer-Tracking Radial Glow */
+/* 2. SpotlightCard Pointer-Tracking Radial Glow */
 .explore-tile,
 .video-slot-card,
 .price-card,
@@ -2822,33 +2791,6 @@ button { font: inherit; color: inherit; }
   opacity: 1;
 }
 
-/* 4. AnimatedContent Progressive Scroll Reveal */
-html.rb-ready .rb-reveal {
-  opacity: 0;
-  transform: translateY(16px);
-  transition:
-    opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1) var(--rb-delay, 0ms),
-    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1) var(--rb-delay, 0ms);
-}
-html.rb-ready .rb-reveal.is-visible {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-/* 5. ClickSpark Particle Bursts */
-.rb-spark-dot {
-  position: fixed;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  pointer-events: none;
-  z-index: 9999;
-  transform: translate(-50%, -50%) scale(1);
-  transition:
-    transform 0.44s cubic-bezier(0.16, 1, 0.3, 1),
-    opacity 0.44s ease;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .rb-shiny-text {
     animation: none;
@@ -2856,13 +2798,7 @@ html.rb-ready .rb-reveal.is-visible {
     color: var(--ink);
     -webkit-text-fill-color: currentColor;
   }
-  .btn-primary::after,
-  .rb-spark-dot {
+  .btn-primary::after {
     display: none !important;
-  }
-  html.rb-ready .rb-reveal {
-    opacity: 1;
-    transform: none;
-    transition: none;
   }
 }

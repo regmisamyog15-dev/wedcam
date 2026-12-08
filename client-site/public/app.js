@@ -54,30 +54,30 @@
 
       home_vid_kicker: 'See GuestCam in action',
       home_vid_title: 'Interactive guide & walkthrough.',
-      home_vid_more: 'Moments gallery →',
-      home_vid_1_badge: 'Visual Guide · Slot 1',
+      home_vid_more: 'Moments gallery',
+      home_vid_1_badge: 'Visual Guide — Slot 1',
       anim_step_1: '1. Scan QR',
       anim_step_2: '2. Click Photo',
       anim_step_3: '3. Live Album',
       home_vid_1_title: 'Scan-to-Share Animation Guide',
       home_vid_1_cap: 'Reserved space for our looping guest guide video.',
-      home_vid_2_badge: 'YouTube Video · Slot 2',
-      home_vid_2_pill: '60s Walkthrough · Embed Ready',
+      home_vid_2_badge: 'YouTube Video — Slot 2',
+      home_vid_2_pill: '60s Walkthrough, Embed Ready',
       home_vid_2_title: 'GuestCam Nepal Walkthrough',
-      home_vid_2_cap: 'Reserved YouTube video slot showing a real wedding live.',
+      home_vid_2_cap: 'Reserved YouTube video slot showing a wedding live.',
 
       hub_kicker: 'Explore GuestCam',
       hub_title: 'Jump straight to what you need.',
       tile_why_t: 'Why couples switch',
-      tile_why_d: 'WhatsApp vs GuestCam →',
+      tile_why_d: 'WhatsApp vs GuestCam',
       tile_feat_t: 'Booth, Wall & Vault',
-      tile_feat_d: '60s video & 10 GB cloud →',
-      tile_gal_t: 'Real gallery',
-      tile_gal_d: 'Photos & live clips →',
+      tile_feat_d: '60s video & 10 GB cloud',
+      tile_gal_t: 'Wedding gallery',
+      tile_gal_d: 'Photos & live clips',
       tile_faq_t: 'Quick answers',
-      tile_faq_d: 'Offline Wi-Fi & booking →',
+      tile_faq_d: 'Offline Wi-Fi & booking',
       tile_price_t: 'From NPR 2,499',
-      tile_price_d: 'Wedding Pair Pack NPR 4,999 (Save NPR 999) →',
+      tile_price_d: 'Wedding Pair Pack NPR 4,999 (Save NPR 999)',
 
       cta_title: 'Try it on your phone right now.',
       cta_sub: 'Free browser demo, or DM @guestcam_nepal to book.',
@@ -98,10 +98,10 @@
       cmp_new_1: 'Original-quality HD photos & 60s videos straight into one private album',
       cmp_new_2: 'Works offline inside crowded party palaces — auto-syncs when signal returns',
       cmp_new_3: 'Scan once, tap once — zero app download, zero login, friendly for all ages',
-      cmp_new_4: 'Stream candids live on the reception projector & wake up to 1,000+ memories',
+      cmp_new_4: 'Stream candids live on the reception projector & wake up to every memory',
       cmp_new_5: 'Lifelong personal site + 10 GB private cloud — keep memories off your phone storage',
 
-      why_pillars_kicker: 'Built for real Nepali venues',
+      why_pillars_kicker: 'Built for Nepali venues',
       why_pillars_title: 'Four things generic photo apps get wrong.',
       why_3_t: '100% Offline Banquet Sync',
       why_3_d: 'No hall Wi-Fi? Shots save safely on the guest’s phone and auto-upload the second signal returns.',
@@ -114,7 +114,7 @@
 
       why_ed_kicker: 'Designed for every generation',
       why_ed_title: 'From grandparents at the mandap to college friends on the dance floor.',
-      why_ed_body: 'When there is no app to install and no password to remember, everyone actually participates. You get hundreds of real angles you would never see otherwise.',
+      why_ed_body: 'When there is no app to install and no password to remember, everyone actually participates. You get hundreds of candid angles you would never see otherwise.',
       stat_open: 'To open camera',
       stat_apps: 'Apps or logins',
       stat_offline: 'Offline-ready',
@@ -162,25 +162,25 @@
       feat_cta_sub: 'Test filters and shutter speed on your phone, or compare our transparent Nepal plans.',
 
       /* Pricing Page */
-      price_kicker: 'Honest Nepal Pricing · Pair & Save',
+      price_kicker: 'Honest Nepal Pricing, Pair & Save',
       price_title: 'Less than one flower garland. Every guest’s memories forever.',
       price_lead: 'One flat fee, unlimited guests, original HD photos & videos, and offline-proof capture.',
-      p1_kicker: '1 Event · 7-Day Album',
+      p1_kicker: '1 Event, 7-Day Album',
       p1_name: 'Single Event',
       p1_desc: 'Birthdays, engagements, baby showers, house parties & single-day celebrations.',
-      p1_unit: '7-day online album · 1-click ZIP download',
+      p1_unit: '7-day online album with 1-click ZIP download',
       p1_f1: 'Unlimited guests — zero per-guest fees',
       p1_f2: 'Original-quality HD photos & videos',
       p1_f3: 'Offline-proof capture for weak venue Wi-Fi',
       p1_f4: 'Live shared album, vertical reel & Messages book',
       p1_f5: '7-day online gallery + 1-click full ZIP download',
       p1_cta: 'Book Single Event',
-      p2_badge: 'Most Popular · Lifelong Site + 2 Days',
+      p2_badge: 'Most Popular — Lifelong Site + 2 Days',
       p2_kicker: 'Mehendi + Wedding or Wedding + Reception',
       p2_name: 'Wedding Pair Pack',
       p2_desc: '2 celebration days + lifelong personal site + 10 GB private cloud & 3rd Couple Vault.',
       p2_save: 'Save NPR 999',
-      p2_unit: 'Lifelong Personal Site · 10 GB Private Cloud',
+      p2_unit: 'Lifelong Personal Site with 10 GB Private Cloud',
       p2_f1: '2 celebration days + lifelong personal photo & video site',
       p2_f2: '3rd Couple-Only Private Vault Album + 10 GB private cloud',
       p2_f3: 'Unlimited guests, original HD photos & 60s videos (offline-proof)',
@@ -190,7 +190,7 @@
       p3_kicker: 'Multi-Day Full Coverage',
       p3_name: 'Grand Celebration VIP',
       p3_desc: 'Complete multi-day weddings (Mehendi, Haldi, Swayamvar & Reception) with white-glove support.',
-      p3_unit: 'Full multi-day coverage · Unlimited guests',
+      p3_unit: 'Full multi-day coverage for unlimited guests',
       p3_f1: 'Everything in Wedding Pair Pack across all event days',
       p3_f2: 'Custom branding, couple colors & custom cover art',
       p3_f3: 'Printed tabletop QR standees ready for your venue',
@@ -210,9 +210,9 @@
       price_ig_btn: 'DM @guestcam_nepal',
 
       /* Gallery / Moments Page */
-      gal_kicker: 'Real moments',
+      gal_kicker: 'Wedding moments',
       gal_home_title: 'Candid shots from every table.',
-      gal_see_all: 'See all moments →',
+      gal_see_all: 'See all moments',
       gal_title: 'The candid shots your photographer can’t be everywhere for.',
       gal_lead: 'Unscripted laughter, marigold garlands, table toasts, and live reception walls captured straight from guest phones.',
       gal_f_all: 'All',
@@ -222,7 +222,7 @@
       gal_tag_clip: 'Live Clip',
       gal_tag_booth: '4-Strip Booth',
       gal_tag_wall: 'Live Wall',
-      gal_cap_1: 'Sparkler exit · captured from the crowd',
+      gal_cap_1: 'Sparkler exit captured from the crowd',
       gal_cap_couple: 'Golden-hour marigold candids',
       gal_cap_2: 'Close-ups from family at the mandap',
       gal_cap_3: 'Dance floor energy',
@@ -260,7 +260,7 @@
       /* Demo Camera Page */
       demo_kicker: 'Interactive Browser Camera',
       demo_title: 'Try the camera',
-      demo_notice: 'Demo mode — photos stay on your phone, nothing is uploaded. At a real wedding they appear in the live shared album instantly.',
+      demo_notice: 'Demo mode — photos stay on your phone, nothing is uploaded. At your wedding they appear in the live shared album instantly.',
       cam_flip: 'Flip camera',
       cam_timer_off: 'Timer: Off',
       cam_timer_on: 'Timer: 3s',
@@ -332,30 +332,30 @@
 
       home_vid_kicker: 'GuestCam कसरी चल्छ हेर्नुहोस्',
       home_vid_title: 'अन्तर्क्रियात्मक गाइड र भिडियो।',
-      home_vid_more: 'झलक ग्यालेरी →',
-      home_vid_1_badge: 'भिजुअल गाइड · स्लट १',
+      home_vid_more: 'झलक ग्यालेरी',
+      home_vid_1_badge: 'भिजुअल गाइड — स्लट १',
       anim_step_1: '१. QR स्क्यान',
       anim_step_2: '२. फोटो क्लिक',
       anim_step_3: '३. लाइभ एल्बम',
       home_vid_1_title: 'स्क्यान-टु-सेयर एनिमेसन गाइड',
       home_vid_1_cap: 'हाम्रो लुपिङ पाहुना गाइड भिडियोका लागि आरक्षित स्थान।',
-      home_vid_2_badge: 'YouTube भिडियो · स्लट २',
-      home_vid_2_pill: '६० से. वाकथ्रु · चाँडै आउँदै',
+      home_vid_2_badge: 'YouTube भिडियो — स्लट २',
+      home_vid_2_pill: '६० से. वाकथ्रु, चाँडै आउँदै',
       home_vid_2_title: 'GuestCam Nepal वाकथ्रु',
       home_vid_2_cap: 'वास्तविक विवाहको लाइभ दृश्य देखाउने YouTube भिडियो स्लट।',
 
       hub_kicker: 'GuestCam अन्वेषण',
       hub_title: 'चाहेको खण्डमा सीधै जानुहोस्।',
       tile_why_t: 'किन नेपाली जोडीले रोज्छन्',
-      tile_why_d: 'WhatsApp बनाम GuestCam →',
+      tile_why_d: 'WhatsApp बनाम GuestCam',
       tile_feat_t: 'बुथ, वाल र निजी भल्ट',
-      tile_feat_d: '६० से. भिडियो र १० GB क्लाउड →',
-      tile_gal_t: 'वास्तविक ग्यालेरी',
-      tile_gal_d: 'फोटो र लाइभ क्लिप →',
+      tile_feat_d: '६० से. भिडियो र १० GB क्लाउड',
+      tile_gal_t: 'विवाह ग्यालेरी',
+      tile_gal_d: 'फोटो र लाइभ क्लिप',
       tile_faq_t: 'छिटो उत्तरहरू',
-      tile_faq_d: 'अफलाइन वाइफाइ र बुकिङ →',
+      tile_faq_d: 'अफलाइन वाइफाइ र बुकिङ',
       tile_price_t: 'रु २,४९९ बाट सुरु',
-      tile_price_d: 'वेडिङ पेयर प्याक रु ४,९९९ (रु ९९९ बचत) →',
+      tile_price_d: 'वेडिङ पेयर प्याक रु ४,९९९ (रु ९९९ बचत)',
 
       cta_title: 'अहिले नै आफ्नै फोनमा परीक्षण गर्नुहोस्।',
       cta_sub: 'निःशुल्क डेमो चलाउनुहोस् वा @guestcam_nepal मा बुक गर्नुहोस्।',
@@ -440,25 +440,25 @@
       feat_cta_sub: 'आफ्नै फोनमा फिल्टर र सटर परीक्षण गर्नुहोस् वा स्पष्ट नेपाली मूल्य हेर्नुहोस्।',
 
       /* Pricing Page */
-      price_kicker: 'स्पष्ट नेपाली मूल्य · जोडी प्याक बचत',
+      price_kicker: 'स्पष्ट नेपाली मूल्य, जोडी प्याक बचत',
       price_title: 'एउटा मालाको खर्चभन्दा कममा — हरेक पाहुनाका सम्झना सधैँका लागि।',
       price_lead: 'एउटै स्पष्ट शुल्क, असीमित पाहुना, सक्कली HD फोटो र भिडियो, र अफलाइन सुरक्षा।',
-      p1_kicker: '१ कार्यक्रम · ७ दिने एल्बम',
+      p1_kicker: '१ कार्यक्रम, ७ दिने एल्बम',
       p1_name: 'सिंगल इभेन्ट',
       p1_desc: 'जन्मदिन, इन्गेजमेन्ट, बेबी सावर, हाउस पार्टी र एकदिने उत्सवका लागि।',
-      p1_unit: '७ दिन अनलाइन एल्बम · १-क्लिक ZIP डाउनलोड',
+      p1_unit: '७ दिन अनलाइन एल्बम र १-क्लिक ZIP डाउनलोड',
       p1_f1: 'असीमित पाहुना — प्रति पाहुना कुनै अतिरिक्त शुल्क छैन',
       p1_f2: 'सक्कली HD गुणस्तरका फोटो र भिडियो',
       p1_f3: 'हलको वाइफाइ कमजोर हुँदा पनि अफलाइन चल्ने',
       p1_f4: 'लाइभ साझा एल्बम, ठाडो रिल र सन्देश पुस्तक',
       p1_f5: '७ दिन अनलाइन ग्यालेरी + १-क्लिक पूरा ZIP डाउनलोड',
       p1_cta: 'सिंगल इभेन्ट बुक गर्नुहोस्',
-      p2_badge: 'सबैभन्दा लोकप्रिय · आजीवन साइट + २ दिन',
+      p2_badge: 'सबैभन्दा लोकप्रिय — आजीवन साइट + २ दिन',
       p2_kicker: 'मेहेन्दी + विवाह वा विवाह + रिसेप्सन',
       p2_name: 'वेडिङ पेयर प्याक',
       p2_desc: '२ दिनको उत्सव + आजीवन व्यक्तिगत साइट + १० GB निजी क्लाउड र तेस्रो दम्पती भल्ट।',
       p2_save: 'रु ९९९ बचत',
-      p2_unit: 'आजीवन व्यक्तिगत साइट · १० GB निजी क्लाउड',
+      p2_unit: 'आजीवन व्यक्तिगत साइट र १० GB निजी क्लाउड',
       p2_f1: '२ दिनको उत्सव + आजीवन व्यक्तिगत फोटो र भिडियो साइट',
       p2_f2: 'तेस्रो दम्पती-मात्र निजी भल्ट एल्बम + १० GB निजी क्लाउड',
       p2_f3: 'असीमित पाहुना, सक्कली HD फोटो र ६० से. भिडियो (अफलाइन-मैत्री)',
@@ -468,7 +468,7 @@
       p3_kicker: 'बहु-दिवसीय पूर्ण कभरेज',
       p3_name: 'ग्रान्ड सेलिब्रेसन VIP',
       p3_desc: 'मेहेन्दी, हल्दी, स्वयंवर र रिसेप्सन सबै दिनको लागि विशेष समर्थनसहित।',
-      p3_unit: 'पूर्ण बहु-दिवसीय कभरेज · असीमित पाहुना',
+      p3_unit: 'पूर्ण बहु-दिवसीय कभरेज र असीमित पाहुना',
       p3_f1: 'वेडिङ पेयर प्याकका सबै सुविधा सबै कार्यक्रम दिनभरि',
       p3_f2: 'कस्टम ब्रान्डिङ, जोडीको रङ थिम र कभर डिजाइन',
       p3_f3: 'कार्यक्रमका लागि तयार प्रिन्टेड टेबलटप QR स्ट्यान्डी',
@@ -490,7 +490,7 @@
       /* Gallery / Moments Page */
       gal_kicker: 'वास्तविक पलहरू',
       gal_home_title: 'हरेक टेबलका जीवन्त सम्झना।',
-      gal_see_all: 'सबै झलक हेर्नुहोस् →',
+      gal_see_all: 'सबै झलक हेर्नुहोस्',
       gal_title: 'तपाईंको फोटोग्राफर पुग्न नभ्याउने हरेक रमाइला पल।',
       gal_lead: 'मञ्च बाहिरको हाँसो, वरमाला, टेबल टोस्ट र लाइभ रिसेप्सन वाल पाहुनाकै फोनबाट कैद।',
       gal_f_all: 'सबै',
@@ -500,7 +500,7 @@
       gal_tag_clip: 'लाइभ क्लिप',
       gal_tag_booth: '४-स्ट्रिप बुथ',
       gal_tag_wall: 'लाइभ वाल',
-      gal_cap_1: 'स्पार्कलर बिदाइ · पाहुनाको बीचबाट कैद',
+      gal_cap_1: 'स्पार्कलर बिदाइ पाहुनाको बीचबाट कैद',
       gal_cap_couple: 'सयपत्री मालासहितको सुनौलो पल',
       gal_cap_2: 'मण्डपमा परिवारका नजिकका पल',
       gal_cap_3: 'डान्स फ्लोरको उमङ्ग',
@@ -1149,9 +1149,7 @@
   }
 
   function initReactBitsEffects() {
-    const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    // 1. SpotlightCard pointer-tracking CSS vars
+    // SpotlightCard pointer-tracking CSS vars
     const spotTargets = document.querySelectorAll('.explore-tile, .video-slot-card, .price-card, .pillar-card, .compare-card');
     spotTargets.forEach((card) => {
       card.addEventListener('pointermove', (e) => {
@@ -1159,64 +1157,6 @@
         card.style.setProperty('--spot-x', (e.clientX - rect.left) + 'px');
         card.style.setProperty('--spot-y', (e.clientY - rect.top) + 'px');
       });
-    });
-
-    if (reducedMotion) return;
-
-    // 2. AnimatedContent progressive scroll reveal
-    const revealEls = document.querySelectorAll('.video-slot-card, .explore-tile, .home-step-row, .price-card, .pillar-card, .showcase-row');
-    if (revealEls.length > 0 && 'IntersectionObserver' in window) {
-      document.documentElement.classList.add('rb-ready');
-      const vh = window.innerHeight || 800;
-      const io = new IntersectionObserver((entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('is-visible');
-            io.unobserve(entry.target);
-          }
-        });
-      }, { threshold: 0.08, rootMargin: '0px 0px -24px 0px' });
-
-      revealEls.forEach((el, idx) => {
-        el.classList.add('rb-reveal');
-        el.style.setProperty('--rb-delay', ((idx % 4) * 55) + 'ms');
-        const rect = el.getBoundingClientRect();
-        if (rect.top < vh * 0.92) {
-          el.classList.add('is-visible');
-        } else {
-          io.observe(el);
-        }
-      });
-    }
-
-    // 3. ClickSpark radial burst on primary CTAs & featured tiles
-    const sparkColors = ['#FF385C', '#FF8A5B', '#FFB400', '#E00B41'];
-    document.addEventListener('click', (e) => {
-      const target = e.target.closest('.btn-primary, .explore-tile-accent');
-      if (!target) return;
-      const cx = e.clientX || (target.getBoundingClientRect().left + target.offsetWidth / 2);
-      const cy = e.clientY || (target.getBoundingClientRect().top + target.offsetHeight / 2);
-      const count = 8;
-
-      for (let i = 0; i < count; i += 1) {
-        const dot = document.createElement('span');
-        dot.className = 'rb-spark-dot';
-        dot.style.left = cx + 'px';
-        dot.style.top = cy + 'px';
-        dot.style.background = sparkColors[i % sparkColors.length];
-        document.body.appendChild(dot);
-
-        const angle = (Math.PI * 2 * i) / count;
-        const dist = 22 + (i % 2) * 10;
-        const dx = Math.cos(angle) * dist;
-        const dy = Math.sin(angle) * dist;
-
-        requestAnimationFrame(() => {
-          dot.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.2)`;
-          dot.style.opacity = '0';
-        });
-        window.setTimeout(() => dot.remove(), 480);
-      }
     });
   }
 
